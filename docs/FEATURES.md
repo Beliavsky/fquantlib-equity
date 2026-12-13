@@ -1,0 +1,287 @@
+# qf-equity features and guides
+
+[Back to the README](../README.md)
+
+Detailed guides to pricing models, calibration, numerical methods, and benchmarks.
+
+- [Futures average-price options](FUTURES_AVERAGE.md) add a targeted QuantLib Monte Carlo port with seasoned fixings and shared put/call strips.
+
+- [Schwartz–Smith calibration](SCHWARTZ_SMITH_CALIBRATION.md) fits outright volatilities and spread premiums, then prices held-out delivery pairs.
+
+- [Conditional futures spread quadrature](FUTURES_SPREAD_QUADRATURE.md) adds an explicit reference pricer beside the fast approximations.
+
+- [Bjerksund–Stensland futures spread pricing](BJERKSUND_FUTURES_SPREAD.md) adds a second fast European engine beside Kirk.
+
+- [Two-factor commodity futures curve](SCHWARTZ_SMITH_FUTURES.md) prices outright and calendar-spread options with a shared Schwartz–Smith covariance model.
+
+- [European futures spread options](FUTURES_SPREAD.md) port QuantLib’s Kirk approximation for mixed put/call strips.
+
+- [Choi basket quadrature](CHOI_BASKET.md) ports QuantLib conditional integration for small long-only European baskets.
+
+- [Correlated European basket strips](EUROPEAN_BASKET.md) add shared scrambled-Sobol or Philox terminal draws with paired correlation comparisons.
+
+- [Scheduled Bachelier futures options](FUTURES_NORMAL_BERMUDAN.md) add shared Gaussian rollback on signed futures prices.
+
+- [Explicit futures option exercise dates](FUTURES_BERMUDAN.md) allow valuation of Bermudan strips and direct schedule comparisons.
+
+- [Premium-style American futures options](FUTURES_AMERICAN.md) use a zero-carry finite-difference strip under flat funding, with analytic European comparison.
+
+- [European Bachelier futures options](FUTURES_BACHELIER.md) add signed futures and strikes to the dated strip interface.
+
+- [European Black–76 futures options](FUTURES_BLACK76.md) support mixed strike strips, distinct contract dates, and separate premium-style and daily-margined quotes.
+
+- [Variance-swap replication](VARIANCE_SWAP.md) ports QuantLib’s log-contract option weights and compares strike spacing, wing coverage, and deterministic carry.
+
+- [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.
+
+- [Smile-implied terminal distributions](SMILE_RND.md) adds QuantLib-derived quantile tables and explicit wing-coverage diagnostics.
+
+- [Kahale smile interpolation](KAHALE.md) adds European smile interpolation and wing checks alongside convex bid/ask repair.
+
+- [One-dimensional ZABR local volatility](ZABR_LV.md) adds a shared-strike approximation alongside the short formula and two-factor PDE.
+
+- [Normal collocating local volatility](NORMAL_CLV.md) adds QuantLib-compatible mapping, European repricing, and diagnostics for problematic fits.
+
+- [Full finite-difference ZABR](ZABR_FD.md) adds an optional two-factor European pricer alongside the short-maturity approximation.
+
+- [Angled-contour Heston](HESTON_ANGLED.md) adds an opt-in European strip solver and QuantLib’s automatic control-variate selector.
+
+- [Multi-point concentrating mesh](FD_MULTI_MESH.md) adds optional strike anchors for the shared finite-difference strip and compares gamma at matched node counts.
+
+- [TR-BDF2 time stepping](TRBDF2.md) adds an optional shared-grid scheme for European and American Black–Scholes cash-dividend strips.
+
+- [Merton jump-diffusion](MERTON.md) adds the direct Poisson strip engine and analytic European Greeks.
+
+- [Scrambled Sobol Heston Monte Carlo](HESTON_SOBOL.md) adds a native Burley scramble and Brownian bridge with whole-strip benchmarks.
+
+- [ZABR short-maturity European smile](ZABR.md) adds the QuantLib approximation for positive forwards, with normal and lognormal pricing.
+
+- [BRM strike holdout replay](BRM_STRIKE_REPLAY.md) separates calibration strikes from held-out options and checks training-volatility uncertainty.
+
+- [Brent calendar-spread options](BRENT_SPREAD.md) adds Bachelier prices, normal implied volatility, and bid–ask calibration for signed spreads.
+
+- [FFT Variance Gamma](VG_FFT.md) adds optional European strike-strip pricing with a moment check and quadrature fallback.
+
+- [Tian binomial pricing and shared strips](TIAN_TREE.md) add an opt-in QuantLib tree plus batched Tian/CRR pricing.
+
+- [Joshi4 binomial pricing](JOSHI4.md) adds a second opt-in QuantLib strike-centered tree.
+
+- [Leisen–Reimer binomial pricing](LEISEN_REIMER.md) adds an opt-in QuantLib tree for European and American options.
+
+- [Choi European cash-dividend pricing](CASH_DIVIDEND_CHOI.md) includes signed spot, escrow, and an opt-in absorbing stock floor with a reusable correction across strike and expiry strips.
+
+- [Broadie–Kaya exact Heston transitions](HESTON_EXACT.md) provide a slow reference for Heston Monte Carlo time-step bias.
+
+- [eSSVI versus SABR on archived SPXW wings](ESSVI_SABR_WINGS_ARCHIVE.md) compares held-out bid–ask coverage across 24 trading days.
+
+- [SPXW SABR wing replay](NOARB_SABR_SPXW.md) compares held-out Cboe bid–ask coverage for the Doust and Hagan fits.
+
+- [No-arbitrage SABR calibration](NOARB_SABR_CALIBRATION.md) fits a fixed-beta smile and compares held-out wing premiums against Hagan.
+
+- [No-arbitrage SABR](NOARB_SABR.md) adds a normalized European strike smile with digitals, density and absorption at zero.
+
+- [Black–Scholes with Vasicek rates](BSM_VASICEK.md) prices European strips using the Vasicek discount bond and exact Gaussian variance.
+
+- [Exponentially fitted Heston integration](HESTON_EFGL.md) adds an opt-in European vanilla engine and benchmarks it against COS, Fourier and asymptotic-tail integration.
+
+- [Rough Heston](ROUGH_HESTON.md) ports QuantLib 1.44's fractional Adams European engine with shared strike strips.
+
+- [Lifted Rough Heston](ROUGH_HESTON_LIFTED.md) adds the factor-count and time-grid controls from QuantLib 1.44.
+
+- [Ju–Zhong American approximation](JU_ZHONG.md) shares the boundary across a strike strip and benchmarks implied-volatility accuracy.
+
+- [Fixed-point American IV](QDFP_IMPLIED_VOL.md) uses Ju–Zhong to propose an IV, then verifies it with native QdFp prices.
+
+- [Synchronized SPY chain replay](SPY_CHAIN_QDFP_REPLAY.md) compares FD and QdFp against actual bid–ask quotes and an independent analytic call control.
+
+- [Three-factor Greeks](HESTON_HW_FD_GREEKS.md) compute delta, gamma and initial-volatility vega on the same solved grid.
+
+- [Dated carry on the three-factor grid](HESTON_HW_FD_CURVES.md) fits the rate and yield curves and preserves dated exercise and cash events.
+
+- [Fixed cash in three-factor Heston–Hull–White](HESTON_HW_FD_CASH.md) supports the spot drop and both exercise conventions.
+
+- [Three-factor Heston–Hull–White finite differences](HESTON_HW_FD.md) price vanilla options with a stochastic short rate.
+
+- [Rough Heston Padé](ROUGH_HESTON_PADE.md) adds an opt-in fast solver and benchmarks it against Adams.
+
+- [American-to-European smile conversion](AMERICAN_EUROPEAN_SMILE.md) compares call and put bid–ask bands under two cash-dividend models.
+
+- [Deterministic Bates jump intensity](BATES_DET_JUMP.md) prices European strips with front- or back-loaded jumps.
+
+- [Double-exponential Bates](BATES_DOUBLE_EXP.md) prices European strikes with asymmetric upside and downside jumps.
+
+- [American quote input sensitivity](AMERICAN_INPUT_SENSITIVITY.md) repeats the full conversion under tested spots and financing rates.
+
+- [Equity with CIR rates](CIR_EQUITY.md) adapts QuantLib’s FdCIRVanillaEngine and supports equity yield/volatility term inputs and theta.
+
+- [Same-curve CIR versus Hull–White](CIR_HW_COMPARE.md) compares European strikes with explicit volatility-matching choices.
+
+- [Signed-correlation CIR benchmarks](CIR_SIGNED_CORRELATION.md) independently verify the native European grid.
+
+- [Same-curve Bermudan CIR versus Hull–White](CIR_HW_BERMUDAN_COMPARE.md) compares exercise premiums with one rate-volatility match at expiry and explicit cash-dividend timing.
+
+- [LiRS implied volatility](LIRS_IV.md) is an optional fast path with Brent fallback.
+
+- [LiRS versus Brent on archived SPXW](LIRS_SPXW_ARCHIVE.md) separates solver gains from CSV overhead.
+
+- For scheduled exercise see [Longstaff–Schwartz Monte Carlo](LONGSTAFF_SCHWARTZ.md), a targeted QuantLib port. Its Monte Carlo engine also handles fixed cash dividends and pre- or post-drop exercise.
+
+- [European CEV](CEV.md) includes a targeted QuantLib driftless port and an equity spot-with-carry extension.
+
+- [European GJR-GARCH strike strips](GJR_GARCH.md) port QuantLib’s Edgeworth approximation and benchmark its limits against simulation.
+
+- [Discrete GJR-GARCH Monte Carlo](GJR_GARCH_MC.md) provides a shared-path European strip fallback with paired error bars.
+
+- [One-date Bermudan GJR-GARCH](GJR_GARCH_BERMUDAN.md) uses spot and conditional variance in the early-exercise decision.
+
+- [Forward SABR vanilla pricing](SABR.md) adds stochastic volatility with the absorbing CEV limit and scheduled exercise.
+
+- [Fixed-beta SABR smile calibration](SABR_SMILE.md) separates the Hagan quote approximation from SABR diffusion prices.
+
+- [CEV exercise strips](CEV_EXERCISE.md) add European, Bermudan and American grids for both state conventions.
+
+- [Fixed cash dividends on the spot CEV grid](CEV_CASH.md) support both ex-date exercise conventions.
+
+- European Heston pricing is available in [the Heston guide](HESTON.md).
+
+- [Fourier-cosine Heston pricing](HESTON_COS.md) is an optional strip pricer with a checked Fourier fallback.
+
+- [Heston asymptotic tail correction](HESTON_TAIL.md) is an opt-in faster route for selected difficult Fourier strips.
+
+- [Heston stochastic local volatility](HESTON_SLV.md) adds supplied-leverage European and Bermudan pricing.
+
+- [Particle leverage calibration](HESTON_SLV_CALIBRATION.md) checks synthetic local-volatility targets at held-out strikes.
+
+- [Deterministic leverage calibration](HESTON_SLV_FDM.md) adds a forward-density alternative to particle fitting.
+
+- [Matched-European early-exercise comparison](SLV_EXERCISE_COMPARE.md) checks local volatility against calibrated Heston SLV.
+
+- [Correlation sweep](SLV_CORRELATION.md) refits Heston SLV at three correlations and compares the resulting Bermudan exercise premiums.
+
+- [Heston terminal probabilities and quantiles](HESTON_TERMINAL.md) complement the quote-only tail bounds.
+
+- [Andreasen–Huge calibration](ANDREASEN_HUGE.md) provides a piecewise-constant alternative to the eSSVI workflow.
+
+- [SPXW archive holdouts](ANDREASEN_HUGE_ARCHIVE.md) compare Andreasen–Huge and eSSVI across 127 sessions.
+
+- [Linear AH expiry interpolation](ANDREASEN_HUGE_LINEAR.md) tests a price-only alternative without changing the calibrated slices.
+
+- [AH vs. eSSVI Bermudan benchmark](AH_BERMUDAN_COMPARE.md) uses both surfaces in the same early-exercise solver.
+
+- [Piecewise time-dependent Heston](HESTON_PTD.md) prices European strike strips with scheduled parameter changes.
+
+- [Variance Gamma](VARIANCE_GAMMA.md) prices European call and put strips under asymmetric jump dynamics.
+
+- [Bermudan Variance Gamma](VG_BERMUDAN.md) prices mixed strike strips on scheduled exercise dates.
+
+- [Dated Bermudan VG curves](VG_BERMUDAN_DATED.md) use rate and yield discount factors between exercise dates.
+
+- [Bermudan VG cash dividends](VG_BERMUDAN_CASH.md) support decisions before or after a fixed ex-date drop.
+
+- [European VG calibration](VG_CALIBRATION.md) fits several expiries with an explicit held-out expiry test.
+
+- [Risk-neutral tail bounds](TAIL_BOUNDS.md) extract one-expiry probability ranges directly from European bid–ask quotes.
+
+- [Escrowed cash dividends](ESCROWED_DIVIDENDS.md) add QuantLib’s alternative to the default spot-jump model.
+
+- [Black–Scholes/Hull–White](BSM_HULL_WHITE.md) prices European options with stochastic short rates.
+
+- [Bermudan equity/Hull–White](BSM_HW_BERMUDAN.md) adds two-state early exercise with exact Gaussian steps.
+
+- [Heston/Hull–White](HESTON_HULL_WHITE.md) prices European strike strips with stochastic variance and independent stochastic rates.
+
+- [Black–Scholes equity with CIR rates](CIR_EQUITY.md) adds an alternative positive-rate model for vanilla pricing and exercise.
+
+- [H1-HW](H1_HW.md) adds positive stock–rate correlation through QuantLib’s approximation.
+
+- [Signed-correlation Heston/Hull–White](HESTON_HW_SIGNED_MC.md) prices European strikes using shared variance paths.
+
+- [Three-factor hybrid paths](HYBRID_HW_PATH.md) adds a targeted QuantLib process port with explicit exercise-date-ready states.
+
+- [Three-factor Bermudan strips](HYBRID_HW_BERMUDAN.md) learn exercise policies with spot, variance and the short rate.
+
+- [Cash dividends in three-factor strips](HYBRID_HW_CASH.md) supports exercise before or after an ex-dividend drop.
+
+- [Dated hybrid carry](HYBRID_HW_CURVES.md) adds nonflat rate and dividend-yield curves to three-factor Bermudan pricing.
+
+- [Hybrid Bermudan scenario P&L](HYBRID_HW_SCENARIOS.md) reprices signed portfolios under rate, yield and cash-dividend shocks.
+
+- [Hybrid calendar portfolios](HYBRID_HW_CALENDARS.md) use shared paths for scenario P&L across different expiries.
+
+- [Hybrid scenario CSV](HYBRID_HW_SCENARIO_CSV.md) prices mixed-expiry portfolios from editable files.
+
+- [Hybrid portfolio Greeks](HYBRID_HW_PORTFOLIO_GREEKS.md) reports paired delta and initial-volatility vega with bump-size checks.
+
+- Analytic European CSV benchmarks: [Black–Scholes/Hull–White](HYBRID_HW_BSM_BENCHMARK.md) and [independent-rate Heston–Hull–White](HYBRID_HW_HESTON_BENCHMARK.md).
+
+- Mixed portfolios: [analytic and Monte Carlo routing](HYBRID_HW_MIXED_CSV.md) in one CSV run.
+
+- [European control variates](HYBRID_HW_EUROPEAN_CV.md) reduce Monte Carlo noise with deterministic or eligible stochastic Hull–White rates.
+
+- [Exercise-time controls](HYBRID_HW_STOPPING_CV.md) can reduce paired P&L noise further on Bermudan positions.
+
+- [Heston Monte Carlo](HESTON_MC.md) adds a QE-martingale path engine for European options.
+
+- [Heston Bermudan Monte Carlo](HESTON_BERMUDAN_MC.md) adds a two-state exercise policy and fixed cash dividends.
+
+- European and American [Heston finite differences](HESTON_FD.md) are also available.
+
+- The Heston grid also accepts [discrete cash dividend schedules](HESTON_CASH_DIVIDENDS.md).
+
+- Both stochastic-volatility grids support [scheduled exercise](STOCHASTIC_VOL_EXERCISE.md).
+
+- Both grids also accept [weekend diffusion clocks](STOCHASTIC_VOL_CLOCK.md).
+
+- Both grids return [spot delta and gamma](STOCHASTIC_VOL_GREEKS.md) from the same solve.
+
+- They also return [initial-volatility vega](STOCHASTIC_VOL_INITIAL_VEGA.md) from that solve.
+
+- Both grids accept [dated rate and dividend-yield curves](STOCHASTIC_VOL_CURVES.md).
+
+- Both grids offer [shared-grid pricing across strikes](STOCHASTIC_VOL_STRIPS.md) with and without fixed cash dividends.
+
+- European normal-jump Bates pricing is available in [the Bates guide](BATES.md).
+
+- [Bates Monte Carlo](BATES_MC.md) ports the compensated jump step and samples the European jump at expiry.
+
+- [Bates Bermudan Monte Carlo](BATES_BERMUDAN_MC.md) adds scheduled exercise and fixed cash dividends to those paths.
+
+- [Dated Monte Carlo curves](STOCHASTIC_VOL_MC_CURVES.md) share the grid pricers' rate and yield inputs.
+
+- [Bermudan stock control variate](STOCHASTIC_VOL_STOCK_CONTROL.md) reduces sampling error without changing the exercise policy.
+
+- [Bermudan Monte Carlo strikes in one run](STOCHASTIC_VOL_MC_STRIPS.md) share paths across calls and puts.
+
+- [Signed Monte Carlo positions](STOCHASTIC_VOL_MC_POSITIONS.md) report paired sampling errors for the whole position.
+
+- [European calendar spreads](STOCHASTIC_VOL_MC_CALENDAR.md) share paths across expiries.
+
+- [Bermudan calendar spreads](STOCHASTIC_VOL_MC_BERMUDAN_CALENDAR.md) allow a different exercise schedule per leg and fixed cash dividends.
+
+- The [Bates grid pricer](BATES_FD.md) adds American exercise and supports cash dividends.
+
+- See [Bates calibration and the SPXW pilot](BATES_CALIBRATION.md) for synthetic and market holdouts.
+
+- Shared Heston strips and joint fits are covered in [the calibration guide](HESTON_CALIBRATION.md).
+
+- The [SPXW Heston/eSSVI replay](SPXW_HESTON_ESSVI.md) compares held-out strikes on market data.
+
+- [Scenario P&L](OPTION_SCENARIO.md) reprices signed European and American books under spot and volatility shocks.
+
+- [Local-volatility finite differences](LOCAL_VOL_FD.md) price European and American options with a supplied volatility function.
+
+- [Local-volatility cash dividends](LOCAL_VOL_CASH.md) support mixed-right strips and explicit event order.
+
+- [European calibration around one cash dividend](ONE_CASH_CALIBRATION.md) fits and reprices a synthetic strip.
+
+- [Bid–ask fitting](ONE_CASH_BID_ASK.md) adds conditional volatility bands and flags spreads that cannot all be matched.
+
+- [Dupire queries](DUPIRE_QUERY.md) derive local volatility from fitted eSSVI or a supplied European total-variance surface.
+
+- [Dupire round-trip](DUPIRE_ROUNDTRIP.md) reprices European calls and puts from a known implied surface.
+
+- [Short-end eSSVI completion](ESSVI_SHORT_END.md) tests European recovery and early-exercise sensitivity.
+
+- [Fitted eSSVI strike wings](ESSVI_WINGS.md) include a held-out SPXW local-volatility replay.
+
+- [Fitted eSSVI exercise strips](ESSVI_EXERCISE.md) compare European, Bermudan and American prices on one smile.
