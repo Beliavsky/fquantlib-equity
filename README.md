@@ -2,7 +2,7 @@
 
 A native Fortran library for equity and futures option pricing, implied
 volatility, and volatility-surface calibration. It includes European,
-American, and Bermudan pricing methods and selected QuantLib ports.
+American, and Bermudan pricing methods and selected [QuantLib](https://github.com/lballabio/quantlib) ports.
 This is a numerical package, not an API-compatible port of the C++ library.
 
 Build and run it with FPM and a Fortran compiler. No Python, C++, BLAS,
