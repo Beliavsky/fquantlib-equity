@@ -1,0 +1,10 @@
+# side american spot strike T r q v0 kappa theta sigma rho nx nv nt nd
+# Follow each contract with nd dividend-time / cash-amount rows.
+1 0 100 96 1 .04 0 .04 1.6 .045 .48 -.65 256 88 240 1
+.37 7
+1 1 100 96 1 .04 0 .04 1.6 .045 .48 -.65 256 88 240 1
+.37 7
+-1 1 100 100 1 .04 .01 .04 1.6 .045 .48 -.65 256 88 240 3
+.21 2
+.46 2.6
+.78 3

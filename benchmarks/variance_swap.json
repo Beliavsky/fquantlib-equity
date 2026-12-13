@@ -1,0 +1,141 @@
+{
+  "quantlib": {
+    "cases": 144,
+    "max_variance_error": 1.582067810090848e-15,
+    "max_pv_error": 7.821654435247183e-11
+  },
+  "independent": [
+    {
+      "model": "flat_20pct",
+      "grid": "wide_fine",
+      "replication": 0.04001841449608252,
+      "independent_piecewise": 0.04001841449608222,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 20.0046030943087,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.03849720027964202
+    },
+    {
+      "model": "flat_20pct",
+      "grid": "wide_coarse",
+      "replication": 0.040460782480854746,
+      "independent_piecewise": 0.040460782480854635,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 20.11486576660524,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.03893956826441425
+    },
+    {
+      "model": "flat_20pct",
+      "grid": "narrow_fine",
+      "replication": 0.030313441466730526,
+      "independent_piecewise": 0.030313441466730172,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 17.41075571786892,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.02879222725029003
+    },
+    {
+      "model": "flat_20pct",
+      "grid": "narrow_coarse",
+      "replication": 0.03267372928346795,
+      "independent_piecewise": 0.032673729283467776,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 18.075875990797226,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.03115251506702745
+    },
+    {
+      "model": "flat_20pct",
+      "grid": "missing_left",
+      "replication": 0.035688511448999725,
+      "independent_piecewise": 0.03568851144899955,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 18.891403190075565,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.03416729723255923
+    },
+    {
+      "model": "flat_20pct",
+      "grid": "missing_right",
+      "replication": 0.03464334451381332,
+      "independent_piecewise": 0.03464334451381283,
+      "continuous_log_contract": 0.04000000000000001,
+      "implied_vol_pct": 18.612722668597765,
+      "reference_vol_pct": 20.0,
+      "ql_variance": 0.03312213029737282
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "wide_fine",
+      "replication": 0.07101992306600048,
+      "independent_piecewise": 0.07101992306599995,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 26.64956342344101,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.06949870884955998
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "wide_coarse",
+      "replication": 0.07156455304676272,
+      "independent_piecewise": 0.07156455304676253,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 26.751551926339285,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.07004333883032222
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "narrow_fine",
+      "replication": 0.03821784534070251,
+      "independent_piecewise": 0.03821784534070209,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 19.549384987948475,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.03669663112426201
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "narrow_coarse",
+      "replication": 0.04173084937658064,
+      "independent_piecewise": 0.041730849376580406,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 20.42812996252487,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.040209635160140145
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "missing_left",
+      "replication": 0.04433001854179461,
+      "independent_piecewise": 0.04433001854179437,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 21.054695092020356,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.04280880432535411
+    },
+    {
+      "model": "downside_mixture",
+      "grid": "missing_right",
+      "replication": 0.06490774986490838,
+      "independent_piecewise": 0.06490774986490773,
+      "continuous_log_contract": 0.07101086355374743,
+      "implied_vol_pct": 25.476999404346735,
+      "reference_vol_pct": 26.647863620513263,
+      "ql_variance": 0.06338653564846788
+    }
+  ],
+  "published_example": {
+    "case": "1",
+    "status": "0",
+    "variance": " 4.1888574232404788E-002",
+    "put_contribution": " 2.1015974305531284E-002",
+    "call_contribution": " 2.1491579418786096E-002",
+    "carry_correction": "-6.1897949191259559E-004",
+    "pv": " 9.3271669134291429E+001",
+    "ql_status": "0",
+    "ql_variance": " 4.1888574232404788E-002",
+    "ql_pv": " 9.3271669134291429E+001"
+  }
+}

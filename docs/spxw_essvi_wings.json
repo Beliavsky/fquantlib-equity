@@ -1,0 +1,47 @@
+{
+  "source": "Cboe DataShop sample 217; SPXW 2023-08-25 1545 ET",
+  "training_rows": 150,
+  "held_out": 36,
+  "fit_rms": 0.3551287633385068,
+  "sampled_nodes": 2173086,
+  "wing_nodes": 1979597,
+  "min_density": 0.2591918529100194,
+  "min_calendar_derivative": 0.010075928259398981,
+  "log_domain": 1.1764623436373884,
+  "max_abs_pde_vs_analytic": {
+    "narrow": 0.052566208357561095,
+    "middle": 0.025303895265210485,
+    "wide": 0.02406679861065797,
+    "wide_refined": 0.012686067190131212
+  },
+  "spread_misses": {
+    "analytic": 14,
+    "narrow": 14,
+    "middle": 14,
+    "wide": 14,
+    "wide_refined": 14
+  },
+  "max_spread_distance": {
+    "analytic": 0.4017548514686249,
+    "narrow": 0.40623241986224734,
+    "middle": 0.4075069581867612,
+    "wide": 0.4068679186398212,
+    "wide_refined": 0.4051268325715496
+  },
+  "spread_classification_changes": {
+    "narrow": 0,
+    "middle": 0,
+    "wide": 0,
+    "wide_refined": 0
+  },
+  "max_narrow_to_wide_shift": 0.045105967830181726,
+  "max_wide_refinement_shift": 0.012819925489026218,
+  "wide_log_extent": {
+    "2023-09-12": 0.29938126959067596,
+    "2023-09-26": 0.42664742380892745,
+    "2023-10-20": 0.5753266689728067,
+    "2023-11-17": 0.700216153405874,
+    "2024-01-19": 0.9329698316105461,
+    "2024-03-28": 1.1648142016211767
+  }
+}

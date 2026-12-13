@@ -1,0 +1,123 @@
+{
+  "panels": [
+    {
+      "case": "flat_control",
+      "days": 365,
+      "order": 7,
+      "max_quantlib_map_gap": 2.709725777094718e-10,
+      "max_scipy_payoff_gap": 1.1318943005100834e-10,
+      "sqrt_forward_gap": 0.18813942054579513,
+      "normal_forward_gap": -2.8421709430404007e-13,
+      "sqrt_negative": 9.443865242432846e-10,
+      "normal_negative": 0.0,
+      "sqrt_fold": 4.994028218582268e-08,
+      "normal_fold": 2.3277576972400907e-19,
+      "sqrt_max_price_gap": 0.33281798221359044,
+      "normal_max_price_gap": 7.031137487345518e-06
+    },
+    {
+      "case": "flat_stress",
+      "days": 365,
+      "order": 3,
+      "max_quantlib_map_gap": 4.729372449219227e-11,
+      "max_scipy_payoff_gap": 8.485301350447116e-11,
+      "sqrt_forward_gap": 0.02543095709835086,
+      "normal_forward_gap": -2.6227419531696228,
+      "sqrt_negative": 0.0,
+      "normal_negative": 0.2701598613316442,
+      "sqrt_fold": 0.3477743480247031,
+      "normal_fold": 0.14237473524337582,
+      "sqrt_max_price_gap": 3.939365835319961,
+      "normal_max_price_gap": 7.2835277334539335
+    },
+    {
+      "case": "skew_order_5",
+      "days": 365,
+      "order": 5,
+      "max_quantlib_map_gap": 9.987388693843968e-11,
+      "max_scipy_payoff_gap": 2.4908040279102346e-11,
+      "sqrt_forward_gap": 0.49707121362772,
+      "normal_forward_gap": -9.844157091265515e-06,
+      "sqrt_negative": 5.209762528435561e-08,
+      "normal_negative": 0.0,
+      "sqrt_fold": 1.3960956873269602e-05,
+      "normal_fold": 3.9021412192551946e-07,
+      "sqrt_max_price_gap": 0.8641233241378082,
+      "normal_max_price_gap": 0.0031963411008515408
+    },
+    {
+      "case": "skew_order_7",
+      "days": 365,
+      "order": 7,
+      "max_quantlib_map_gap": 4.669971076509682e-10,
+      "max_scipy_payoff_gap": 1.7541748956184655e-10,
+      "sqrt_forward_gap": 0.2945958520085554,
+      "normal_forward_gap": -1.1337896950180948e-06,
+      "sqrt_negative": 2.914837771475973e-09,
+      "normal_negative": 9.564761808769506e-13,
+      "sqrt_fold": 8.237843827862466e-08,
+      "normal_fold": 6.263028702236126e-16,
+      "sqrt_max_price_gap": 0.5149175658735652,
+      "normal_max_price_gap": 0.000947346449613029
+    },
+    {
+      "case": "skew_order_9",
+      "days": 365,
+      "order": 9,
+      "max_quantlib_map_gap": 9.378169352203258e-09,
+      "max_scipy_payoff_gap": 4.876429746114574e-10,
+      "sqrt_forward_gap": 0.19897281100492137,
+      "normal_forward_gap": 8.510868099165236e-08,
+      "sqrt_negative": 1.8191800564177153e-11,
+      "normal_negative": 3.4142315017686323e-10,
+      "sqrt_fold": 3.562338262439366e-06,
+      "normal_fold": 0.0,
+      "sqrt_max_price_gap": 0.3460308649957665,
+      "normal_max_price_gap": 0.00016307653304004077
+    },
+    {
+      "case": "skew_between_pillars",
+      "days": 270,
+      "order": 7,
+      "max_quantlib_map_gap": 2.4138557819242124e-10,
+      "max_scipy_payoff_gap": 1.653157610803646e-10,
+      "sqrt_forward_gap": -0.29293712008409045,
+      "normal_forward_gap": 0.001273313155991218,
+      "sqrt_negative": 7.988097235122818e-09,
+      "normal_negative": 5.1629488277398664e-15,
+      "sqrt_fold": 2.8429011858678686e-07,
+      "normal_fold": 1.6511280270116836e-17,
+      "sqrt_max_price_gap": 0.33752379244861036,
+      "normal_max_price_gap": 0.09379068919700106
+    },
+    {
+      "case": "two_year_wings",
+      "days": 730,
+      "order": 7,
+      "max_quantlib_map_gap": 1.251311232408625e-08,
+      "max_scipy_payoff_gap": 3.425956185409973e-10,
+      "sqrt_forward_gap": 0.48884995620196037,
+      "normal_forward_gap": -0.00013600792399870443,
+      "sqrt_negative": 1.807583733476703e-09,
+      "normal_negative": 4.797512925280442e-07,
+      "sqrt_fold": 3.43474524169488e-08,
+      "normal_fold": 2.450743680643768e-11,
+      "sqrt_max_price_gap": 0.8845959340647971,
+      "normal_max_price_gap": 0.008996375961165981
+    }
+  ],
+  "clipped_upstream": {
+    "requested": [
+      0.2,
+      0.9
+    ],
+    "compiled_upstream_endpoints": [
+      0.061655447016698846,
+      0.8697797950082609
+    ],
+    "correctly_translated_raw_endpoints": [
+      1.2875871875395075,
+      8.52578968444041
+    ]
+  }
+}

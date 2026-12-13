@@ -1,0 +1,32 @@
+{
+  "quantlib_version": "1.44",
+  "independent_two_asset_cases": 40,
+  "max_integral_difference": 0.0005376014359206316,
+  "quantlib_mc_cases": 4,
+  "max_ql_mc_combined_se": 0.5249655209321501,
+  "quantlib_choi_three_asset_cases": 10,
+  "max_ql_choi_difference": 0.0003709594795342497,
+  "correlation_example": {
+    "call_at_rho_035": 8.980863558890094,
+    "call_at_rho_080": 10.327368713315876,
+    "price_change": 1.3465051544257811,
+    "paired_se": 0.00014214996169374417,
+    "naive_independent_se": 0.00038026856048446696
+  },
+  "fifty_asset_example": [
+    {
+      "mode": 1,
+      "elapsed": 0.21627854400139768,
+      "price": 5.666615691652185,
+      "se": 0.006275884163440948,
+      "sampled_forward": 99.99947103882772
+    },
+    {
+      "mode": 2,
+      "elapsed": 0.16179928900237428,
+      "price": 5.674703547932855,
+      "se": 0.04217303709674813,
+      "sampled_forward": 100.05398613056717
+    }
+  ]
+}

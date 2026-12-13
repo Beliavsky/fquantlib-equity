@@ -1,0 +1,171 @@
+{
+  "reference": {
+    "panels": [
+      {
+        "case": "black",
+        "rows": 121,
+        "core": [
+          1,
+          9
+        ],
+        "max_abs_price_gap": 1.1222134332911082e-11,
+        "quantitative_native_iv_with_zero_upstream": 0
+      },
+      {
+        "case": "skew",
+        "rows": 121,
+        "core": [
+          1,
+          9
+        ],
+        "max_abs_price_gap": 8.416128904897846e-12,
+        "quantitative_native_iv_with_zero_upstream": 0
+      },
+      {
+        "case": "exponential",
+        "rows": 121,
+        "core": [
+          1,
+          9
+        ],
+        "max_abs_price_gap": 6.016472042791321e-12,
+        "quantitative_native_iv_with_zero_upstream": 0
+      },
+      {
+        "case": "shifted",
+        "rows": 121,
+        "core": [
+          1,
+          9
+        ],
+        "max_abs_price_gap": 2.5751089086610557e-15,
+        "quantitative_native_iv_with_zero_upstream": 29
+      }
+    ],
+    "negative_forward": {
+      "native_otm_put": 0.00011773051444569303,
+      "native_iv": 0.2006092357733599,
+      "direct_quantlib_status": 6,
+      "equivalent_unshifted_price": 0.00011773051444569083
+    }
+  },
+  "replay": {
+    "holdout": [
+      {
+        "case": "sparse_even",
+        "anchors": [
+          70,
+          82,
+          95,
+          105,
+          120,
+          140
+        ],
+        "retained": 6,
+        "total_heldout": 42,
+        "kahale_common": [
+          32,
+          0.030299403883654798,
+          0.053719121277453485,
+          9
+        ],
+        "convex_common": [
+          32,
+          0.25456557802223045,
+          0.44230040861711295,
+          0
+        ],
+        "kahale_all": [
+          42,
+          0.02858258717510564,
+          0.053719121277453485,
+          14
+        ],
+        "convex_missing": 10
+      },
+      {
+        "case": "missing_left_wing",
+        "anchors": [
+          90,
+          96,
+          104,
+          114,
+          125,
+          140
+        ],
+        "retained": 6,
+        "total_heldout": 41,
+        "kahale_common": [
+          21,
+          0.02243006236273314,
+          0.08751443943717518,
+          19
+        ],
+        "convex_common": [
+          21,
+          0.13538748082021976,
+          0.20895849763599372,
+          0
+        ],
+        "kahale_all": [
+          41,
+          0.3023626455465386,
+          0.6304249344354105,
+          24
+        ],
+        "convex_missing": 20
+      },
+      {
+        "case": "missing_right_wing",
+        "anchors": [
+          65,
+          77,
+          88,
+          96,
+          104,
+          112
+        ],
+        "retained": 6,
+        "total_heldout": 42,
+        "kahale_common": [
+          20,
+          0.03416420015047803,
+          0.11070263120193857,
+          12
+        ],
+        "convex_common": [
+          20,
+          0.12499237337787825,
+          0.20077622442559928,
+          0
+        ],
+        "kahale_all": [
+          42,
+          0.4375394734848901,
+          0.7944366564545082,
+          15
+        ],
+        "convex_missing": 22
+      }
+    ],
+    "convex_mid_witness": {
+      "raw_kahale_core": [
+        0,
+        3,
+        5
+      ],
+      "convex_fitted": [
+        21.0,
+        13.0,
+        8.500000000000002,
+        4.0,
+        1.5
+      ]
+    },
+    "forced_wing_slope_jump": {
+      "native": 3.0945201956456003e-06,
+      "quantlib": 0.10723653968369717,
+      "strike": 110
+    }
+  }
+}

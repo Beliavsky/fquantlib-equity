@@ -1,0 +1,2245 @@
+{
+  "source": "HistoricalData.net free 2022 H2 SPXW sample",
+  "archive_sha256": "8517b069f4d41e44f950dc79a3cdab694359b0fae91664190011e39dd8e48b76",
+  "short_max_days": 35,
+  "target_training_pairs_per_expiry": 25,
+  "dates": [
+    "2022-07-08",
+    "2022-08-16",
+    "2022-09-13",
+    "2022-10-13",
+    "2022-11-10",
+    "2022-12-14"
+  ],
+  "splits": {
+    "primary": {
+      "all": {
+        "targets": 216,
+        "common": 216,
+        "models": {
+          "heston": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 1.9655232149869166,
+              "mae": 1.5611653510311945,
+              "mean_distance_outside": 1.1609176589100256,
+              "scored_leg_misses": 186,
+              "either_leg_misses": 189
+            }
+          },
+          "bates": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 1.5547778629409783,
+              "mae": 1.2970946058420656,
+              "mean_distance_outside": 0.899060660892475,
+              "scored_leg_misses": 182,
+              "either_leg_misses": 185
+            }
+          },
+          "essvi": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 0.3473944499606024,
+              "mae": 0.26233105619074587,
+              "mean_distance_outside": 0.06942464285136636,
+              "scored_leg_misses": 67,
+              "either_leg_misses": 69
+            }
+          }
+        }
+      },
+      "short": {
+        "targets": 72,
+        "common": 72,
+        "models": {
+          "heston": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 2.602049110117665,
+              "mae": 2.046488926303999,
+              "mean_distance_outside": 1.8114385764407581,
+              "scored_leg_misses": 70,
+              "either_leg_misses": 70
+            }
+          },
+          "bates": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 2.0197303369636597,
+              "mae": 1.7009668368271,
+              "mean_distance_outside": 1.4790843169297458,
+              "scored_leg_misses": 68,
+              "either_leg_misses": 68
+            }
+          },
+          "essvi": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 0.34231128515609355,
+              "mae": 0.28687068409888694,
+              "mean_distance_outside": 0.1186160302160461,
+              "scored_leg_misses": 42,
+              "either_leg_misses": 42
+            }
+          }
+        }
+      },
+      "longer": {
+        "targets": 144,
+        "common": 144,
+        "models": {
+          "heston": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 1.5522862098358963,
+              "mae": 1.3185035633947924,
+              "mean_distance_outside": 0.8356572001446594,
+              "scored_leg_misses": 116,
+              "either_leg_misses": 119
+            }
+          },
+          "bates": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 1.2595022777316858,
+              "mae": 1.0951584903495484,
+              "mean_distance_outside": 0.6090488328738398,
+              "scored_leg_misses": 114,
+              "either_leg_misses": 117
+            }
+          },
+          "essvi": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 0.34990834203050386,
+              "mae": 0.2500612422366754,
+              "mean_distance_outside": 0.044828949169026494,
+              "scored_leg_misses": 25,
+              "either_leg_misses": 27
+            }
+          }
+        }
+      },
+      "joint_convergence_sensitivity": {
+        "all": {
+          "targets": 36,
+          "common": 36,
+          "models": {
+            "heston": {
+              "available": 36,
+              "paired": {
+                "priced": 36,
+                "rmse": 2.0859803708676887,
+                "mae": 1.5956724826453794,
+                "mean_distance_outside": 1.3078996688684894,
+                "scored_leg_misses": 30,
+                "either_leg_misses": 30
+              }
+            },
+            "bates": {
+              "available": 36,
+              "paired": {
+                "priced": 36,
+                "rmse": 1.581996754331803,
+                "mae": 1.3575738089652127,
+                "mean_distance_outside": 1.0375878133935268,
+                "scored_leg_misses": 35,
+                "either_leg_misses": 35
+              }
+            },
+            "essvi": {
+              "available": 36,
+              "paired": {
+                "priced": 36,
+                "rmse": 0.2442077437422074,
+                "mae": 0.18318781369165163,
+                "mean_distance_outside": 0.059639392305872375,
+                "scored_leg_misses": 12,
+                "either_leg_misses": 12
+              }
+            }
+          }
+        },
+        "short": {
+          "targets": 12,
+          "common": 12,
+          "models": {
+            "heston": {
+              "available": 12,
+              "paired": {
+                "priced": 12,
+                "rmse": 2.5206717052047254,
+                "mae": 1.8764904357783643,
+                "mean_distance_outside": 1.757279356502168,
+                "scored_leg_misses": 11,
+                "either_leg_misses": 11
+              }
+            },
+            "bates": {
+              "available": 12,
+              "paired": {
+                "priced": 12,
+                "rmse": 1.914785732542017,
+                "mae": 1.6525906275851614,
+                "mean_distance_outside": 1.5296739609184946,
+                "scored_leg_misses": 12,
+                "either_leg_misses": 12
+              }
+            },
+            "essvi": {
+              "available": 12,
+              "paired": {
+                "priced": 12,
+                "rmse": 0.2875016907412095,
+                "mae": 0.22625160576405645,
+                "mean_distance_outside": 0.12952476605452437,
+                "scored_leg_misses": 9,
+                "either_leg_misses": 9
+              }
+            }
+          }
+        },
+        "longer": {
+          "targets": 24,
+          "common": 24,
+          "models": {
+            "heston": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 1.8303218948474886,
+                "mae": 1.455263506078887,
+                "mean_distance_outside": 1.08320982505165,
+                "scored_leg_misses": 19,
+                "either_leg_misses": 19
+              }
+            },
+            "bates": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 1.3859539657944286,
+                "mae": 1.2100653996552386,
+                "mean_distance_outside": 0.791544739631043,
+                "scored_leg_misses": 23,
+                "either_leg_misses": 23
+              }
+            },
+            "essvi": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 0.21937985793131148,
+                "mae": 0.1616559176554492,
+                "mean_distance_outside": 0.024696705431546378,
+                "scored_leg_misses": 3,
+                "either_leg_misses": 3
+              }
+            }
+          }
+        }
+      },
+      "bates_unrestricted_fit_statuses": {
+        "6": 5,
+        "0": 1
+      },
+      "sessions": [
+        {
+          "date": "2022-07-08",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 2.580404136406614,
+            "heston_audit": 5.968558980384842e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.913885090502376,
+            "bates_start": 3,
+            "uses_no_jump": false,
+            "bates_audit": 5.400124791776761e-13,
+            "unrestricted_jump_fit": [
+              0.8512995983289203,
+              -0.07121537145296475,
+              0.15045170603157543
+            ],
+            "essvi_training_rmse": 0.5548126459195729,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 2.79043426983141,
+                    "mae": 2.285858187688369,
+                    "mean_distance_outside": 1.926238754131277,
+                    "scored_leg_misses": 31,
+                    "either_leg_misses": 31
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.901512508461394,
+                    "mae": 1.514796423544081,
+                    "mean_distance_outside": 1.147830446572646,
+                    "scored_leg_misses": 29,
+                    "either_leg_misses": 30
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.5210102435372439,
+                    "mae": 0.4218727745967245,
+                    "mean_distance_outside": 0.152594318614465,
+                    "scored_leg_misses": 15,
+                    "either_leg_misses": 16
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 3.882413474253302,
+                    "mae": 3.4181613745787867,
+                    "mean_distance_outside": 3.1223280412454533,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.6261457157901567,
+                    "mae": 2.2324740450961564,
+                    "mean_distance_outside": 1.9366407117628235,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.43685478068920697,
+                    "mae": 0.39785863494480456,
+                    "mean_distance_outside": 0.16376770706101876,
+                    "scored_leg_misses": 8,
+                    "either_leg_misses": 8
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 2.0354896042089075,
+                    "mae": 1.7197065942431606,
+                    "mean_distance_outside": 1.3281941105741886,
+                    "scored_leg_misses": 19,
+                    "either_leg_misses": 19
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4054551111548232,
+                    "mae": 1.155957612768043,
+                    "mean_distance_outside": 0.7534253139775573,
+                    "scored_leg_misses": 17,
+                    "either_leg_misses": 18
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.5583515569071154,
+                    "mae": 0.4338798444226845,
+                    "mean_distance_outside": 0.1470076243911881,
+                    "scored_leg_misses": 7,
+                    "either_leg_misses": 8
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-08-16",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 2.0116544691435205,
+            "heston_audit": 6.892264536872972e-13,
+            "heston_start": 1,
+            "bates_status": 0,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.553302665540771,
+            "bates_start": 1,
+            "uses_no_jump": false,
+            "bates_audit": 2.8810731578232662e-11,
+            "unrestricted_jump_fit": [
+              0.14035738855588675,
+              -0.28644559490830235,
+              0.31039290356239835
+            ],
+            "essvi_training_rmse": 0.2823571671746862,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 2.0859803708676887,
+                    "mae": 1.5956724826453794,
+                    "mean_distance_outside": 1.3078996688684894,
+                    "scored_leg_misses": 30,
+                    "either_leg_misses": 30
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.581996754331803,
+                    "mae": 1.3575738089652127,
+                    "mean_distance_outside": 1.0375878133935268,
+                    "scored_leg_misses": 35,
+                    "either_leg_misses": 35
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.2442077437422074,
+                    "mae": 0.18318781369165163,
+                    "mean_distance_outside": 0.059639392305872375,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.5206717052047254,
+                    "mae": 1.8764904357783643,
+                    "mean_distance_outside": 1.757279356502168,
+                    "scored_leg_misses": 11,
+                    "either_leg_misses": 11
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.914785732542017,
+                    "mae": 1.6525906275851614,
+                    "mean_distance_outside": 1.5296739609184946,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.2875016907412095,
+                    "mae": 0.22625160576405645,
+                    "mean_distance_outside": 0.12952476605452437,
+                    "scored_leg_misses": 9,
+                    "either_leg_misses": 9
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.8303218948474886,
+                    "mae": 1.455263506078887,
+                    "mean_distance_outside": 1.08320982505165,
+                    "scored_leg_misses": 19,
+                    "either_leg_misses": 19
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.3859539657944286,
+                    "mae": 1.2100653996552386,
+                    "mean_distance_outside": 0.791544739631043,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.21937985793131148,
+                    "mae": 0.1616559176554492,
+                    "mean_distance_outside": 0.024696705431546378,
+                    "scored_leg_misses": 3,
+                    "either_leg_misses": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-09-13",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.3515967147894583,
+            "heston_audit": 6.821210263296962e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.3364196312983698,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 7.958078640513122e-13,
+            "unrestricted_jump_fit": [
+              0.029921472417269692,
+              -0.43162243153888424,
+              0.4557543146411923
+            ],
+            "essvi_training_rmse": 0.36431446353253194,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.283296196795689,
+                    "mae": 1.065551131190726,
+                    "mean_distance_outside": 0.6408652846241116,
+                    "scored_leg_misses": 28,
+                    "either_leg_misses": 30
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.2845377565988725,
+                    "mae": 1.044812072887284,
+                    "mean_distance_outside": 0.6320510939845261,
+                    "scored_leg_misses": 28,
+                    "either_leg_misses": 29
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.3530883457785392,
+                    "mae": 0.2946310832732618,
+                    "mean_distance_outside": 0.10170149413015167,
+                    "scored_leg_misses": 17,
+                    "either_leg_misses": 17
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.566008551337565,
+                    "mae": 1.2254146259032168,
+                    "mean_distance_outside": 1.0114069393333005,
+                    "scored_leg_misses": 11,
+                    "either_leg_misses": 11
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.5188976583328104,
+                    "mae": 1.1357167724065709,
+                    "mean_distance_outside": 0.955674385649231,
+                    "scored_leg_misses": 10,
+                    "either_leg_misses": 10
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.380256528224603,
+                    "mae": 0.3439019894384166,
+                    "mean_distance_outside": 0.16813694155609904,
+                    "scored_leg_misses": 9,
+                    "either_leg_misses": 9
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.1153843739421088,
+                    "mae": 0.9856193838344806,
+                    "mean_distance_outside": 0.45559445726951725,
+                    "scored_leg_misses": 17,
+                    "either_leg_misses": 19
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.1495785418785653,
+                    "mae": 0.9993597231276409,
+                    "mean_distance_outside": 0.4702394481521736,
+                    "scored_leg_misses": 18,
+                    "either_leg_misses": 19
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.338687992491945,
+                    "mae": 0.26999563019068445,
+                    "mean_distance_outside": 0.06848377041717797,
+                    "scored_leg_misses": 8,
+                    "either_leg_misses": 8
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-10-13",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.5451696446720298,
+            "heston_audit": 7.105427357601002e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.5394210211960613,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 1.8452794847689802e-11,
+            "unrestricted_jump_fit": [
+              0.026185568742134825,
+              -0.6,
+              0.65
+            ],
+            "essvi_training_rmse": 0.1931552966456582,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.5427102830584667,
+                    "mae": 1.3956286858530862,
+                    "mean_distance_outside": 0.9484799819907325,
+                    "scored_leg_misses": 35,
+                    "either_leg_misses": 35
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.541184932237986,
+                    "mae": 1.4049395553755266,
+                    "mean_distance_outside": 0.9612505710889532,
+                    "scored_leg_misses": 35,
+                    "either_leg_misses": 35
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.19692105230726897,
+                    "mae": 0.14755828427709983,
+                    "mean_distance_outside": 0.025456304223451687,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 6
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.7785603288048395,
+                    "mae": 1.5609167844174785,
+                    "mean_distance_outside": 1.2671667844174797,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.7802283852592813,
+                    "mae": 1.5879506969640182,
+                    "mean_distance_outside": 1.2942006969640192,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.26617700659311244,
+                    "mae": 0.22570005339662644,
+                    "mean_distance_outside": 0.07414975354822073,
+                    "scored_leg_misses": 5,
+                    "either_leg_misses": 5
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.410068829732192,
+                    "mae": 1.3129846365708902,
+                    "mean_distance_outside": 0.789136580777359,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.406509843973612,
+                    "mae": 1.3134339845812806,
+                    "mean_distance_outside": 0.7947755081514204,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.15080368643792605,
+                    "mae": 0.1084873997173365,
+                    "mean_distance_outside": 0.0011095795610671644,
+                    "scored_leg_misses": 1,
+                    "either_leg_misses": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-11-10",
+          "fit": {
+            "heston_status": 6,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.750626254379681,
+            "heston_audit": 4.547473508864641e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.5095285444813833,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 0.0,
+            "unrestricted_jump_fit": [
+              0.09290008623856577,
+              -0.07543323390920631,
+              0.4679677889029239
+            ],
+            "essvi_training_rmse": 0.18997553596437106,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.7977946959563622,
+                    "mae": 1.6095522960385458,
+                    "mean_distance_outside": 1.1558598289110682,
+                    "scored_leg_misses": 34,
+                    "either_leg_misses": 35
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.5215229066396234,
+                    "mae": 1.3966004109236276,
+                    "mean_distance_outside": 0.9612730425200334,
+                    "scored_leg_misses": 31,
+                    "either_leg_misses": 32
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.1588163330354937,
+                    "mae": 0.12588909024625705,
+                    "mean_distance_outside": 0.015374647789043171,
+                    "scored_leg_misses": 5,
+                    "either_leg_misses": 5
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.3946665143290717,
+                    "mae": 2.1540150898966717,
+                    "mean_distance_outside": 1.937348423230005,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.9618257224901992,
+                    "mae": 1.93577564581602,
+                    "mean_distance_outside": 1.7191089791493532,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.22153217416784532,
+                    "mae": 0.19208634714078865,
+                    "mean_distance_outside": 0.046123943367129515,
+                    "scored_leg_misses": 5,
+                    "either_leg_misses": 5
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4074390913246546,
+                    "mae": 1.3373208991094827,
+                    "mean_distance_outside": 0.7651155317515995,
+                    "scored_leg_misses": 22,
+                    "either_leg_misses": 23
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.2442539332594196,
+                    "mae": 1.1270127934774312,
+                    "mean_distance_outside": 0.5823550742053735,
+                    "scored_leg_misses": 19,
+                    "either_leg_misses": 20
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.11530693544837187,
+                    "mae": 0.09279046179899127,
+                    "mean_distance_outside": 0.0,
+                    "scored_leg_misses": 0,
+                    "either_leg_misses": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-12-14",
+          "fit": {
+            "heston_status": 6,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.8939807850936303,
+            "heston_audit": 5.684341886080801e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.449440502725193,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 2.3643309532417334e-12,
+            "unrestricted_jump_fit": [
+              0.12596225958322818,
+              -0.16814742082495815,
+              0.3534264421612588
+            ],
+            "essvi_training_rmse": 0.5207998510381061,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.9449888470237386,
+                    "mae": 1.4147293227710602,
+                    "mean_distance_outside": 0.9861624349344754,
+                    "scored_leg_misses": 28,
+                    "either_leg_misses": 28
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.4301123973596743,
+                    "mae": 1.0638453633566618,
+                    "mean_distance_outside": 0.6543709977951648,
+                    "scored_leg_misses": 24,
+                    "either_leg_misses": 24
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.4520358600829264,
+                    "mae": 0.4008472910594805,
+                    "mean_distance_outside": 0.06178170004521425,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 13
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.80124077104982,
+                    "mae": 2.0439352472494754,
+                    "mean_distance_outside": 1.773101913916143,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.141913797659142,
+                    "mae": 1.6612932330946721,
+                    "mean_distance_outside": 1.4392071671345528,
+                    "scored_leg_misses": 10,
+                    "either_leg_misses": 10
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.4062524385076333,
+                    "mae": 0.33542547390862887,
+                    "mean_distance_outside": 0.12999306970928406,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 6
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.3232526190694673,
+                    "mae": 1.1001263605318528,
+                    "mean_distance_outside": 0.5926926954436417,
+                    "scored_leg_misses": 16,
+                    "either_leg_misses": 16
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.8797356678693028,
+                    "mae": 0.7651214284876565,
+                    "mean_distance_outside": 0.2619529131254709,
+                    "scored_leg_misses": 14,
+                    "either_leg_misses": 14
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.4732695915698233,
+                    "mae": 0.4335581996349063,
+                    "mean_distance_outside": 0.027676015213179344,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "alternate": {
+      "all": {
+        "targets": 216,
+        "common": 216,
+        "models": {
+          "heston": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 1.9613383306418608,
+              "mae": 1.5566214102393487,
+              "mean_distance_outside": 1.157936098411538,
+              "scored_leg_misses": 186,
+              "either_leg_misses": 187
+            }
+          },
+          "bates": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 1.5867257566570383,
+              "mae": 1.3247031626761692,
+              "mean_distance_outside": 0.9284768763100649,
+              "scored_leg_misses": 181,
+              "either_leg_misses": 185
+            }
+          },
+          "essvi": {
+            "available": 216,
+            "paired": {
+              "priced": 216,
+              "rmse": 0.3716995360674491,
+              "mae": 0.2744684681679116,
+              "mean_distance_outside": 0.08523740373474861,
+              "scored_leg_misses": 67,
+              "either_leg_misses": 70
+            }
+          }
+        }
+      },
+      "short": {
+        "targets": 72,
+        "common": 72,
+        "models": {
+          "heston": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 2.6098029276555215,
+              "mae": 2.0470739100226925,
+              "mean_distance_outside": 1.8197149434813822,
+              "scored_leg_misses": 69,
+              "either_leg_misses": 69
+            }
+          },
+          "bates": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 2.085166650183489,
+              "mae": 1.7716891100500205,
+              "mean_distance_outside": 1.553728640714648,
+              "scored_leg_misses": 67,
+              "either_leg_misses": 67
+            }
+          },
+          "essvi": {
+            "available": 72,
+            "paired": {
+              "priced": 72,
+              "rmse": 0.4062539337247545,
+              "mae": 0.32060916296857855,
+              "mean_distance_outside": 0.1560672852450559,
+              "scored_leg_misses": 39,
+              "either_leg_misses": 40
+            }
+          }
+        }
+      },
+      "longer": {
+        "targets": 144,
+        "common": 144,
+        "models": {
+          "heston": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 1.537769947120777,
+              "mae": 1.3113951603476768,
+              "mean_distance_outside": 0.8270466758766158,
+              "scored_leg_misses": 117,
+              "either_leg_misses": 118
+            }
+          },
+          "bates": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 1.265933632043781,
+              "mae": 1.1012101889892432,
+              "mean_distance_outside": 0.6158509941077734,
+              "scored_leg_misses": 114,
+              "either_leg_misses": 118
+            }
+          },
+          "essvi": {
+            "available": 144,
+            "paired": {
+              "priced": 144,
+              "rmse": 0.35315674754380205,
+              "mae": 0.2513981207675781,
+              "mean_distance_outside": 0.04982246297959495,
+              "scored_leg_misses": 28,
+              "either_leg_misses": 30
+            }
+          }
+        }
+      },
+      "joint_convergence_sensitivity": {
+        "all": {
+          "targets": 72,
+          "common": 72,
+          "models": {
+            "heston": {
+              "available": 72,
+              "paired": {
+                "priced": 72,
+                "rmse": 1.833542942754746,
+                "mae": 1.5160899538577168,
+                "mean_distance_outside": 1.1489314515833187,
+                "scored_leg_misses": 66,
+                "either_leg_misses": 66
+              }
+            },
+            "bates": {
+              "available": 72,
+              "paired": {
+                "priced": 72,
+                "rmse": 1.586806591204069,
+                "mae": 1.4018323012443163,
+                "mean_distance_outside": 1.030053820616182,
+                "scored_leg_misses": 66,
+                "either_leg_misses": 66
+              }
+            },
+            "essvi": {
+              "available": 72,
+              "paired": {
+                "priced": 72,
+                "rmse": 0.24207450009146275,
+                "mae": 0.181166366764486,
+                "mean_distance_outside": 0.05018905630603597,
+                "scored_leg_misses": 16,
+                "either_leg_misses": 16
+              }
+            }
+          }
+        },
+        "short": {
+          "targets": 24,
+          "common": 24,
+          "models": {
+            "heston": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 2.1615762263373783,
+                "mae": 1.7136597598958219,
+                "mean_distance_outside": 1.5015961497101866,
+                "scored_leg_misses": 23,
+                "either_leg_misses": 23
+              }
+            },
+            "bates": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 1.8921396401509543,
+                "mae": 1.6784856375309938,
+                "mean_distance_outside": 1.4714488469670954,
+                "scored_leg_misses": 23,
+                "either_leg_misses": 23
+              }
+            },
+            "essvi": {
+              "available": 24,
+              "paired": {
+                "priced": 24,
+                "rmse": 0.33699890892139717,
+                "mae": 0.26983811168919897,
+                "mean_distance_outside": 0.1316547446153693,
+                "scored_leg_misses": 13,
+                "either_leg_misses": 13
+              }
+            }
+          }
+        },
+        "longer": {
+          "targets": 48,
+          "common": 48,
+          "models": {
+            "heston": {
+              "available": 48,
+              "paired": {
+                "priced": 48,
+                "rmse": 1.6451789243894204,
+                "mae": 1.4173050508386644,
+                "mean_distance_outside": 0.9725991025198849,
+                "scored_leg_misses": 43,
+                "either_leg_misses": 43
+              }
+            },
+            "bates": {
+              "available": 48,
+              "paired": {
+                "priced": 48,
+                "rmse": 1.4095518890476235,
+                "mae": 1.263505633100978,
+                "mean_distance_outside": 0.8093563074407252,
+                "scored_leg_misses": 43,
+                "either_leg_misses": 43
+              }
+            },
+            "essvi": {
+              "available": 48,
+              "paired": {
+                "priced": 48,
+                "rmse": 0.17639717425370322,
+                "mae": 0.13683049430212954,
+                "mean_distance_outside": 0.009456212151369306,
+                "scored_leg_misses": 3,
+                "either_leg_misses": 3
+              }
+            }
+          }
+        }
+      },
+      "bates_unrestricted_fit_statuses": {
+        "6": 4,
+        "0": 2
+      },
+      "sessions": [
+        {
+          "date": "2022-07-08",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 2.5482638349806033,
+            "heston_audit": 6.394884621840902e-13,
+            "heston_start": 1,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.9135411270388756,
+            "bates_start": 3,
+            "uses_no_jump": false,
+            "bates_audit": 8.952838470577262e-13,
+            "unrestricted_jump_fit": [
+              0.8763697763656242,
+              -0.06960015339611358,
+              0.14580106840283505
+            ],
+            "essvi_training_rmse": 0.5525929762147578,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 2.7518477367839664,
+                    "mae": 2.222899929817026,
+                    "mean_distance_outside": 1.8629014937684927,
+                    "scored_leg_misses": 30,
+                    "either_leg_misses": 30
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.943166277265317,
+                    "mae": 1.5490767173927387,
+                    "mean_distance_outside": 1.1716762465779158,
+                    "scored_leg_misses": 30,
+                    "either_leg_misses": 32
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.5050644627561177,
+                    "mae": 0.4235325459713228,
+                    "mean_distance_outside": 0.15298293002102362,
+                    "scored_leg_misses": 17,
+                    "either_leg_misses": 19
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 3.8302183208800717,
+                    "mae": 3.326266469660537,
+                    "mean_distance_outside": 3.034599802993871,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.744462623460655,
+                    "mae": 2.372816406341481,
+                    "mean_distance_outside": 2.081149739674815,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.4963035255399512,
+                    "mae": 0.4103769618906072,
+                    "mean_distance_outside": 0.1930364642229875,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 6
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 2.005919429304647,
+                    "mae": 1.6712166598952702,
+                    "mean_distance_outside": 1.2770523391558035,
+                    "scored_leg_misses": 18,
+                    "either_leg_misses": 18
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.3776085169109025,
+                    "mae": 1.1372068729183673,
+                    "mean_distance_outside": 0.7169395000294659,
+                    "scored_leg_misses": 18,
+                    "either_leg_misses": 20
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.5093884299598846,
+                    "mae": 0.4301103380116806,
+                    "mean_distance_outside": 0.13295616292004167,
+                    "scored_leg_misses": 11,
+                    "either_leg_misses": 13
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-08-16",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 2.0907909028932146,
+            "heston_audit": 7.673861546209082e-13,
+            "heston_start": 2,
+            "bates_status": 0,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.5696573901972386,
+            "bates_start": 1,
+            "uses_no_jump": false,
+            "bates_audit": 1.4370726830748026e-12,
+            "unrestricted_jump_fit": [
+              0.14159629379514485,
+              -0.2971018080877832,
+              0.32279060650355523
+            ],
+            "essvi_training_rmse": 0.2786456770950128,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 2.089628271189649,
+                    "mae": 1.6415054264430753,
+                    "mean_distance_outside": 1.3551433754167639,
+                    "scored_leg_misses": 32,
+                    "either_leg_misses": 32
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.6312226138978807,
+                    "mae": 1.384866204604888,
+                    "mean_distance_outside": 1.0852038459954914,
+                    "scored_leg_misses": 32,
+                    "either_leg_misses": 32
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.29557532545202375,
+                    "mae": 0.22823701829955242,
+                    "mean_distance_outside": 0.08433233845014065,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.5012963605473515,
+                    "mae": 1.9237017721497311,
+                    "mean_distance_outside": 1.7945351054830656,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.003643061261601,
+                    "mae": 1.7876403815832618,
+                    "mean_distance_outside": 1.6584737149165962,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.4127358309410379,
+                    "mae": 0.33291142375453325,
+                    "mean_distance_outside": 0.21517216674494474,
+                    "scored_leg_misses": 9,
+                    "either_leg_misses": 9
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.8497507199590026,
+                    "mae": 1.5004072535897472,
+                    "mean_distance_outside": 1.135447510383613,
+                    "scored_leg_misses": 20,
+                    "either_leg_misses": 20
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4085588612716444,
+                    "mae": 1.183479116115701,
+                    "mean_distance_outside": 0.7985689115349389,
+                    "scored_leg_misses": 20,
+                    "either_leg_misses": 20
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.2141768578834093,
+                    "mae": 0.175899815572062,
+                    "mean_distance_outside": 0.018912424302738613,
+                    "scored_leg_misses": 3,
+                    "either_leg_misses": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-09-13",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.3535915785051384,
+            "heston_audit": 7.389644451905042e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": false,
+            "unrestricted_bates_training_rmse": 1.338805857822338,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 1.2718714970105793e-12,
+            "unrestricted_jump_fit": [
+              0.0301242964441168,
+              -0.4323919842452467,
+              0.4456106902185305
+            ],
+            "essvi_training_rmse": 0.36163733932278536,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.3606806687858763,
+                    "mae": 1.125244070385373,
+                    "mean_distance_outside": 0.6950603412845235,
+                    "scored_leg_misses": 28,
+                    "either_leg_misses": 29
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.3451383680231013,
+                    "mae": 1.1026958271947023,
+                    "mean_distance_outside": 0.6805088462291317,
+                    "scored_leg_misses": 27,
+                    "either_leg_misses": 29
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.35959632062278135,
+                    "mae": 0.2774704941952167,
+                    "mean_distance_outside": 0.09788412174391124,
+                    "scored_leg_misses": 14,
+                    "either_leg_misses": 14
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.7535594549307674,
+                    "mae": 1.3776183964377433,
+                    "mean_distance_outside": 1.1917584842278204,
+                    "scored_leg_misses": 10,
+                    "either_leg_misses": 10
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.6327073617113494,
+                    "mae": 1.245258671563466,
+                    "mean_distance_outside": 1.068003431569143,
+                    "scored_leg_misses": 10,
+                    "either_leg_misses": 10
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.41667019104149017,
+                    "mae": 0.34262544445315984,
+                    "mean_distance_outside": 0.1647240515087198,
+                    "scored_leg_misses": 8,
+                    "either_leg_misses": 8
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.1134147666628211,
+                    "mae": 0.9990569073591878,
+                    "mean_distance_outside": 0.44671126981287507,
+                    "scored_leg_misses": 18,
+                    "either_leg_misses": 19
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.1752570694101612,
+                    "mae": 1.0314144050103204,
+                    "mean_distance_outside": 0.4867615535591261,
+                    "scored_leg_misses": 17,
+                    "either_leg_misses": 19
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.3273488149617886,
+                    "mae": 0.24489301906624514,
+                    "mean_distance_outside": 0.06446415686150697,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 6
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-10-13",
+          "fit": {
+            "heston_status": 0,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.547044128366203,
+            "heston_audit": 6.252776074688882e-13,
+            "heston_start": 2,
+            "bates_status": 0,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.5399734721131817,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 3.317524033263908e-11,
+            "unrestricted_jump_fit": [
+              0.030455520869059383,
+              -0.6,
+              0.65
+            ],
+            "essvi_training_rmse": 0.19907204991923425,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.5353218340453656,
+                    "mae": 1.3906744812723584,
+                    "mean_distance_outside": 0.9427195277498738,
+                    "scored_leg_misses": 34,
+                    "either_leg_misses": 34
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.5411109952516464,
+                    "mae": 1.4187983978837448,
+                    "mean_distance_outside": 0.9749037952368727,
+                    "scored_leg_misses": 34,
+                    "either_leg_misses": 34
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.17272913527541747,
+                    "mae": 0.13409571522941963,
+                    "mean_distance_outside": 0.01604577416193129,
+                    "scored_leg_misses": 4,
+                    "either_leg_misses": 4
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.7573673723062153,
+                    "mae": 1.5036177476419128,
+                    "mean_distance_outside": 1.2086571939373076,
+                    "scored_leg_misses": 11,
+                    "either_leg_misses": 11
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.773640132247634,
+                    "mae": 1.5693308934787256,
+                    "mean_distance_outside": 1.284423979017595,
+                    "scored_leg_misses": 11,
+                    "either_leg_misses": 11
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.2382974256802521,
+                    "mae": 0.2067647996238647,
+                    "mean_distance_outside": 0.04813732248579387,
+                    "scored_leg_misses": 4,
+                    "either_leg_misses": 4
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4112581835091025,
+                    "mae": 1.3342028480875812,
+                    "mean_distance_outside": 0.8097506946561568,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4105442177289507,
+                    "mae": 1.3435321500862545,
+                    "mean_distance_outside": 0.8201437033465115,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.127906996355057,
+                    "mae": 0.09776117303219707,
+                    "mean_distance_outside": 0.0,
+                    "scored_leg_misses": 0,
+                    "either_leg_misses": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-11-10",
+          "fit": {
+            "heston_status": 6,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.7590223274558217,
+            "heston_audit": 5.400124791776761e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.5142722549909673,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 0.0,
+            "unrestricted_jump_fit": [
+              0.08846059037971392,
+              -0.10745735407847296,
+              0.49906093610184
+            ],
+            "essvi_training_rmse": 0.19172665734466127,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.799012987175702,
+                    "mae": 1.5965748458680662,
+                    "mean_distance_outside": 1.162455282459304,
+                    "scored_leg_misses": 35,
+                    "either_leg_misses": 35
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.5187297060426566,
+                    "mae": 1.4045616197331294,
+                    "mean_distance_outside": 0.9802358707851706,
+                    "scored_leg_misses": 34,
+                    "either_leg_misses": 34
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.18135210916174052,
+                    "mae": 0.14182766594473936,
+                    "mean_distance_outside": 0.02774674008550837,
+                    "scored_leg_misses": 7,
+                    "either_leg_misses": 7
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.3565177103844888,
+                    "mae": 2.0227057935817903,
+                    "mean_distance_outside": 1.8143724602484574,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 1.9448936294453756,
+                    "mae": 1.9143985021307255,
+                    "mean_distance_outside": 1.706065168797392,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.2595714852362077,
+                    "mae": 0.23241347075579558,
+                    "mean_distance_outside": 0.08209702014698472,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 6
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.4415560108307919,
+                    "mae": 1.383509372011204,
+                    "mean_distance_outside": 0.8364966935647272,
+                    "scored_leg_misses": 23,
+                    "either_leg_misses": 23
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.2523994031841508,
+                    "mae": 1.1496431785343315,
+                    "mean_distance_outside": 0.6173212217790599,
+                    "scored_leg_misses": 22,
+                    "either_leg_misses": 22
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.12507678950249873,
+                    "mae": 0.09653476353921124,
+                    "mean_distance_outside": 0.0005716000547701938,
+                    "scored_leg_misses": 1,
+                    "either_leg_misses": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "date": "2022-12-14",
+          "fit": {
+            "heston_status": 6,
+            "heston_rank": 5,
+            "heston_at_bound": false,
+            "heston_training_rmse": 1.8563233574811318,
+            "heston_audit": 7.673861546209082e-13,
+            "heston_start": 2,
+            "bates_status": 6,
+            "bates_rank": 8,
+            "bates_at_bound": true,
+            "unrestricted_bates_training_rmse": 1.429432794323522,
+            "bates_start": 2,
+            "uses_no_jump": false,
+            "bates_audit": 1.177724584522366e-12,
+            "unrestricted_jump_fit": [
+              0.12802095620971643,
+              -0.1664502796565024,
+              0.34344315911235856
+            ],
+            "essvi_training_rmse": 0.5231352783140052,
+            "essvi_converged": true,
+            "panel_status": "ok"
+          },
+          "metrics": {
+            "all": {
+              "targets": 36,
+              "common": 36,
+              "models": {
+                "heston": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.9226968717770059,
+                    "mae": 1.3628297076501936,
+                    "mean_distance_outside": 0.9293365697902709,
+                    "scored_leg_misses": 27,
+                    "either_leg_misses": 27
+                  }
+                },
+                "bates": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 1.4759570166540523,
+                    "mae": 1.0882202092478113,
+                    "mean_distance_outside": 0.6783326530358074,
+                    "scored_leg_misses": 24,
+                    "either_leg_misses": 24
+                  }
+                },
+                "essvi": {
+                  "available": 36,
+                  "paired": {
+                    "priced": 36,
+                    "rmse": 0.5426554437628893,
+                    "mae": 0.44164736936721877,
+                    "mean_distance_outside": 0.13243251794597644,
+                    "scored_leg_misses": 13,
+                    "either_leg_misses": 14
+                  }
+                }
+              }
+            },
+            "short": {
+              "targets": 12,
+              "common": 12,
+              "models": {
+                "heston": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.8675574093161424,
+                    "mae": 2.1285332806644393,
+                    "mean_distance_outside": 1.8743666139977728,
+                    "scored_leg_misses": 12,
+                    "either_leg_misses": 12
+                  }
+                },
+                "bates": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 2.224121235038065,
+                    "mae": 1.7406898052024635,
+                    "mean_distance_outside": 1.524255810312346,
+                    "scored_leg_misses": 10,
+                    "either_leg_misses": 10
+                  }
+                },
+                "essvi": {
+                  "available": 12,
+                  "paired": {
+                    "priced": 12,
+                    "rmse": 0.5251746654770499,
+                    "mae": 0.3985628773335108,
+                    "mean_distance_outside": 0.2332366863609048,
+                    "scored_leg_misses": 6,
+                    "either_leg_misses": 7
+                  }
+                }
+              }
+            },
+            "longer": {
+              "targets": 24,
+              "common": 24,
+              "models": {
+                "heston": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 1.1973730175887853,
+                    "mae": 0.9799779211430709,
+                    "mean_distance_outside": 0.45682154768651984,
+                    "scored_leg_misses": 15,
+                    "either_leg_misses": 15
+                  }
+                },
+                "bates": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.8912440958805128,
+                    "mae": 0.761985411270485,
+                    "mean_distance_outside": 0.2553710743975383,
+                    "scored_leg_misses": 14,
+                    "either_leg_misses": 14
+                  }
+                },
+                "essvi": {
+                  "available": 24,
+                  "paired": {
+                    "priced": 24,
+                    "rmse": 0.5511879727813205,
+                    "mae": 0.4631896153840727,
+                    "mean_distance_outside": 0.08203043373851227,
+                    "scored_leg_misses": 7,
+                    "either_leg_misses": 7
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "more_iterations": false
+}

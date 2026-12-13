@@ -1,0 +1,35 @@
+{
+  "data": "synthetic only",
+  "train_strikes": 3,
+  "test_contracts": 8,
+  "base_within_quotes": 8,
+  "altered_within_quotes": 7,
+  "altered_max_miss": 0.03574374460807206,
+  "snapshot": {
+    "as_of_utc": "2026-12-09T15:00:00.000000000Z",
+    "near_month": "2027-02",
+    "next_month": "2027-03",
+    "fixing": "2026-12-29",
+    "max_age_seconds": "60",
+    "excluded_events_or_books": {
+      "future_event": 2,
+      "other_instrument": 1,
+      "option_stale": 1,
+      "option_unusable": 1,
+      "fresh_options": 14,
+      "fresh_strikes": 7
+    },
+    "leg_quote_age_seconds": {
+      "2027-02": "2.999999999",
+      "2027-03": "2.999999999"
+    },
+    "oldest_option_quote_age_seconds": "9.999999999",
+    "leg_implied_spread_interval": [
+      "-0.37",
+      "-0.33"
+    ],
+    "source": "SYNTHETIC",
+    "premium": "2026-12-10",
+    "payment": "2026-12-31"
+  }
+}

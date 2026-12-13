@@ -1,0 +1,60 @@
+{
+  "panel": "QuantLib 1.44 QdFp price targets with synthetic +/-0.01 quotes, floored at zero",
+  "rows": 297,
+  "mesh": [
+    320,
+    480
+  ],
+  "repetitions": 3,
+  "median_elapsed_seconds": {
+    "fd": 52.64323227999557,
+    "qdfp": 0.4984212379931705
+  },
+  "speedup": 105.61996212672804,
+  "status": {
+    "fd": {
+      "mid": {
+        "ill_conditioned": 64,
+        "ok": 209,
+        "flat_at_zero_vol_price": 24
+      },
+      "band": {
+        "one_iv_available": 80,
+        "ok": 217
+      }
+    },
+    "qdfp": {
+      "mid": {
+        "ill_conditioned": 65,
+        "ok": 208,
+        "flat_at_zero_vol_price": 24
+      },
+      "band": {
+        "one_iv_available": 80,
+        "ok": 217
+      }
+    }
+  },
+  "comparisons": {
+    "mid": {
+      "fd_ok": 209,
+      "qdfp_ok": 208,
+      "common": 208,
+      "fd_only": 1,
+      "qdfp_only": 0,
+      "median_abs_iv_difference_points": 0.005555199724648074,
+      "max_abs_iv_difference_points": 0.0226825002632991
+    },
+    "band": {
+      "fd_ok": 217,
+      "qdfp_ok": 217,
+      "common": 217,
+      "fd_only": 0,
+      "qdfp_only": 0,
+      "median_abs_iv_difference_points": 0.005560309477117831,
+      "max_abs_iv_difference_points": 0.04355806418400998,
+      "disjoint_printed_bands": 0
+    }
+  },
+  "qdfp_max_midpoint_reprice_error": 0.0004618349746436934
+}

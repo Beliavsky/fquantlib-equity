@@ -1,0 +1,16 @@
+171 fixed contracts, 36 aggregate comparison rows.
+Grid stability: dividend_eve
+daily_today: paired on both=55, changed pairing=0, changed > spread=0, median/max shift change=0.0002/0.0030 vol points
+daily_after_cutoff: paired on both=55, changed pairing=0, changed > spread=0, median/max shift change=0.0002/0.0030 vol points
+daily_weighted: paired on both=55, changed pairing=0, changed > spread=0, median/max shift change=0.0004/0.0030 vol points
+daily_same_total: paired on both=55, changed pairing=0, changed > spread=0, median/max shift change=0.0003/0.0030 vol points
+Grid stability: week_after
+daily_today: paired on both=58, changed pairing=0, changed > spread=0, median/max shift change=0.0000/0.0007 vol points
+daily_after_cutoff: paired on both=58, changed pairing=0, changed > spread=0, median/max shift change=0.0000/0.0007 vol points
+daily_weighted: paired on both=58, changed pairing=0, changed > spread=0, median/max shift change=0.0004/0.0032 vol points
+daily_same_total: paired on both=58, changed pairing=0, changed > spread=0, median/max shift change=0.0002/0.0022 vol points
+Grid stability: cboe1545
+daily_today: paired on both=23, changed pairing=0, changed > spread=0, median/max shift change=0.0000/0.0009 vol points
+daily_after_cutoff: paired on both=23, changed pairing=0, changed > spread=0, median/max shift change=0.0000/0.0009 vol points
+daily_weighted: paired on both=23, changed pairing=0, changed > spread=0, median/max shift change=0.0008/0.0045 vol points
+daily_same_total: paired on both=23, changed pairing=0, changed > spread=0, median/max shift change=0.0005/0.0024 vol points

@@ -1,0 +1,8 @@
+id,rate_bp,yield_bp,spot_pct,initial_vol_points
+rate_up,100,0,0,0
+yield_up,0,100,0,0
+larger_cash,0,0,0,0
+remove_cash,0,0,0,0
+spot_up,0,0,5,0
+initial_vol_up,0,0,0,5
+equity_joint,0,0,5,5

@@ -1,0 +1,3683 @@
+{
+  "source": "Cboe DataShop Option EOD Summary sample 217",
+  "date": "2023-08-25",
+  "sha256": "981be1aafe6970e798d5be42f049e6c5b6e507f01cb1509ab513e9bc2e08da24",
+  "beta": 0.8,
+  "training_log_width": 0.05,
+  "outer_log_width": 0.2,
+  "expiry_days": [
+    10,
+    220
+  ],
+  "target": "OTM Black midpoint IV; quote-vega weighted",
+  "snapshots": {
+    "1545": {
+      "spot": 4413.905,
+      "expiries_in_range": 29,
+      "exclusions": {},
+      "by_expiry": [
+        {
+          "expiry": "2023-09-05",
+          "days": 11,
+          "training": 82,
+          "forward": 4417.880841950012,
+          "discount": 0.9983257866230943,
+          "parity_pairs": 82,
+          "parity_forward_span": 0.6197040617098537,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.008306875677782629
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0008622338042774243
+            }
+          },
+          "scores": {
+            "total": 34,
+            "common": 34,
+            "all_rows": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.7935716255784959,
+                "premium_mid_rmse": 0.9147819776535226
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.40094967976153323,
+                "premium_mid_rmse": 0.4685331637093864
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.7935716255784959,
+                "premium_mid_rmse": 0.9147819776535226
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.40094967976153323,
+                "premium_mid_rmse": 0.4685331637093864
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-06",
+          "days": 12,
+          "training": 84,
+          "forward": 4418.404268152875,
+          "discount": 0.998173724468845,
+          "parity_pairs": 84,
+          "parity_forward_span": 0.7551086320254399,
+          "fit": {
+            "doust": {
+              "status": 6,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00888240774772879
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0005987018304568177
+            }
+          },
+          "scores": {
+            "total": 34,
+            "common": 0,
+            "all_rows": {
+              "doust": {
+                "eligible": 34,
+                "priced": 0,
+                "inside": 0,
+                "mean_outside_spread": null,
+                "premium_mid_rmse": null
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.42374796128812103,
+                "premium_mid_rmse": 0.4949386189984934
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 0,
+                "priced": 0,
+                "inside": 0,
+                "mean_outside_spread": null,
+                "premium_mid_rmse": null
+              },
+              "hagan": {
+                "eligible": 0,
+                "priced": 0,
+                "inside": 0,
+                "mean_outside_spread": null,
+                "premium_mid_rmse": null
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-07",
+          "days": 13,
+          "training": 79,
+          "forward": 4419.815623432048,
+          "discount": 0.9980216854762719,
+          "parity_pairs": 79,
+          "parity_forward_span": 0.5449815306055825,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009410937445405278
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0004098817495800935
+            }
+          },
+          "scores": {
+            "total": 34,
+            "common": 34,
+            "all_rows": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 1.2221797872540154,
+                "premium_mid_rmse": 1.3892290812889474
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.4287610197782089,
+                "premium_mid_rmse": 0.5112786146569785
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 1.2221797872540154,
+                "premium_mid_rmse": 1.3892290812889474
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 0.4287610197782089,
+                "premium_mid_rmse": 0.5112786146569785
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-08",
+          "days": 14,
+          "training": 88,
+          "forward": 4420.253484447485,
+          "discount": 0.9978696696418473,
+          "parity_pairs": 88,
+          "parity_forward_span": 0.5069087227202544,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009696425338794775
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002883382473288327
+            }
+          },
+          "scores": {
+            "total": 63,
+            "common": 63,
+            "all_rows": {
+              "doust": {
+                "eligible": 63,
+                "priced": 63,
+                "inside": 0,
+                "mean_outside_spread": 1.1483224620861232,
+                "premium_mid_rmse": 1.3831445943835994
+              },
+              "hagan": {
+                "eligible": 63,
+                "priced": 63,
+                "inside": 0,
+                "mean_outside_spread": 0.42249145175617087,
+                "premium_mid_rmse": 0.5312624520483091
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 63,
+                "priced": 63,
+                "inside": 0,
+                "mean_outside_spread": 1.1483224620861232,
+                "premium_mid_rmse": 1.3831445943835994
+              },
+              "hagan": {
+                "eligible": 63,
+                "priced": 63,
+                "inside": 0,
+                "mean_outside_spread": 0.42249145175617087,
+                "premium_mid_rmse": 0.5312624520483091
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-11",
+          "days": 17,
+          "training": 87,
+          "forward": 4420.999134442497,
+          "discount": 0.9974137610521928,
+          "parity_pairs": 87,
+          "parity_forward_span": 0.6758995906648124,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009023032542491607
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001875504181177873
+            }
+          },
+          "scores": {
+            "total": 45,
+            "common": 45,
+            "all_rows": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 0,
+                "mean_outside_spread": 1.447569503755416,
+                "premium_mid_rmse": 1.7303147147219697
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 1,
+                "mean_outside_spread": 0.3852102300494064,
+                "premium_mid_rmse": 0.5118804163948554
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 0,
+                "mean_outside_spread": 1.447569503755416,
+                "premium_mid_rmse": 1.7303147147219697
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 1,
+                "mean_outside_spread": 0.3852102300494064,
+                "premium_mid_rmse": 0.5118804163948554
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-12",
+          "days": 18,
+          "training": 73,
+          "forward": 4421.865232717259,
+          "discount": 0.9972618378150934,
+          "parity_pairs": 73,
+          "parity_forward_span": 1.4999568604571323,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009536701237169902
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.000275456479250696
+            }
+          },
+          "scores": {
+            "total": 25,
+            "common": 25,
+            "all_rows": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 1.7990541048606514,
+                "premium_mid_rmse": 2.0709669386137612
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 3,
+                "mean_outside_spread": 0.3577444665166793,
+                "premium_mid_rmse": 0.5003548866256197
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 1.7990541048606514,
+                "premium_mid_rmse": 2.0709669386137612
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 3,
+                "mean_outside_spread": 0.3577444665166793,
+                "premium_mid_rmse": 0.5003548866256197
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-13",
+          "days": 19,
+          "training": 76,
+          "forward": 4422.378417234382,
+          "discount": 0.9971099377185109,
+          "parity_pairs": 76,
+          "parity_forward_span": 1.2750483596910271,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009637044975958114
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00019169991415628158
+            }
+          },
+          "scores": {
+            "total": 27,
+            "common": 27,
+            "all_rows": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 1,
+                "mean_outside_spread": 2.036200217232814,
+                "premium_mid_rmse": 2.35517235436144
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 4,
+                "mean_outside_spread": 0.33616621796068125,
+                "premium_mid_rmse": 0.4909571262317092
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 1,
+                "mean_outside_spread": 2.036200217232814,
+                "premium_mid_rmse": 2.35517235436144
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 4,
+                "mean_outside_spread": 0.33616621796068125,
+                "premium_mid_rmse": 0.4909571262317092
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-14",
+          "days": 20,
+          "training": 69,
+          "forward": 4422.996000918609,
+          "discount": 0.9969580607589205,
+          "parity_pairs": 69,
+          "parity_forward_span": 1.2424095878295702,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009649693516377239
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 9.782562716051344e-05
+            }
+          },
+          "scores": {
+            "total": 25,
+            "common": 25,
+            "all_rows": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 2.2943677911349747,
+                "premium_mid_rmse": 2.603247706686801
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 4,
+                "mean_outside_spread": 0.3328735534235738,
+                "premium_mid_rmse": 0.5045413530269242
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 2.2943677911349747,
+                "premium_mid_rmse": 2.603247706686801
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 4,
+                "mean_outside_spread": 0.3328735534235738,
+                "premium_mid_rmse": 0.5045413530269242
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-15",
+          "days": 21,
+          "training": 89,
+          "forward": 4423.523034600836,
+          "discount": 0.9968062069327981,
+          "parity_pairs": 89,
+          "parity_forward_span": 0.969063955078127,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009599066443714721
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00013258645019742848
+            }
+          },
+          "scores": {
+            "total": 139,
+            "common": 139,
+            "all_rows": {
+              "doust": {
+                "eligible": 139,
+                "priced": 139,
+                "inside": 3,
+                "mean_outside_spread": 1.6549773171545874,
+                "premium_mid_rmse": 2.120917037173187
+              },
+              "hagan": {
+                "eligible": 139,
+                "priced": 139,
+                "inside": 20,
+                "mean_outside_spread": 0.3601806864960887,
+                "premium_mid_rmse": 0.5158641068312779
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 139,
+                "priced": 139,
+                "inside": 3,
+                "mean_outside_spread": 1.6549773171545874,
+                "premium_mid_rmse": 2.120917037173187
+              },
+              "hagan": {
+                "eligible": 139,
+                "priced": 139,
+                "inside": 20,
+                "mean_outside_spread": 0.3601806864960887,
+                "premium_mid_rmse": 0.5158641068312779
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-18",
+          "days": 24,
+          "training": 81,
+          "forward": 4424.163281949084,
+          "discount": 0.9963507842200057,
+          "parity_pairs": 81,
+          "parity_forward_span": 0.810523483383804,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009338025859643936
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00016051362723925344
+            }
+          },
+          "scores": {
+            "total": 34,
+            "common": 34,
+            "all_rows": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 2.4201345514456376,
+                "premium_mid_rmse": 2.8121871818924
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 13,
+                "mean_outside_spread": 0.306980164740015,
+                "premium_mid_rmse": 0.4803603151723767
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 0,
+                "mean_outside_spread": 2.4201345514456376,
+                "premium_mid_rmse": 2.8121871818924
+              },
+              "hagan": {
+                "eligible": 34,
+                "priced": 34,
+                "inside": 13,
+                "mean_outside_spread": 0.306980164740015,
+                "premium_mid_rmse": 0.4803603151723767
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-19",
+          "days": 25,
+          "training": 66,
+          "forward": 4424.84852685031,
+          "discount": 0.9961990228925245,
+          "parity_pairs": 66,
+          "parity_forward_span": 0.5900081014924581,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00889879115646544
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00017025572835623425
+            }
+          },
+          "scores": {
+            "total": 21,
+            "common": 21,
+            "all_rows": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 2.5916252402043707,
+                "premium_mid_rmse": 3.0430097693850438
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 10,
+                "mean_outside_spread": 0.23319310587558023,
+                "premium_mid_rmse": 0.41951883734526524
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 2.5916252402043707,
+                "premium_mid_rmse": 3.0430097693850438
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 10,
+                "mean_outside_spread": 0.23319310587558023,
+                "premium_mid_rmse": 0.41951883734526524
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-20",
+          "days": 26,
+          "training": 72,
+          "forward": 4425.375217909359,
+          "discount": 0.9960472846808986,
+          "parity_pairs": 72,
+          "parity_forward_span": 0.7539962431301319,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00954666182176964
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001771004422814743
+            }
+          },
+          "scores": {
+            "total": 24,
+            "common": 24,
+            "all_rows": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 1,
+                "mean_outside_spread": 3.045403549059229,
+                "premium_mid_rmse": 3.491120323677103
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 14,
+                "mean_outside_spread": 0.16918009883380664,
+                "premium_mid_rmse": 0.3518283484927704
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 1,
+                "mean_outside_spread": 3.045403549059229,
+                "premium_mid_rmse": 3.491120323677103
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 14,
+                "mean_outside_spread": 0.16918009883380664,
+                "premium_mid_rmse": 0.3518283484927704
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-21",
+          "days": 27,
+          "training": 55,
+          "forward": 4427.237538253542,
+          "discount": 0.9958955695816071,
+          "parity_pairs": 55,
+          "parity_forward_span": 0.49831110837385495,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00879776295509678
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00023387212457099717
+            }
+          },
+          "scores": {
+            "total": 20,
+            "common": 20,
+            "all_rows": {
+              "doust": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 0,
+                "mean_outside_spread": 3.0016113865525034,
+                "premium_mid_rmse": 3.415241402901616
+              },
+              "hagan": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 6,
+                "mean_outside_spread": 0.17735039329568975,
+                "premium_mid_rmse": 0.34957949901078494
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 0,
+                "mean_outside_spread": 3.0016113865525034,
+                "premium_mid_rmse": 3.415241402901616
+              },
+              "hagan": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 6,
+                "mean_outside_spread": 0.17735039329568975,
+                "premium_mid_rmse": 0.34957949901078494
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-22",
+          "days": 28,
+          "training": 85,
+          "forward": 4427.9250667967,
+          "discount": 0.9957438775911295,
+          "parity_pairs": 85,
+          "parity_forward_span": 0.6679090204561362,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.010221866731772087
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002486998227235097
+            }
+          },
+          "scores": {
+            "total": 68,
+            "common": 68,
+            "all_rows": {
+              "doust": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 1,
+                "mean_outside_spread": 2.99703960581502,
+                "premium_mid_rmse": 3.5818673826396723
+              },
+              "hagan": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 18,
+                "mean_outside_spread": 0.11645444973826508,
+                "premium_mid_rmse": 0.24563444335621087
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 1,
+                "mean_outside_spread": 2.99703960581502,
+                "premium_mid_rmse": 3.5818673826396723
+              },
+              "hagan": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 18,
+                "mean_outside_spread": 0.11645444973826508,
+                "premium_mid_rmse": 0.24563444335621087
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-25",
+          "days": 31,
+          "training": 72,
+          "forward": 4428.499908480358,
+          "discount": 0.9952885349499829,
+          "parity_pairs": 72,
+          "parity_forward_span": 1.1158112713128503,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009522230402644282
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00025425300651533327
+            }
+          },
+          "scores": {
+            "total": 27,
+            "common": 27,
+            "all_rows": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 0,
+                "mean_outside_spread": 3.532241666931616,
+                "premium_mid_rmse": 4.038974879415058
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 3,
+                "mean_outside_spread": 0.15399453058720206,
+                "premium_mid_rmse": 0.30238214426132554
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 0,
+                "mean_outside_spread": 3.532241666931616,
+                "premium_mid_rmse": 4.038974879415058
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 3,
+                "mean_outside_spread": 0.15399453058720206,
+                "premium_mid_rmse": 0.30238214426132554
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-26",
+          "days": 32,
+          "training": 23,
+          "forward": 4429.027563583972,
+          "discount": 0.9951362052685525,
+          "parity_pairs": 23,
+          "parity_forward_span": 1.2017589507968296,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007530163404761933
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002495497396369074
+            }
+          },
+          "scores": {
+            "total": 14,
+            "common": 14,
+            "all_rows": {
+              "doust": {
+                "eligible": 14,
+                "priced": 14,
+                "inside": 0,
+                "mean_outside_spread": 2.5827258924948766,
+                "premium_mid_rmse": 3.1029215065367426
+              },
+              "hagan": {
+                "eligible": 14,
+                "priced": 14,
+                "inside": 2,
+                "mean_outside_spread": 0.16553186020495417,
+                "premium_mid_rmse": 0.31077668221088106
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 14,
+                "priced": 14,
+                "inside": 0,
+                "mean_outside_spread": 2.5827258924948766,
+                "premium_mid_rmse": 3.1029215065367426
+              },
+              "hagan": {
+                "eligible": 14,
+                "priced": 14,
+                "inside": 2,
+                "mean_outside_spread": 0.16553186020495417,
+                "premium_mid_rmse": 0.31077668221088106
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-29",
+          "days": 35,
+          "training": 89,
+          "forward": 4431.604396176608,
+          "discount": 0.9946790873132687,
+          "parity_pairs": 89,
+          "parity_forward_span": 0.4865432196538677,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.010129455322383163
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00023932055244355282
+            }
+          },
+          "scores": {
+            "total": 172,
+            "common": 172,
+            "all_rows": {
+              "doust": {
+                "eligible": 172,
+                "priced": 172,
+                "inside": 2,
+                "mean_outside_spread": 2.9686335166486892,
+                "premium_mid_rmse": 3.748073299774986
+              },
+              "hagan": {
+                "eligible": 172,
+                "priced": 172,
+                "inside": 49,
+                "mean_outside_spread": 0.20584840969317492,
+                "premium_mid_rmse": 0.3763861074793394
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 172,
+                "priced": 172,
+                "inside": 2,
+                "mean_outside_spread": 2.9686335166486892,
+                "premium_mid_rmse": 3.748073299774986
+              },
+              "hagan": {
+                "eligible": 172,
+                "priced": 172,
+                "inside": 49,
+                "mean_outside_spread": 0.20584840969317492,
+                "premium_mid_rmse": 0.3763861074793394
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-02",
+          "days": 38,
+          "training": 25,
+          "forward": 4432.313367152797,
+          "discount": 0.9942217763487721,
+          "parity_pairs": 25,
+          "parity_forward_span": 0.4692443031617586,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007342974654163059
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00021804586918201991
+            }
+          },
+          "scores": {
+            "total": 13,
+            "common": 13,
+            "all_rows": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 3.691054822615795,
+                "premium_mid_rmse": 4.28040991386186
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 3,
+                "mean_outside_spread": 0.2611200510247933,
+                "premium_mid_rmse": 0.46602015781696415
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 3.691054822615795,
+                "premium_mid_rmse": 4.28040991386186
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 3,
+                "mean_outside_spread": 0.2611200510247933,
+                "premium_mid_rmse": 0.46602015781696415
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-06",
+          "days": 42,
+          "training": 54,
+          "forward": 4435.508837036585,
+          "discount": 0.9936117289535419,
+          "parity_pairs": 54,
+          "parity_forward_span": 0.4850399217202721,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00911235338695187
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00023607016865536453
+            }
+          },
+          "scores": {
+            "total": 41,
+            "common": 41,
+            "all_rows": {
+              "doust": {
+                "eligible": 41,
+                "priced": 41,
+                "inside": 1,
+                "mean_outside_spread": 4.515764005949401,
+                "premium_mid_rmse": 5.345449281143801
+              },
+              "hagan": {
+                "eligible": 41,
+                "priced": 41,
+                "inside": 8,
+                "mean_outside_spread": 0.2995859098965898,
+                "premium_mid_rmse": 0.5196193384077111
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 41,
+                "priced": 41,
+                "inside": 1,
+                "mean_outside_spread": 4.515764005949401,
+                "premium_mid_rmse": 5.345449281143801
+              },
+              "hagan": {
+                "eligible": 41,
+                "priced": 41,
+                "inside": 8,
+                "mean_outside_spread": 0.2995859098965898,
+                "premium_mid_rmse": 0.5196193384077111
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-13",
+          "days": 49,
+          "training": 39,
+          "forward": 4439.142741188128,
+          "discount": 0.9925433256018816,
+          "parity_pairs": 39,
+          "parity_forward_span": 1.0165496067311324,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00743138835712873
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00023874057131406489
+            }
+          },
+          "scores": {
+            "total": 21,
+            "common": 21,
+            "all_rows": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 4.041672856577379,
+                "premium_mid_rmse": 4.850877916618991
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 2,
+                "mean_outside_spread": 0.260200455801504,
+                "premium_mid_rmse": 0.4679542879328742
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 4.041672856577379,
+                "premium_mid_rmse": 4.850877916618991
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 2,
+                "mean_outside_spread": 0.260200455801504,
+                "premium_mid_rmse": 0.4679542879328742
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-20",
+          "days": 56,
+          "training": 89,
+          "forward": 4443.680823001083,
+          "discount": 0.9914738830948887,
+          "parity_pairs": 89,
+          "parity_forward_span": 1.1609239555536988,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007651767567386019
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002995551401984977
+            }
+          },
+          "scores": {
+            "total": 152,
+            "common": 152,
+            "all_rows": {
+              "doust": {
+                "eligible": 152,
+                "priced": 152,
+                "inside": 2,
+                "mean_outside_spread": 4.57505342057692,
+                "premium_mid_rmse": 5.5121259655498775
+              },
+              "hagan": {
+                "eligible": 152,
+                "priced": 152,
+                "inside": 51,
+                "mean_outside_spread": 0.3322811795974648,
+                "premium_mid_rmse": 0.5671410070956517
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 152,
+                "priced": 152,
+                "inside": 2,
+                "mean_outside_spread": 4.57505342057692,
+                "premium_mid_rmse": 5.5121259655498775
+              },
+              "hagan": {
+                "eligible": 152,
+                "priced": 152,
+                "inside": 51,
+                "mean_outside_spread": 0.3322811795974648,
+                "premium_mid_rmse": 0.5671410070956517
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-31",
+          "days": 67,
+          "training": 89,
+          "forward": 4449.164432939009,
+          "discount": 0.9897912451060691,
+          "parity_pairs": 89,
+          "parity_forward_span": 0.5084228623363742,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.006667734544052798
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002008025734574024
+            }
+          },
+          "scores": {
+            "total": 188,
+            "common": 188,
+            "all_rows": {
+              "doust": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 2,
+                "mean_outside_spread": 4.039534155991657,
+                "premium_mid_rmse": 5.354578463493347
+              },
+              "hagan": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 80,
+                "mean_outside_spread": 0.17383347918141517,
+                "premium_mid_rmse": 0.3976728827177649
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 2,
+                "mean_outside_spread": 4.039534155991657,
+                "premium_mid_rmse": 5.354578463493347
+              },
+              "hagan": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 80,
+                "mean_outside_spread": 0.17383347918141517,
+                "premium_mid_rmse": 0.3976728827177649
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-11-17",
+          "days": 84,
+          "training": 81,
+          "forward": 4457.560958149268,
+          "discount": 0.9871858382652842,
+          "parity_pairs": 81,
+          "parity_forward_span": 2.0305325908821032,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.005528370478656043
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00015204374400695303
+            }
+          },
+          "scores": {
+            "total": 132,
+            "common": 132,
+            "all_rows": {
+              "doust": {
+                "eligible": 132,
+                "priced": 132,
+                "inside": 2,
+                "mean_outside_spread": 5.859682551503392,
+                "premium_mid_rmse": 6.9319567802579085
+              },
+              "hagan": {
+                "eligible": 132,
+                "priced": 132,
+                "inside": 40,
+                "mean_outside_spread": 0.13942615050468393,
+                "premium_mid_rmse": 0.320501955985831
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 132,
+                "priced": 132,
+                "inside": 2,
+                "mean_outside_spread": 5.859682551503392,
+                "premium_mid_rmse": 6.9319567802579085
+              },
+              "hagan": {
+                "eligible": 132,
+                "priced": 132,
+                "inside": 40,
+                "mean_outside_spread": 0.13942615050468393,
+                "premium_mid_rmse": 0.320501955985831
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-11-30",
+          "days": 97,
+          "training": 89,
+          "forward": 4464.298065909295,
+          "discount": 0.9852111673768691,
+          "parity_pairs": 89,
+          "parity_forward_span": 1.3174068163461925,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.005072179242185409
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00011130351769869304
+            }
+          },
+          "scores": {
+            "total": 154,
+            "common": 154,
+            "all_rows": {
+              "doust": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 4,
+                "mean_outside_spread": 5.645222116410259,
+                "premium_mid_rmse": 6.959239818120625
+              },
+              "hagan": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 56,
+                "mean_outside_spread": 0.10165526352754836,
+                "premium_mid_rmse": 0.30314792092729814
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 4,
+                "mean_outside_spread": 5.645222116410259,
+                "premium_mid_rmse": 6.959239818120625
+              },
+              "hagan": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 56,
+                "mean_outside_spread": 0.10165526352754836,
+                "premium_mid_rmse": 0.30314792092729814
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-12-15",
+          "days": 112,
+          "training": 54,
+          "forward": 4472.1769285648425,
+          "discount": 0.9829719380959712,
+          "parity_pairs": 54,
+          "parity_forward_span": 0.9088432679109246,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00457282256847427
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 7.786580454148487e-05
+            }
+          },
+          "scores": {
+            "total": 113,
+            "common": 113,
+            "all_rows": {
+              "doust": {
+                "eligible": 113,
+                "priced": 113,
+                "inside": 2,
+                "mean_outside_spread": 6.284447808956924,
+                "premium_mid_rmse": 7.58276603642074
+              },
+              "hagan": {
+                "eligible": 113,
+                "priced": 113,
+                "inside": 11,
+                "mean_outside_spread": 0.19413554492570295,
+                "premium_mid_rmse": 0.38363436555299607
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 113,
+                "priced": 113,
+                "inside": 2,
+                "mean_outside_spread": 6.284447808956924,
+                "premium_mid_rmse": 7.58276603642074
+              },
+              "hagan": {
+                "eligible": 113,
+                "priced": 113,
+                "inside": 11,
+                "mean_outside_spread": 0.19413554492570295,
+                "premium_mid_rmse": 0.38363436555299607
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-12-29",
+          "days": 126,
+          "training": 89,
+          "forward": 4483.3761772066,
+          "discount": 0.9808933583896028,
+          "parity_pairs": 89,
+          "parity_forward_span": 0.9602794193888258,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.004043733692129451
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 6.73053114577315e-05
+            }
+          },
+          "scores": {
+            "total": 173,
+            "common": 173,
+            "all_rows": {
+              "doust": {
+                "eligible": 173,
+                "priced": 173,
+                "inside": 4,
+                "mean_outside_spread": 6.068703831956635,
+                "premium_mid_rmse": 7.362141285211428
+              },
+              "hagan": {
+                "eligible": 173,
+                "priced": 173,
+                "inside": 50,
+                "mean_outside_spread": 0.114812178982954,
+                "premium_mid_rmse": 0.4126164633646603
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 173,
+                "priced": 173,
+                "inside": 4,
+                "mean_outside_spread": 6.068703831956635,
+                "premium_mid_rmse": 7.362141285211428
+              },
+              "hagan": {
+                "eligible": 173,
+                "priced": 173,
+                "inside": 50,
+                "mean_outside_spread": 0.114812178982954,
+                "premium_mid_rmse": 0.4126164633646603
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-01-19",
+          "days": 147,
+          "training": 54,
+          "forward": 4495.941822483785,
+          "discount": 0.9777959546017913,
+          "parity_pairs": 54,
+          "parity_forward_span": 1.0536145296364339,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.003353224547299351
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 9.830046973034332e-05
+            }
+          },
+          "scores": {
+            "total": 109,
+            "common": 109,
+            "all_rows": {
+              "doust": {
+                "eligible": 109,
+                "priced": 109,
+                "inside": 2,
+                "mean_outside_spread": 6.09794946203931,
+                "premium_mid_rmse": 7.354125198618824
+              },
+              "hagan": {
+                "eligible": 109,
+                "priced": 109,
+                "inside": 38,
+                "mean_outside_spread": 0.06300089772411506,
+                "premium_mid_rmse": 0.3386249536720851
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 109,
+                "priced": 109,
+                "inside": 2,
+                "mean_outside_spread": 6.09794946203931,
+                "premium_mid_rmse": 7.354125198618824
+              },
+              "hagan": {
+                "eligible": 109,
+                "priced": 109,
+                "inside": 38,
+                "mean_outside_spread": 0.06300089772411506,
+                "premium_mid_rmse": 0.3386249536720851
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-01-31",
+          "days": 159,
+          "training": 54,
+          "forward": 4502.2898802928485,
+          "discount": 0.9760369789395156,
+          "parity_pairs": 54,
+          "parity_forward_span": 0.7655719974336535,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.002867483026599107
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 4.675379645025792e-05
+            }
+          },
+          "scores": {
+            "total": 69,
+            "common": 69,
+            "all_rows": {
+              "doust": {
+                "eligible": 69,
+                "priced": 69,
+                "inside": 3,
+                "mean_outside_spread": 4.655775822709527,
+                "premium_mid_rmse": 5.9301780005802325
+              },
+              "hagan": {
+                "eligible": 69,
+                "priced": 69,
+                "inside": 42,
+                "mean_outside_spread": 0.15019453157332407,
+                "premium_mid_rmse": 0.5213776343657067
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 69,
+                "priced": 69,
+                "inside": 3,
+                "mean_outside_spread": 4.655775822709527,
+                "premium_mid_rmse": 5.9301780005802325
+              },
+              "hagan": {
+                "eligible": 69,
+                "priced": 69,
+                "inside": 42,
+                "mean_outside_spread": 0.15019453157332407,
+                "premium_mid_rmse": 0.5213776343657067
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-03-28",
+          "days": 216,
+          "training": 18,
+          "forward": 4533.524579103795,
+          "discount": 0.967789717186989,
+          "parity_pairs": 18,
+          "parity_forward_span": 0.7966898879039945,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0014985019957449292
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 4.97459571827532e-05
+            }
+          },
+          "scores": {
+            "total": 45,
+            "common": 45,
+            "all_rows": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 1,
+                "mean_outside_spread": 4.434115020662262,
+                "premium_mid_rmse": 5.248166595139122
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 11,
+                "mean_outside_spread": 0.7790873181519471,
+                "premium_mid_rmse": 1.489616946312266
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 1,
+                "mean_outside_spread": 4.434115020662262,
+                "premium_mid_rmse": 5.248166595139122
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 11,
+                "mean_outside_spread": 0.7790873181519471,
+                "premium_mid_rmse": 1.489616946312266
+              }
+            }
+          }
+        }
+      ],
+      "all_wings": {
+        "total": 2016,
+        "common": 1982,
+        "all_rows": {
+          "doust": {
+            "eligible": 2016,
+            "priced": 1982,
+            "inside": 31,
+            "mean_outside_spread": 4.071803647696702,
+            "premium_mid_rmse": 5.381643708107382
+          },
+          "hagan": {
+            "eligible": 2016,
+            "priced": 2016,
+            "inside": 539,
+            "mean_outside_spread": 0.23223986623596812,
+            "premium_mid_rmse": 0.478526145321022
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 1982,
+            "priced": 1982,
+            "inside": 31,
+            "mean_outside_spread": 4.071803647696702,
+            "premium_mid_rmse": 5.381643708107382
+          },
+          "hagan": {
+            "eligible": 1982,
+            "priced": 1982,
+            "inside": 539,
+            "mean_outside_spread": 0.22895466177997761,
+            "premium_mid_rmse": 0.4782396853860533
+          }
+        }
+      },
+      "puts": {
+        "total": 1342,
+        "common": 1310,
+        "all_rows": {
+          "doust": {
+            "eligible": 1342,
+            "priced": 1310,
+            "inside": 0,
+            "mean_outside_spread": 5.500483878196763,
+            "premium_mid_rmse": 6.462050633631366
+          },
+          "hagan": {
+            "eligible": 1342,
+            "priced": 1342,
+            "inside": 207,
+            "mean_outside_spread": 0.2987272099793584,
+            "premium_mid_rmse": 0.4902895266779488
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 1310,
+            "priced": 1310,
+            "inside": 0,
+            "mean_outside_spread": 5.500483878196763,
+            "premium_mid_rmse": 6.462050633631366
+          },
+          "hagan": {
+            "eligible": 1310,
+            "priced": 1310,
+            "inside": 207,
+            "mean_outside_spread": 0.29508832399697454,
+            "premium_mid_rmse": 0.4898034389734811
+          }
+        }
+      },
+      "calls": {
+        "total": 674,
+        "common": 672,
+        "all_rows": {
+          "doust": {
+            "eligible": 674,
+            "priced": 672,
+            "inside": 31,
+            "mean_outside_spread": 1.2867276031206893,
+            "premium_mid_rmse": 2.0043670725669855
+          },
+          "hagan": {
+            "eligible": 674,
+            "priced": 674,
+            "inside": 332,
+            "mean_outside_spread": 0.09985705421277853,
+            "premium_mid_rmse": 0.4541977854180665
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 672,
+            "priced": 672,
+            "inside": 31,
+            "mean_outside_spread": 1.2867276031206893,
+            "premium_mid_rmse": 2.0043670725669855
+          },
+          "hagan": {
+            "eligible": 672,
+            "priced": 672,
+            "inside": 332,
+            "mean_outside_spread": 0.10003338573196278,
+            "premium_mid_rmse": 0.4548528841318703
+          }
+        }
+      },
+      "fit_successes": {
+        "doust": 28,
+        "hagan": 29
+      },
+      "fit_boundary": {
+        "doust": 28,
+        "hagan": 0
+      }
+    },
+    "eod": {
+      "spot": 4405.245,
+      "expiries_in_range": 29,
+      "exclusions": {},
+      "by_expiry": [
+        {
+          "expiry": "2023-09-05",
+          "days": 11,
+          "training": 83,
+          "forward": 4410.415853552199,
+          "discount": 0.9983257866230943,
+          "parity_pairs": 83,
+          "parity_forward_span": 0.5765312395815272,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007592189534417866
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0008192388033729511
+            }
+          },
+          "scores": {
+            "total": 31,
+            "common": 31,
+            "all_rows": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.7545848634463915,
+                "premium_mid_rmse": 0.8715543152990686
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.38297109740484175,
+                "premium_mid_rmse": 0.458292361636429
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.7545848634463915,
+                "premium_mid_rmse": 0.8715543152990686
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.38297109740484175,
+                "premium_mid_rmse": 0.458292361636429
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-06",
+          "days": 12,
+          "training": 83,
+          "forward": 4410.966297885889,
+          "discount": 0.998173724468845,
+          "parity_pairs": 85,
+          "parity_forward_span": 1.0432189818575353,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00835047964349536
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0005071546475202028
+            }
+          },
+          "scores": {
+            "total": 31,
+            "common": 31,
+            "all_rows": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.9922285468876629,
+                "premium_mid_rmse": 1.1276072144059799
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.41387310529784715,
+                "premium_mid_rmse": 0.4985542000143796
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.9922285468876629,
+                "premium_mid_rmse": 1.1276072144059799
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.41387310529784715,
+                "premium_mid_rmse": 0.4985542000143796
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-07",
+          "days": 13,
+          "training": 80,
+          "forward": 4412.3630422598735,
+          "discount": 0.9980216854762719,
+          "parity_pairs": 80,
+          "parity_forward_span": 1.3593279293627347,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009033470957419574
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00037347138777802703
+            }
+          },
+          "scores": {
+            "total": 31,
+            "common": 31,
+            "all_rows": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 1.2153925078280048,
+                "premium_mid_rmse": 1.378238852257252
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.41209267442455294,
+                "premium_mid_rmse": 0.5161002664920463
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 1.2153925078280048,
+                "premium_mid_rmse": 1.378238852257252
+              },
+              "hagan": {
+                "eligible": 31,
+                "priced": 31,
+                "inside": 0,
+                "mean_outside_spread": 0.41209267442455294,
+                "premium_mid_rmse": 0.5161002664920463
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-08",
+          "days": 14,
+          "training": 88,
+          "forward": 4412.738101833916,
+          "discount": 0.9978696696418473,
+          "parity_pairs": 88,
+          "parity_forward_span": 2.002512262806704,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009408717198123487
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00023986436155463064
+            }
+          },
+          "scores": {
+            "total": 55,
+            "common": 55,
+            "all_rows": {
+              "doust": {
+                "eligible": 55,
+                "priced": 55,
+                "inside": 0,
+                "mean_outside_spread": 1.2309715996250363,
+                "premium_mid_rmse": 1.433761442361469
+              },
+              "hagan": {
+                "eligible": 55,
+                "priced": 55,
+                "inside": 1,
+                "mean_outside_spread": 0.44367502634683625,
+                "premium_mid_rmse": 0.5567712884379652
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 55,
+                "priced": 55,
+                "inside": 0,
+                "mean_outside_spread": 1.2309715996250363,
+                "premium_mid_rmse": 1.433761442361469
+              },
+              "hagan": {
+                "eligible": 55,
+                "priced": 55,
+                "inside": 1,
+                "mean_outside_spread": 0.44367502634683625,
+                "premium_mid_rmse": 0.5567712884379652
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-11",
+          "days": 17,
+          "training": 87,
+          "forward": 4413.519450814509,
+          "discount": 0.9974137610521928,
+          "parity_pairs": 87,
+          "parity_forward_span": 1.8772772138763685,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.008848616367469456
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001967144104027165
+            }
+          },
+          "scores": {
+            "total": 40,
+            "common": 40,
+            "all_rows": {
+              "doust": {
+                "eligible": 40,
+                "priced": 40,
+                "inside": 0,
+                "mean_outside_spread": 1.5047537261585753,
+                "premium_mid_rmse": 1.7700020981302784
+              },
+              "hagan": {
+                "eligible": 40,
+                "priced": 40,
+                "inside": 6,
+                "mean_outside_spread": 0.36508634268878337,
+                "premium_mid_rmse": 0.5122944806576674
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 40,
+                "priced": 40,
+                "inside": 0,
+                "mean_outside_spread": 1.5047537261585753,
+                "premium_mid_rmse": 1.7700020981302784
+              },
+              "hagan": {
+                "eligible": 40,
+                "priced": 40,
+                "inside": 6,
+                "mean_outside_spread": 0.36508634268878337,
+                "premium_mid_rmse": 0.5122944806576674
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-12",
+          "days": 18,
+          "training": 73,
+          "forward": 4413.825363115891,
+          "discount": 0.9972618378150934,
+          "parity_pairs": 73,
+          "parity_forward_span": 3.171204360104639,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.008916692995938672
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001539414541680797
+            }
+          },
+          "scores": {
+            "total": 24,
+            "common": 24,
+            "all_rows": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 0,
+                "mean_outside_spread": 1.8500759537219373,
+                "premium_mid_rmse": 2.124295806465231
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 3,
+                "mean_outside_spread": 0.35674347919145954,
+                "premium_mid_rmse": 0.5227536346005518
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 0,
+                "mean_outside_spread": 1.8500759537219373,
+                "premium_mid_rmse": 2.124295806465231
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 3,
+                "mean_outside_spread": 0.35674347919145954,
+                "premium_mid_rmse": 0.5227536346005518
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-13",
+          "days": 19,
+          "training": 76,
+          "forward": 4414.444626319326,
+          "discount": 0.9971099377185109,
+          "parity_pairs": 76,
+          "parity_forward_span": 2.8490163960077552,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.00911634251565759
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001138080050459199
+            }
+          },
+          "scores": {
+            "total": 26,
+            "common": 26,
+            "all_rows": {
+              "doust": {
+                "eligible": 26,
+                "priced": 26,
+                "inside": 1,
+                "mean_outside_spread": 2.094472048322457,
+                "premium_mid_rmse": 2.4228921044493426
+              },
+              "hagan": {
+                "eligible": 26,
+                "priced": 26,
+                "inside": 4,
+                "mean_outside_spread": 0.3192983558996907,
+                "premium_mid_rmse": 0.5055341145775109
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 26,
+                "priced": 26,
+                "inside": 1,
+                "mean_outside_spread": 2.094472048322457,
+                "premium_mid_rmse": 2.4228921044493426
+              },
+              "hagan": {
+                "eligible": 26,
+                "priced": 26,
+                "inside": 4,
+                "mean_outside_spread": 0.3192983558996907,
+                "premium_mid_rmse": 0.5055341145775109
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-14",
+          "days": 20,
+          "training": 69,
+          "forward": 4415.106615203132,
+          "discount": 0.9969580607589205,
+          "parity_pairs": 69,
+          "parity_forward_span": 5.891355144169211,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009217717624658525
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.000166983153215135
+            }
+          },
+          "scores": {
+            "total": 25,
+            "common": 25,
+            "all_rows": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 2.2949822865061775,
+                "premium_mid_rmse": 2.647348820357519
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 7,
+                "mean_outside_spread": 0.3092026072137694,
+                "premium_mid_rmse": 0.5046562736103238
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 0,
+                "mean_outside_spread": 2.2949822865061775,
+                "premium_mid_rmse": 2.647348820357519
+              },
+              "hagan": {
+                "eligible": 25,
+                "priced": 25,
+                "inside": 7,
+                "mean_outside_spread": 0.3092026072137694,
+                "premium_mid_rmse": 0.5046562736103238
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-15",
+          "days": 21,
+          "training": 88,
+          "forward": 4415.9966330423285,
+          "discount": 0.9968062069327981,
+          "parity_pairs": 88,
+          "parity_forward_span": 2.489890124489648,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0096541102272417
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00017936136157195055
+            }
+          },
+          "scores": {
+            "total": 131,
+            "common": 131,
+            "all_rows": {
+              "doust": {
+                "eligible": 131,
+                "priced": 131,
+                "inside": 3,
+                "mean_outside_spread": 1.7185108258382953,
+                "premium_mid_rmse": 2.1752374932013523
+              },
+              "hagan": {
+                "eligible": 131,
+                "priced": 131,
+                "inside": 27,
+                "mean_outside_spread": 0.34481580741249185,
+                "premium_mid_rmse": 0.5112394751566789
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 131,
+                "priced": 131,
+                "inside": 3,
+                "mean_outside_spread": 1.7185108258382953,
+                "premium_mid_rmse": 2.1752374932013523
+              },
+              "hagan": {
+                "eligible": 131,
+                "priced": 131,
+                "inside": 27,
+                "mean_outside_spread": 0.34481580741249185,
+                "premium_mid_rmse": 0.5112394751566789
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-18",
+          "days": 24,
+          "training": 81,
+          "forward": 4416.637730352546,
+          "discount": 0.9963507842200057,
+          "parity_pairs": 81,
+          "parity_forward_span": 2.4162783099372973,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009204245122362693
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00019289260123905944
+            }
+          },
+          "scores": {
+            "total": 33,
+            "common": 33,
+            "all_rows": {
+              "doust": {
+                "eligible": 33,
+                "priced": 33,
+                "inside": 0,
+                "mean_outside_spread": 2.477462904012112,
+                "premium_mid_rmse": 2.8988767837772986
+              },
+              "hagan": {
+                "eligible": 33,
+                "priced": 33,
+                "inside": 14,
+                "mean_outside_spread": 0.2710574872593007,
+                "premium_mid_rmse": 0.46224595907765614
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 33,
+                "priced": 33,
+                "inside": 0,
+                "mean_outside_spread": 2.477462904012112,
+                "premium_mid_rmse": 2.8988767837772986
+              },
+              "hagan": {
+                "eligible": 33,
+                "priced": 33,
+                "inside": 14,
+                "mean_outside_spread": 0.2710574872593007,
+                "premium_mid_rmse": 0.46224595907765614
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-19",
+          "days": 25,
+          "training": 66,
+          "forward": 4417.205323758673,
+          "discount": 0.9961990228925245,
+          "parity_pairs": 66,
+          "parity_forward_span": 4.27890738478618,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.008797719308842746
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0001763425998389073
+            }
+          },
+          "scores": {
+            "total": 21,
+            "common": 21,
+            "all_rows": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 2.579184952093404,
+                "premium_mid_rmse": 3.0978942964785396
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 12,
+                "mean_outside_spread": 0.19949586469606537,
+                "premium_mid_rmse": 0.39576686490474317
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 0,
+                "mean_outside_spread": 2.579184952093404,
+                "premium_mid_rmse": 3.0978942964785396
+              },
+              "hagan": {
+                "eligible": 21,
+                "priced": 21,
+                "inside": 12,
+                "mean_outside_spread": 0.19949586469606537,
+                "premium_mid_rmse": 0.39576686490474317
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-20",
+          "days": 26,
+          "training": 72,
+          "forward": 4417.819335747559,
+          "discount": 0.9960472846808986,
+          "parity_pairs": 72,
+          "parity_forward_span": 6.06264134427056,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009449483919448144
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00020568095502221403
+            }
+          },
+          "scores": {
+            "total": 24,
+            "common": 24,
+            "all_rows": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 1,
+                "mean_outside_spread": 3.043830965007495,
+                "premium_mid_rmse": 3.5560243519971326
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 15,
+                "mean_outside_spread": 0.14038501218917473,
+                "premium_mid_rmse": 0.3392645773569941
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 1,
+                "mean_outside_spread": 3.043830965007495,
+                "premium_mid_rmse": 3.5560243519971326
+              },
+              "hagan": {
+                "eligible": 24,
+                "priced": 24,
+                "inside": 15,
+                "mean_outside_spread": 0.14038501218917473,
+                "premium_mid_rmse": 0.3392645773569941
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-21",
+          "days": 27,
+          "training": 55,
+          "forward": 4419.610331018643,
+          "discount": 0.9958955695816071,
+          "parity_pairs": 55,
+          "parity_forward_span": 5.781959483022547,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.008645337249986012
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00019545205400580274
+            }
+          },
+          "scores": {
+            "total": 19,
+            "common": 19,
+            "all_rows": {
+              "doust": {
+                "eligible": 19,
+                "priced": 19,
+                "inside": 0,
+                "mean_outside_spread": 3.1296781555555606,
+                "premium_mid_rmse": 3.553788325951233
+              },
+              "hagan": {
+                "eligible": 19,
+                "priced": 19,
+                "inside": 8,
+                "mean_outside_spread": 0.14942838166363312,
+                "premium_mid_rmse": 0.36418865022144464
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 19,
+                "priced": 19,
+                "inside": 0,
+                "mean_outside_spread": 3.1296781555555606,
+                "premium_mid_rmse": 3.553788325951233
+              },
+              "hagan": {
+                "eligible": 19,
+                "priced": 19,
+                "inside": 8,
+                "mean_outside_spread": 0.14942838166363312,
+                "premium_mid_rmse": 0.36418865022144464
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-22",
+          "days": 28,
+          "training": 85,
+          "forward": 4420.3429852958025,
+          "discount": 0.9957438775911295,
+          "parity_pairs": 85,
+          "parity_forward_span": 3.243560092439111,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.010332581607399716
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00029899026008890577
+            }
+          },
+          "scores": {
+            "total": 68,
+            "common": 68,
+            "all_rows": {
+              "doust": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 1,
+                "mean_outside_spread": 2.944747103604643,
+                "premium_mid_rmse": 3.5750304047328534
+              },
+              "hagan": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 21,
+                "mean_outside_spread": 0.11924233614434168,
+                "premium_mid_rmse": 0.27799829221005884
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 1,
+                "mean_outside_spread": 2.944747103604643,
+                "premium_mid_rmse": 3.5750304047328534
+              },
+              "hagan": {
+                "eligible": 68,
+                "priced": 68,
+                "inside": 21,
+                "mean_outside_spread": 0.11924233614434168,
+                "premium_mid_rmse": 0.27799829221005884
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-25",
+          "days": 31,
+          "training": 72,
+          "forward": 4420.918993819387,
+          "discount": 0.9952885349499829,
+          "parity_pairs": 72,
+          "parity_forward_span": 5.461819125663169,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009467182471426194
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00027217870389795683
+            }
+          },
+          "scores": {
+            "total": 27,
+            "common": 27,
+            "all_rows": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 0,
+                "mean_outside_spread": 3.5358520429381946,
+                "premium_mid_rmse": 4.1104637767392544
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 2,
+                "mean_outside_spread": 0.16008883052449502,
+                "premium_mid_rmse": 0.35667038934857404
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 0,
+                "mean_outside_spread": 3.5358520429381946,
+                "premium_mid_rmse": 4.1104637767392544
+              },
+              "hagan": {
+                "eligible": 27,
+                "priced": 27,
+                "inside": 2,
+                "mean_outside_spread": 0.16008883052449502,
+                "premium_mid_rmse": 0.35667038934857404
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-26",
+          "days": 32,
+          "training": 23,
+          "forward": 4421.450243422892,
+          "discount": 0.9951362052685525,
+          "parity_pairs": 23,
+          "parity_forward_span": 2.3638253171302495,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007513059898725452
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002839355949058416
+            }
+          },
+          "scores": {
+            "total": 13,
+            "common": 13,
+            "all_rows": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 2.774284825852898,
+                "premium_mid_rmse": 3.2731941100523216
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 2,
+                "mean_outside_spread": 0.17906897340736164,
+                "premium_mid_rmse": 0.3659871745433045
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 2.774284825852898,
+                "premium_mid_rmse": 3.2731941100523216
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 2,
+                "mean_outside_spread": 0.17906897340736164,
+                "premium_mid_rmse": 0.3659871745433045
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-09-29",
+          "days": 35,
+          "training": 88,
+          "forward": 4423.954530301869,
+          "discount": 0.9946790873132687,
+          "parity_pairs": 88,
+          "parity_forward_span": 2.179088992209472,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.01027962269291696
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00025101200273222336
+            }
+          },
+          "scores": {
+            "total": 170,
+            "common": 170,
+            "all_rows": {
+              "doust": {
+                "eligible": 170,
+                "priced": 170,
+                "inside": 4,
+                "mean_outside_spread": 3.0088603756925054,
+                "premium_mid_rmse": 3.804339880169455
+              },
+              "hagan": {
+                "eligible": 170,
+                "priced": 170,
+                "inside": 58,
+                "mean_outside_spread": 0.2590939105317141,
+                "premium_mid_rmse": 0.48397447571534713
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 170,
+                "priced": 170,
+                "inside": 4,
+                "mean_outside_spread": 3.0088603756925054,
+                "premium_mid_rmse": 3.804339880169455
+              },
+              "hagan": {
+                "eligible": 170,
+                "priced": 170,
+                "inside": 58,
+                "mean_outside_spread": 0.2590939105317141,
+                "premium_mid_rmse": 0.48397447571534713
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-02",
+          "days": 38,
+          "training": 25,
+          "forward": 4424.630060103725,
+          "discount": 0.9942217763487721,
+          "parity_pairs": 25,
+          "parity_forward_span": 2.3000639602696538,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0072818750847692395
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00021929551863828772
+            }
+          },
+          "scores": {
+            "total": 13,
+            "common": 13,
+            "all_rows": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 3.6980898819629373,
+                "premium_mid_rmse": 4.350205821118028
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 3,
+                "mean_outside_spread": 0.287512722746441,
+                "premium_mid_rmse": 0.5419729627975088
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 0,
+                "mean_outside_spread": 3.6980898819629373,
+                "premium_mid_rmse": 4.350205821118028
+              },
+              "hagan": {
+                "eligible": 13,
+                "priced": 13,
+                "inside": 3,
+                "mean_outside_spread": 0.287512722746441,
+                "premium_mid_rmse": 0.5419729627975088
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-06",
+          "days": 42,
+          "training": 53,
+          "forward": 4427.872526411608,
+          "discount": 0.9936117289535419,
+          "parity_pairs": 53,
+          "parity_forward_span": 5.8668215983107075,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.009084395337021147
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00025375360889542904
+            }
+          },
+          "scores": {
+            "total": 42,
+            "common": 42,
+            "all_rows": {
+              "doust": {
+                "eligible": 42,
+                "priced": 42,
+                "inside": 1,
+                "mean_outside_spread": 4.484377610747951,
+                "premium_mid_rmse": 5.369224243243332
+              },
+              "hagan": {
+                "eligible": 42,
+                "priced": 42,
+                "inside": 13,
+                "mean_outside_spread": 0.35810098264510354,
+                "premium_mid_rmse": 0.6223084717542162
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 42,
+                "priced": 42,
+                "inside": 1,
+                "mean_outside_spread": 4.484377610747951,
+                "premium_mid_rmse": 5.369224243243332
+              },
+              "hagan": {
+                "eligible": 42,
+                "priced": 42,
+                "inside": 13,
+                "mean_outside_spread": 0.35810098264510354,
+                "premium_mid_rmse": 0.6223084717542162
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-13",
+          "days": 49,
+          "training": 39,
+          "forward": 4431.483025647244,
+          "discount": 0.9925433256018816,
+          "parity_pairs": 39,
+          "parity_forward_span": 5.733502279802451,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007363642493536237
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00026591609495022975
+            }
+          },
+          "scores": {
+            "total": 20,
+            "common": 20,
+            "all_rows": {
+              "doust": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 0,
+                "mean_outside_spread": 4.189813325679387,
+                "premium_mid_rmse": 5.014113110366608
+              },
+              "hagan": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 5,
+                "mean_outside_spread": 0.3034000208105902,
+                "premium_mid_rmse": 0.5901654695883344
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 0,
+                "mean_outside_spread": 4.189813325679387,
+                "premium_mid_rmse": 5.014113110366608
+              },
+              "hagan": {
+                "eligible": 20,
+                "priced": 20,
+                "inside": 5,
+                "mean_outside_spread": 0.3034000208105902,
+                "premium_mid_rmse": 0.5901654695883344
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-20",
+          "days": 56,
+          "training": 88,
+          "forward": 4435.734950985761,
+          "discount": 0.9914738830948887,
+          "parity_pairs": 88,
+          "parity_forward_span": 5.619555578178733,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.007593045126761482
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.0002637694858706575
+            }
+          },
+          "scores": {
+            "total": 154,
+            "common": 154,
+            "all_rows": {
+              "doust": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 3,
+                "mean_outside_spread": 4.473729565901885,
+                "premium_mid_rmse": 5.465436811530456
+              },
+              "hagan": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 56,
+                "mean_outside_spread": 0.33287270411591796,
+                "premium_mid_rmse": 0.6092083583087801
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 3,
+                "mean_outside_spread": 4.473729565901885,
+                "premium_mid_rmse": 5.465436811530456
+              },
+              "hagan": {
+                "eligible": 154,
+                "priced": 154,
+                "inside": 56,
+                "mean_outside_spread": 0.33287270411591796,
+                "premium_mid_rmse": 0.6092083583087801
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-10-31",
+          "days": 67,
+          "training": 88,
+          "forward": 4441.5291289838315,
+          "discount": 0.9897912451060691,
+          "parity_pairs": 88,
+          "parity_forward_span": 0.6545950514955621,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.006733690946363134
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00022784826913976755
+            }
+          },
+          "scores": {
+            "total": 188,
+            "common": 188,
+            "all_rows": {
+              "doust": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 4,
+                "mean_outside_spread": 3.992713210662003,
+                "premium_mid_rmse": 5.336901117902529
+              },
+              "hagan": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 78,
+                "mean_outside_spread": 0.2086145835734951,
+                "premium_mid_rmse": 0.49304459342667356
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 4,
+                "mean_outside_spread": 3.992713210662003,
+                "premium_mid_rmse": 5.336901117902529
+              },
+              "hagan": {
+                "eligible": 188,
+                "priced": 188,
+                "inside": 78,
+                "mean_outside_spread": 0.2086145835734951,
+                "premium_mid_rmse": 0.49304459342667356
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-11-17",
+          "days": 84,
+          "training": 81,
+          "forward": 4449.811657355566,
+          "discount": 0.9871858382652842,
+          "parity_pairs": 81,
+          "parity_forward_span": 6.1167876206554865,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0055891578607482634
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00012548620414711462
+            }
+          },
+          "scores": {
+            "total": 133,
+            "common": 133,
+            "all_rows": {
+              "doust": {
+                "eligible": 133,
+                "priced": 133,
+                "inside": 2,
+                "mean_outside_spread": 5.707186878232381,
+                "premium_mid_rmse": 6.880992466262706
+              },
+              "hagan": {
+                "eligible": 133,
+                "priced": 133,
+                "inside": 47,
+                "mean_outside_spread": 0.134225502376802,
+                "premium_mid_rmse": 0.4243729214812791
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 133,
+                "priced": 133,
+                "inside": 2,
+                "mean_outside_spread": 5.707186878232381,
+                "premium_mid_rmse": 6.880992466262706
+              },
+              "hagan": {
+                "eligible": 133,
+                "priced": 133,
+                "inside": 47,
+                "mean_outside_spread": 0.134225502376802,
+                "premium_mid_rmse": 0.4243729214812791
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-11-30",
+          "days": 97,
+          "training": 88,
+          "forward": 4456.523951171515,
+          "discount": 0.9852111673768691,
+          "parity_pairs": 88,
+          "parity_forward_span": 5.804852049276633,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0050894682320633865
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 0.00011782278239607296
+            }
+          },
+          "scores": {
+            "total": 156,
+            "common": 156,
+            "all_rows": {
+              "doust": {
+                "eligible": 156,
+                "priced": 156,
+                "inside": 5,
+                "mean_outside_spread": 5.429471329693869,
+                "premium_mid_rmse": 6.854564934997168
+              },
+              "hagan": {
+                "eligible": 156,
+                "priced": 156,
+                "inside": 67,
+                "mean_outside_spread": 0.09426412149659437,
+                "premium_mid_rmse": 0.4273869114993207
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 156,
+                "priced": 156,
+                "inside": 5,
+                "mean_outside_spread": 5.429471329693869,
+                "premium_mid_rmse": 6.854564934997168
+              },
+              "hagan": {
+                "eligible": 156,
+                "priced": 156,
+                "inside": 67,
+                "mean_outside_spread": 0.09426412149659437,
+                "premium_mid_rmse": 0.4273869114993207
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-12-15",
+          "days": 112,
+          "training": 53,
+          "forward": 4464.4378122947965,
+          "discount": 0.9829719380959712,
+          "parity_pairs": 53,
+          "parity_forward_span": 3.814571861301374,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.004583488591346928
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 8.602581792768528e-05
+            }
+          },
+          "scores": {
+            "total": 114,
+            "common": 114,
+            "all_rows": {
+              "doust": {
+                "eligible": 114,
+                "priced": 114,
+                "inside": 2,
+                "mean_outside_spread": 6.164399287755584,
+                "premium_mid_rmse": 7.55283658729506
+              },
+              "hagan": {
+                "eligible": 114,
+                "priced": 114,
+                "inside": 24,
+                "mean_outside_spread": 0.23255919195159427,
+                "premium_mid_rmse": 0.5308813454744251
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 114,
+                "priced": 114,
+                "inside": 2,
+                "mean_outside_spread": 6.164399287755584,
+                "premium_mid_rmse": 7.55283658729506
+              },
+              "hagan": {
+                "eligible": 114,
+                "priced": 114,
+                "inside": 24,
+                "mean_outside_spread": 0.23255919195159427,
+                "premium_mid_rmse": 0.5308813454744251
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2023-12-29",
+          "days": 126,
+          "training": 88,
+          "forward": 4475.572538920111,
+          "discount": 0.9808933583896028,
+          "parity_pairs": 88,
+          "parity_forward_span": 4.710750350345734,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.004055907050871273
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 8.765048664654994e-05
+            }
+          },
+          "scores": {
+            "total": 175,
+            "common": 175,
+            "all_rows": {
+              "doust": {
+                "eligible": 175,
+                "priced": 175,
+                "inside": 5,
+                "mean_outside_spread": 5.865403364510455,
+                "premium_mid_rmse": 7.241099580833769
+              },
+              "hagan": {
+                "eligible": 175,
+                "priced": 175,
+                "inside": 54,
+                "mean_outside_spread": 0.1614212285151374,
+                "premium_mid_rmse": 0.565808333600282
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 175,
+                "priced": 175,
+                "inside": 5,
+                "mean_outside_spread": 5.865403364510455,
+                "premium_mid_rmse": 7.241099580833769
+              },
+              "hagan": {
+                "eligible": 175,
+                "priced": 175,
+                "inside": 54,
+                "mean_outside_spread": 0.1614212285151374,
+                "premium_mid_rmse": 0.565808333600282
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-01-19",
+          "days": 147,
+          "training": 53,
+          "forward": 4488.275373812543,
+          "discount": 0.9777959546017913,
+          "parity_pairs": 53,
+          "parity_forward_span": 4.414771718208613,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0033472172735865106
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 5.0821344116266915e-05
+            }
+          },
+          "scores": {
+            "total": 110,
+            "common": 110,
+            "all_rows": {
+              "doust": {
+                "eligible": 110,
+                "priced": 110,
+                "inside": 2,
+                "mean_outside_spread": 5.908952052237919,
+                "premium_mid_rmse": 7.296689780926797
+              },
+              "hagan": {
+                "eligible": 110,
+                "priced": 110,
+                "inside": 68,
+                "mean_outside_spread": 0.18374825381854284,
+                "premium_mid_rmse": 0.5946804651032851
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 110,
+                "priced": 110,
+                "inside": 2,
+                "mean_outside_spread": 5.908952052237919,
+                "premium_mid_rmse": 7.296689780926797
+              },
+              "hagan": {
+                "eligible": 110,
+                "priced": 110,
+                "inside": 68,
+                "mean_outside_spread": 0.18374825381854284,
+                "premium_mid_rmse": 0.5946804651032851
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-01-31",
+          "days": 159,
+          "training": 53,
+          "forward": 4494.520544642853,
+          "discount": 0.9760369789395156,
+          "parity_pairs": 53,
+          "parity_forward_span": 4.380122328813741,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0028305990852313984
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 6.37396504476721e-05
+            }
+          },
+          "scores": {
+            "total": 70,
+            "common": 70,
+            "all_rows": {
+              "doust": {
+                "eligible": 70,
+                "priced": 70,
+                "inside": 3,
+                "mean_outside_spread": 4.410328575652918,
+                "premium_mid_rmse": 5.834218818276632
+              },
+              "hagan": {
+                "eligible": 70,
+                "priced": 70,
+                "inside": 43,
+                "mean_outside_spread": 0.14770237152355334,
+                "premium_mid_rmse": 0.6155075626386717
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 70,
+                "priced": 70,
+                "inside": 3,
+                "mean_outside_spread": 4.410328575652918,
+                "premium_mid_rmse": 5.834218818276632
+              },
+              "hagan": {
+                "eligible": 70,
+                "priced": 70,
+                "inside": 43,
+                "mean_outside_spread": 0.14770237152355334,
+                "premium_mid_rmse": 0.6155075626386717
+              }
+            }
+          }
+        },
+        {
+          "expiry": "2024-03-28",
+          "days": 216,
+          "training": 18,
+          "forward": 4525.505717325518,
+          "discount": 0.967789717186989,
+          "parity_pairs": 18,
+          "parity_forward_span": 5.3840516301579555,
+          "fit": {
+            "doust": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": true,
+              "weighted_train_rms": 0.0014808873690396105
+            },
+            "hagan": {
+              "status": 0,
+              "rank": 3,
+              "at_bound": false,
+              "weighted_train_rms": 6.042280030194477e-05
+            }
+          },
+          "scores": {
+            "total": 45,
+            "common": 45,
+            "all_rows": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 2,
+                "mean_outside_spread": 4.254327897832821,
+                "premium_mid_rmse": 5.202195669646321
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 12,
+                "mean_outside_spread": 0.5541198415969552,
+                "premium_mid_rmse": 1.1846001583972778
+              }
+            },
+            "paired": {
+              "doust": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 2,
+                "mean_outside_spread": 4.254327897832821,
+                "premium_mid_rmse": 5.202195669646321
+              },
+              "hagan": {
+                "eligible": 45,
+                "priced": 45,
+                "inside": 12,
+                "mean_outside_spread": 0.5541198415969552,
+                "premium_mid_rmse": 1.1846001583972778
+              }
+            }
+          }
+        }
+      ],
+      "all_wings": {
+        "total": 1989,
+        "common": 1989,
+        "all_rows": {
+          "doust": {
+            "eligible": 1989,
+            "priced": 1989,
+            "inside": 39,
+            "mean_outside_spread": 4.001000506481206,
+            "premium_mid_rmse": 5.355208726781759
+          },
+          "hagan": {
+            "eligible": 1989,
+            "priced": 1989,
+            "inside": 650,
+            "mean_outside_spread": 0.2425977668332683,
+            "premium_mid_rmse": 0.5347539536651817
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 1989,
+            "priced": 1989,
+            "inside": 39,
+            "mean_outside_spread": 4.001000506481206,
+            "premium_mid_rmse": 5.355208726781759
+          },
+          "hagan": {
+            "eligible": 1989,
+            "priced": 1989,
+            "inside": 650,
+            "mean_outside_spread": 0.2425977668332683,
+            "premium_mid_rmse": 0.5347539536651817
+          }
+        }
+      },
+      "puts": {
+        "total": 1336,
+        "common": 1336,
+        "all_rows": {
+          "doust": {
+            "eligible": 1336,
+            "priced": 1336,
+            "inside": 0,
+            "mean_outside_spread": 5.308796825652804,
+            "premium_mid_rmse": 6.368303778431425
+          },
+          "hagan": {
+            "eligible": 1336,
+            "priced": 1336,
+            "inside": 275,
+            "mean_outside_spread": 0.3066389030934971,
+            "premium_mid_rmse": 0.560823269833169
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 1336,
+            "priced": 1336,
+            "inside": 0,
+            "mean_outside_spread": 5.308796825652804,
+            "premium_mid_rmse": 6.368303778431425
+          },
+          "hagan": {
+            "eligible": 1336,
+            "priced": 1336,
+            "inside": 275,
+            "mean_outside_spread": 0.3066389030934971,
+            "premium_mid_rmse": 0.560823269833169
+          }
+        }
+      },
+      "calls": {
+        "total": 653,
+        "common": 653,
+        "all_rows": {
+          "doust": {
+            "eligible": 653,
+            "priced": 653,
+            "inside": 39,
+            "mean_outside_spread": 1.325325341989237,
+            "premium_mid_rmse": 2.092496871618817
+          },
+          "hagan": {
+            "eligible": 653,
+            "priced": 653,
+            "inside": 375,
+            "mean_outside_spread": 0.11157332878783838,
+            "premium_mid_rmse": 0.4769986910880839
+          }
+        },
+        "paired": {
+          "doust": {
+            "eligible": 653,
+            "priced": 653,
+            "inside": 39,
+            "mean_outside_spread": 1.325325341989237,
+            "premium_mid_rmse": 2.092496871618817
+          },
+          "hagan": {
+            "eligible": 653,
+            "priced": 653,
+            "inside": 375,
+            "mean_outside_spread": 0.11157332878783838,
+            "premium_mid_rmse": 0.4769986910880839
+          }
+        }
+      },
+      "fit_successes": {
+        "doust": 29,
+        "hagan": 29
+      },
+      "fit_boundary": {
+        "doust": 29,
+        "hagan": 0
+      }
+    }
+  }
+}

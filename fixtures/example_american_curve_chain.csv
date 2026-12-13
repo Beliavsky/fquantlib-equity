@@ -1,0 +1,4 @@
+id,exercise,side,spot,strike,expiry,dividend_yield,bid,ask,schedule
+cash-put,A,P,100.0,105.0,2025-02-27,0.0,14.814886460807204,14.834886460807203,ACME
+euro-call,E,C,100.0,100.0,2025-02-27,0.01,9.81676136557747,9.83676136557747,-
+beyond-curve,A,P,100,105,2026-05-01,0,17.99,18.01,ACME

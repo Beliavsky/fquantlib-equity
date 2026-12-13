@@ -1,0 +1,136 @@
+{
+  "flat_one": {
+    "ah_fit_rms": 3.70658804229753e-10,
+    "essvi_fit_rms": 1.04990938445766e-14,
+    "rows": 10,
+    "max_abs_european_gap": 0.06399148760210283,
+    "ah_reprice_max": 0.06434746225140975,
+    "essvi_reprice_max": 0.0009258179954212409,
+    "max_abs_bermudan_gap": 0.07043983380016883,
+    "max_abs_premium_gap": 0.006448491368981735,
+    "atm_put": {
+      "side": -1.0,
+      "strike": 100.0,
+      "ah_anchor": 6.724280569385492,
+      "essvi_anchor": 6.724287103769745,
+      "ah_euro": 6.665078150108167,
+      "essvi_euro": 6.723397727413924,
+      "ah_berm": 6.711421727896319,
+      "essvi_berm": 6.771566235566495,
+      "ah_premium": 0.04634357778815179,
+      "essvi_premium": 0.04816850815257112,
+      "premium_gap": -0.00182493036441933
+    },
+    "ah_exact_berm_max_error": 0.07102228723731585,
+    "essvi_exact_berm_max_error": 0.000925817991827671
+  },
+  "skew_base": {
+    "ah_fit_rms": 5.53063402573843e-11,
+    "essvi_fit_rms": 6.24267245149443e-13,
+    "rows": 10,
+    "max_abs_european_gap": 0.06301478485461098,
+    "ah_reprice_max": 0.06585805123079069,
+    "essvi_reprice_max": 0.015413252087999041,
+    "max_abs_bermudan_gap": 0.06301478486203171,
+    "max_abs_premium_gap": 0.01073504941935255,
+    "atm_put": {
+      "side": -1.0,
+      "strike": 100.0,
+      "ah_anchor": 6.764429266351201,
+      "essvi_anchor": 6.764403112600265,
+      "ah_euro": 6.704045145722694,
+      "essvi_euro": 6.761291335104024,
+      "ah_berm": 6.845220180740958,
+      "essvi_berm": 6.899888516865574,
+      "ah_premium": 0.1411750350182635,
+      "essvi_premium": 0.1385971817615506,
+      "premium_gap": 0.002577853256712892
+    }
+  },
+  "skew_refined": {
+    "ah_fit_rms": 5.40153733913537e-11,
+    "essvi_fit_rms": 6.24267245149443e-13,
+    "rows": 10,
+    "max_abs_european_gap": 0.06454387109028792,
+    "ah_reprice_max": 0.06670505353094924,
+    "essvi_reprice_max": 0.015309358165559672,
+    "max_abs_bermudan_gap": 0.06454387109694437,
+    "max_abs_premium_gap": 0.01059805706796979,
+    "atm_put": {
+      "side": -1.0,
+      "strike": 100.0,
+      "ah_anchor": 6.764428576456345,
+      "essvi_anchor": 6.764403112600265,
+      "ah_euro": 6.702810299465077,
+      "essvi_euro": 6.761599709918063,
+      "ah_berm": 6.84392780094,
+      "essvi_berm": 6.900246335092826,
+      "ah_premium": 0.1411175014749233,
+      "essvi_premium": 0.1386466251747622,
+      "premium_gap": 0.002470876300161073
+    }
+  },
+  "skew_wider": {
+    "ah_fit_rms": 5.53063402573843e-11,
+    "essvi_fit_rms": 6.24267245149443e-13,
+    "rows": 10,
+    "max_abs_european_gap": 0.06612267203425581,
+    "ah_reprice_max": 0.06777609372291238,
+    "essvi_reprice_max": 0.005538875520628039,
+    "max_abs_bermudan_gap": 0.06612266115052101,
+    "max_abs_premium_gap": 0.008506418354933487,
+    "atm_put": {
+      "side": -1.0,
+      "strike": 100.0,
+      "ah_anchor": 6.764429266351201,
+      "essvi_anchor": 6.764403112600265,
+      "ah_euro": 6.696689957173654,
+      "essvi_euro": 6.762812386920602,
+      "ah_berm": 6.834349173028698,
+      "essvi_berm": 6.900285000470507,
+      "ah_premium": 0.1376592158550434,
+      "essvi_premium": 0.1374726135499049,
+      "premium_gap": 0.0001866023051384502
+    }
+  },
+  "cboe_base": {
+    "ah_fit_rms": 0.0195061902686537,
+    "essvi_fit_rms": 0.330116611803148,
+    "rows": 10,
+    "max_abs_european_gap": 1.2206928717057082,
+    "ah_reprice_max": 2.02327758019851,
+    "essvi_reprice_max": 3.447561360761199,
+    "max_abs_bermudan_gap": 1.2206185130157223,
+    "max_abs_premium_gap": 0.6460486046586453
+  },
+  "cboe_fd_only": {
+    "ah_fit_rms": 0.0195061902686537,
+    "essvi_fit_rms": 0.330116611803148,
+    "rows": 10,
+    "max_abs_european_gap": 1.240497253101097,
+    "ah_reprice_max": 1.997319241405421,
+    "essvi_reprice_max": 3.4414485949631626,
+    "max_abs_bermudan_gap": 1.2404640860107747,
+    "max_abs_premium_gap": 0.6452718011781968
+  },
+  "cboe_refined": {
+    "ah_fit_rms": 0.0239495994996378,
+    "essvi_fit_rms": 0.330116611803148,
+    "rows": 10,
+    "max_abs_european_gap": 0.30199968032610514,
+    "ah_reprice_max": 2.934914075482311,
+    "essvi_reprice_max": 3.4414485949631626,
+    "max_abs_bermudan_gap": 0.6124046375006174,
+    "max_abs_premium_gap": 0.4733409463600253
+  },
+  "cboe_wider": {
+    "ah_fit_rms": 0.0195061902686537,
+    "essvi_fit_rms": 0.330116611803148,
+    "rows": 10,
+    "max_abs_european_gap": 1.2372176765258018,
+    "ah_reprice_max": 0.4313593524591397,
+    "essvi_reprice_max": 1.8721628768252572,
+    "max_abs_bermudan_gap": 1.2371382568191507,
+    "max_abs_premium_gap": 0.4574875792070543
+  }
+}

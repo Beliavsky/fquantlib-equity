@@ -1,0 +1,168 @@
+{
+  "quantlib": "1.44",
+  "tolerance": 1e-09,
+  "cases": [
+    {
+      "scenario": "original_steep",
+      "quotes": 162,
+      "quantlib_auto_branch": "AngledContour",
+      "quantlib_evals": {
+        "AsymptoticChF": 344580,
+        "OptimalCV": 212880
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 4.6629367034256575e-14,
+          "median_microseconds": 5617.900000000001,
+          "evaluations": 6120,
+          "fallbacks": 0
+        },
+        "fourier": {
+          "max_price_error": 3.907985046680551e-14,
+          "median_microseconds": 52359.5,
+          "evaluations": 49424,
+          "fallbacks": 0
+        },
+        "cos": {
+          "max_price_error": 3.907985046680551e-14,
+          "median_microseconds": 55734.399999999994,
+          "evaluations": 49918,
+          "fallbacks": 162
+        }
+      }
+    },
+    {
+      "scenario": "typical_year",
+      "quotes": 122,
+      "quantlib_auto_branch": "AngledContour",
+      "quantlib_evals": {
+        "AsymptoticChF": 133180,
+        "OptimalCV": 132640
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 1.3233858453531866e-13,
+          "median_microseconds": 2483.2000000000003,
+          "evaluations": 3048,
+          "fallbacks": 0
+        },
+        "fourier": {
+          "max_price_error": 4.263256414560601e-14,
+          "median_microseconds": 261.2,
+          "evaluations": 320,
+          "fallbacks": 0
+        },
+        "cos": {
+          "max_price_error": 4.307227907673905e-10,
+          "median_microseconds": 167.1,
+          "evaluations": 368,
+          "fallbacks": 0
+        }
+      }
+    },
+    {
+      "scenario": "short_wings",
+      "quotes": 18,
+      "quantlib_auto_branch": "AngledContour",
+      "quantlib_evals": {
+        "OptimalCV": 37560
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 2.842170943040401e-14,
+          "median_microseconds": 40388.1,
+          "evaluations": 98576,
+          "fallbacks": 18
+        },
+        "fourier": {
+          "max_price_error": 2.842170943040401e-14,
+          "median_microseconds": 37145.0,
+          "evaluations": 98576,
+          "fallbacks": 0
+        },
+        "cos": {
+          "max_price_error": 7.904787935331115e-14,
+          "median_microseconds": 35331.600000000006,
+          "evaluations": 98728,
+          "fallbacks": 10
+        }
+      }
+    },
+    {
+      "scenario": "positive_rho",
+      "quotes": 22,
+      "quantlib_auto_branch": "AngledContour",
+      "quantlib_evals": {
+        "AsymptoticChF": 47660,
+        "OptimalCV": 26240
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 5.861977570020827e-14,
+          "median_microseconds": 945.0,
+          "evaluations": 3048,
+          "fallbacks": 0
+        },
+        "fourier": {
+          "max_price_error": 4.085620730620576e-14,
+          "median_microseconds": 93.4,
+          "evaluations": 320,
+          "fallbacks": 0
+        },
+        "cos": {
+          "max_price_error": 4.085620730620576e-14,
+          "median_microseconds": 246.29999999999998,
+          "evaluations": 814,
+          "fallbacks": 22
+        }
+      }
+    },
+    {
+      "scenario": "signed_carry",
+      "quotes": 32,
+      "quantlib_auto_branch": "AngledContour",
+      "quantlib_evals": {
+        "AsymptoticChF": 67360,
+        "OptimalCV": 38860
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 3.8191672047105385e-14,
+          "median_microseconds": 1185.8999999999999,
+          "evaluations": 3048,
+          "fallbacks": 0
+        },
+        "fourier": {
+          "max_price_error": 4.973799150320701e-14,
+          "median_microseconds": 135.1,
+          "evaluations": 320,
+          "fallbacks": 0
+        },
+        "cos": {
+          "max_price_error": 4.973799150320701e-14,
+          "median_microseconds": 288.90000000000003,
+          "evaluations": 814,
+          "fallbacks": 32
+        }
+      }
+    },
+    {
+      "scenario": "slow_decay_witness",
+      "quotes": 6,
+      "quantlib_auto_branch": "AsymptoticChF",
+      "quantlib_evals": {
+        "AsymptoticChF": 9480,
+        "OptimalCV": 9480
+      },
+      "native": {
+        "tail": {
+          "max_price_error": 7.549516567451064e-15,
+          "median_microseconds": 15420.0,
+          "evaluations": 24552,
+          "fallbacks": 0
+        }
+      },
+      "independent_direct_gap": 8.271161533457416e-14
+    }
+  ]
+}

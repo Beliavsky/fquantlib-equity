@@ -1,0 +1,677 @@
+[
+  {
+    "panel": "tilt_branch_witness",
+    "days": 37,
+    "contracts": 8,
+    "parameters": [
+      0.04,
+      1.2,
+      0.04,
+      0.55,
+      -0.65
+    ],
+    "strikes": [
+      110.51709180756477,
+      103.0454533953517,
+      100.0,
+      97.04455335485082
+    ],
+    "rate": 0.0,
+    "yield_rate": 0.0,
+    "quantlib_angled_evaluations": 8440,
+    "quantlib_auto_evaluations": 8440,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 4,
+    "methods": {
+      "angled": {
+        "max_abs_error": 1.2434497875801753e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 2462.714285714286,
+        "accepted_tilted": 4
+      },
+      "optimal": {
+        "max_abs_error": 1.3322676295501878e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 2563.285714285714,
+        "accepted_tilted": 4
+      },
+      "cos": {
+        "max_abs_error": 4.753224480680274e-10,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 344,
+        "median_us": 73.28571428571429
+      },
+      "efgl": {
+        "max_abs_error": 1.2434497875801753e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 257,
+        "median_us": 64.71428571428571
+      }
+    }
+  },
+  {
+    "panel": "auto_before_switch",
+    "days": 54,
+    "contracts": 10,
+    "parameters": [
+      0.02,
+      1.0,
+      0.02,
+      1.0,
+      -0.9
+    ],
+    "strikes": [
+      80,
+      90,
+      100,
+      110,
+      120
+    ],
+    "rate": 0.0,
+    "yield_rate": 0.0,
+    "quantlib_angled_evaluations": 21260,
+    "quantlib_auto_evaluations": 21260,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 8,
+    "methods": {
+      "angled": {
+        "max_abs_error": 1.2256862191861728e-13,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 24504,
+        "median_us": 6867.571428571428,
+        "accepted_tilted": 8
+      },
+      "optimal": {
+        "max_abs_error": 1.2105030519626858e-13,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 24504,
+        "median_us": 6230.857142857143,
+        "accepted_tilted": 8
+      },
+      "cos": {
+        "max_abs_error": 1.2245759961615477e-13,
+        "unresolved": 0,
+        "fallbacks": 10,
+        "evaluations": 197374,
+        "median_us": 49214.28571428572
+      },
+      "efgl": {
+        "max_abs_error": 8.842617305049316e-09,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 513,
+        "median_us": 116.85714285714286
+      }
+    }
+  },
+  {
+    "panel": "auto_after_switch",
+    "days": 55,
+    "contracts": 10,
+    "parameters": [
+      0.02,
+      1.0,
+      0.02,
+      1.0,
+      -0.9
+    ],
+    "strikes": [
+      80,
+      90,
+      100,
+      110,
+      120
+    ],
+    "rate": 0.0,
+    "yield_rate": 0.0,
+    "quantlib_angled_evaluations": 21440,
+    "quantlib_auto_evaluations": 16280,
+    "auto_branch": "AsymptoticChF",
+    "tilted_rows": 8,
+    "methods": {
+      "angled": {
+        "max_abs_error": 1.3738532880780419e-13,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 24504,
+        "median_us": 6428.571428571428,
+        "accepted_tilted": 8
+      },
+      "optimal": {
+        "max_abs_error": 1.5702994460298214e-11,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 21432,
+        "median_us": 5264.428571428572,
+        "accepted_tilted": 8
+      },
+      "cos": {
+        "max_abs_error": 1.5669132658047147e-11,
+        "unresolved": 0,
+        "fallbacks": 10,
+        "evaluations": 197374,
+        "median_us": 49023.0
+      },
+      "efgl": {
+        "max_abs_error": 1.5688783605583012e-11,
+        "unresolved": 0,
+        "fallbacks": 10,
+        "evaluations": 25065,
+        "median_us": 6862.0
+      }
+    }
+  },
+  {
+    "panel": "typical_1y",
+    "days": 365,
+    "contracts": 62,
+    "parameters": [
+      0.04,
+      1.5,
+      0.04,
+      0.35,
+      -0.65
+    ],
+    "strikes": [
+      70,
+      72,
+      74,
+      76,
+      78,
+      80,
+      82,
+      84,
+      86,
+      88,
+      90,
+      92,
+      94,
+      96,
+      98,
+      100,
+      102,
+      104,
+      106,
+      108,
+      110,
+      112,
+      114,
+      116,
+      118,
+      120,
+      122,
+      124,
+      126,
+      128,
+      130
+    ],
+    "rate": 0.04,
+    "yield_rate": 0.02,
+    "quantlib_angled_evaluations": 67600,
+    "quantlib_auto_evaluations": 67600,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 42,
+    "methods": {
+      "angled": {
+        "max_abs_error": 3.552713678800501e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 7608,
+        "median_us": 3968.8571428571427,
+        "accepted_tilted": 42
+      },
+      "optimal": {
+        "max_abs_error": 3.552713678800501e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 4543.285714285714,
+        "accepted_tilted": 42
+      },
+      "cos": {
+        "max_abs_error": 4.2523740084732253e-10,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 368,
+        "median_us": 156.85714285714286
+      },
+      "efgl": {
+        "max_abs_error": 3.907985046680551e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 2817,
+        "median_us": 765.1428571428571
+      }
+    }
+  },
+  {
+    "panel": "steep_2y",
+    "days": 730,
+    "contracts": 162,
+    "parameters": [
+      0.06,
+      0.7,
+      0.05,
+      0.8,
+      -0.8
+    ],
+    "strikes": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145
+    ],
+    "rate": 0.04,
+    "yield_rate": 0.02,
+    "quantlib_angled_evaluations": 212880,
+    "quantlib_auto_evaluations": 212880,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 134,
+    "methods": {
+      "angled": {
+        "max_abs_error": 2.042810365310288e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 9247.142857142857,
+        "accepted_tilted": 134
+      },
+      "optimal": {
+        "max_abs_error": 2.1316282072803006e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 8551.0,
+        "accepted_tilted": 134
+      },
+      "cos": {
+        "max_abs_error": 3.907985046680551e-14,
+        "unresolved": 0,
+        "fallbacks": 162,
+        "evaluations": 49918,
+        "median_us": 58796.142857142855
+      },
+      "efgl": {
+        "max_abs_error": 7.949552127684001e-11,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 7809,
+        "median_us": 3461.5714285714284
+      }
+    }
+  },
+  {
+    "panel": "one_day_wings",
+    "days": 1,
+    "contracts": 26,
+    "parameters": [
+      0.06,
+      0.7,
+      0.05,
+      0.8,
+      -0.8
+    ],
+    "strikes": [
+      50,
+      65,
+      80,
+      90,
+      95,
+      98,
+      100,
+      102,
+      105,
+      110,
+      120,
+      140,
+      180
+    ],
+    "rate": 0.04,
+    "yield_rate": 0.02,
+    "quantlib_angled_evaluations": 54040,
+    "quantlib_auto_evaluations": 54040,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 22,
+    "methods": {
+      "angled": {
+        "max_abs_error": 2.930988785010413e-14,
+        "unresolved": 0,
+        "fallbacks": 16,
+        "evaluations": 130249,
+        "median_us": 57616.857142857145,
+        "accepted_tilted": 6
+      },
+      "optimal": {
+        "max_abs_error": 2.842170943040401e-14,
+        "unresolved": 0,
+        "fallbacks": 16,
+        "evaluations": 130249,
+        "median_us": 53164.42857142857,
+        "accepted_tilted": 6
+      },
+      "cos": {
+        "max_abs_error": 7.904787935331115e-14,
+        "unresolved": 0,
+        "fallbacks": 14,
+        "evaluations": 98728,
+        "median_us": 41027.42857142857
+      },
+      "efgl": {
+        "max_abs_error": 2.842170943040401e-14,
+        "unresolved": 0,
+        "fallbacks": 14,
+        "evaluations": 99601,
+        "median_us": 40098.142857142855
+      }
+    }
+  },
+  {
+    "panel": "one_week_wings",
+    "days": 7,
+    "contracts": 62,
+    "parameters": [
+      0.06,
+      0.7,
+      0.05,
+      0.8,
+      -0.8
+    ],
+    "strikes": [
+      70,
+      72,
+      74,
+      76,
+      78,
+      80,
+      82,
+      84,
+      86,
+      88,
+      90,
+      92,
+      94,
+      96,
+      98,
+      100,
+      102,
+      104,
+      106,
+      108,
+      110,
+      112,
+      114,
+      116,
+      118,
+      120,
+      122,
+      124,
+      126,
+      128,
+      130
+    ],
+    "rate": 0.04,
+    "yield_rate": 0.02,
+    "quantlib_angled_evaluations": 91720,
+    "quantlib_auto_evaluations": 91720,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 56,
+    "methods": {
+      "angled": {
+        "max_abs_error": 4.263256414560601e-14,
+        "unresolved": 0,
+        "fallbacks": 20,
+        "evaluations": 16889,
+        "median_us": 10601.57142857143,
+        "accepted_tilted": 36
+      },
+      "optimal": {
+        "max_abs_error": 4.263256414560601e-14,
+        "unresolved": 0,
+        "fallbacks": 14,
+        "evaluations": 19577,
+        "median_us": 11365.714285714286,
+        "accepted_tilted": 42
+      },
+      "cos": {
+        "max_abs_error": 1.7326318157984133e-10,
+        "unresolved": 0,
+        "fallbacks": 8,
+        "evaluations": 49672,
+        "median_us": 18524.57142857143
+      },
+      "efgl": {
+        "max_abs_error": 4.263256414560601e-14,
+        "unresolved": 0,
+        "fallbacks": 14,
+        "evaluations": 3137,
+        "median_us": 1398.0
+      }
+    }
+  },
+  {
+    "panel": "positive_correlation",
+    "days": 365,
+    "contracts": 62,
+    "parameters": [
+      0.045,
+      1.1,
+      0.05,
+      0.65,
+      0.65
+    ],
+    "strikes": [
+      70,
+      72,
+      74,
+      76,
+      78,
+      80,
+      82,
+      84,
+      86,
+      88,
+      90,
+      92,
+      94,
+      96,
+      98,
+      100,
+      102,
+      104,
+      106,
+      108,
+      110,
+      112,
+      114,
+      116,
+      118,
+      120,
+      122,
+      124,
+      126,
+      128,
+      130
+    ],
+    "rate": 0.03,
+    "yield_rate": 0.02,
+    "quantlib_angled_evaluations": 75640,
+    "quantlib_auto_evaluations": 75640,
+    "auto_branch": "AngledContour",
+    "tilted_rows": 52,
+    "methods": {
+      "angled": {
+        "max_abs_error": 5.3290705182007514e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 5384.142857142857,
+        "accepted_tilted": 52
+      },
+      "optimal": {
+        "max_abs_error": 5.3290705182007514e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 9144,
+        "median_us": 4786.285714285715,
+        "accepted_tilted": 52
+      },
+      "cos": {
+        "max_abs_error": 4.440892098500626e-14,
+        "unresolved": 0,
+        "fallbacks": 62,
+        "evaluations": 814,
+        "median_us": 377.85714285714283
+      },
+      "efgl": {
+        "max_abs_error": 5.3290705182007514e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 2817,
+        "median_us": 851.1428571428571
+      }
+    }
+  },
+  {
+    "panel": "slow_decay",
+    "days": 730,
+    "contracts": 6,
+    "parameters": [
+      0.01,
+      0.4,
+      0.015,
+      1.5,
+      -0.85
+    ],
+    "strikes": [
+      70,
+      100,
+      130
+    ],
+    "rate": 0.0,
+    "yield_rate": 0.0,
+    "quantlib_angled_evaluations": 9000,
+    "quantlib_auto_evaluations": 9480,
+    "auto_branch": "AsymptoticChF",
+    "tilted_rows": 4,
+    "methods": {
+      "angled": {
+        "max_abs_error": 8.881784197001252e-14,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 30648,
+        "median_us": 11065.0,
+        "accepted_tilted": 4,
+        "independent_gap": 6.607908664690854e-14
+      },
+      "optimal": {
+        "max_abs_error": 7.549516567451064e-15,
+        "unresolved": 0,
+        "fallbacks": 0,
+        "evaluations": 12216,
+        "median_us": 4175.0,
+        "accepted_tilted": 4,
+        "independent_gap": 7.955441860829637e-14
+      },
+      "cos": {
+        "max_abs_error": null,
+        "unresolved": 6,
+        "fallbacks": 6,
+        "evaluations": 2753518,
+        "median_us": 958096.0
+      },
+      "efgl": {
+        "max_abs_error": 7.549516567451064e-15,
+        "unresolved": 0,
+        "fallbacks": 6,
+        "evaluations": 24937,
+        "median_us": 9157.0,
+        "independent_gap": 8.271161533457416e-14
+      }
+    }
+  }
+]

@@ -1,0 +1,4 @@
+scenario,ex_date,amount
+BASE,2028-01-19,2
+larger_cash,2028-01-19,14
+remove_cash,2028-01-19,0

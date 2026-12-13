@@ -1,0 +1,9 @@
+{
+  "classification": "qf-equity extension, not a QuantLib port",
+  "data": "synthetic",
+  "independent_reference": "SciPy integrated covariance, conditional Gaussian quadrature and least_squares",
+  "clean_panels": 3,
+  "held_out_premiums": 54,
+  "maximum_held_out_absolute_price_error": 1.54e-10,
+  "perturbed_panel_weighted_rms": 0.617472597
+}

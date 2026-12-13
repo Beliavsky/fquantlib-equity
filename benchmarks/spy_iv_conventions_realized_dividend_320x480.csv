@@ -1,0 +1,13 @@
+bucket,side,mode,total,paired,baseline_ok,alt_ok,exceeds,disjoint,median_shift_points,max_abs_shift_points
+dividend_eve,both,daily_today,70,53,53,53,11,11,0.01659,23.18839
+dividend_eve,both,daily_after_cutoff,70,53,53,59,11,11,0.01659,23.18839
+dividend_eve,both,daily_weighted,70,53,53,53,41,41,2.40588,23.18839
+dividend_eve,both,daily_same_total,70,53,53,53,11,11,0.02388,23.18839
+dividend_eve,C,daily_today,34,28,28,28,11,11,0.50465,23.18839
+dividend_eve,C,daily_after_cutoff,34,28,28,34,11,11,0.50465,23.18839
+dividend_eve,C,daily_weighted,34,28,28,28,27,27,2.809,23.18839
+dividend_eve,C,daily_same_total,34,28,28,28,11,11,0.50279,23.18839
+dividend_eve,P,daily_today,36,25,25,25,0,0,0.01231,0.17323
+dividend_eve,P,daily_after_cutoff,36,25,25,25,0,0,0.01231,0.17323
+dividend_eve,P,daily_weighted,36,25,25,25,14,14,2.16177,3.20852
+dividend_eve,P,daily_same_total,36,25,25,25,0,0,0.01357,0.17323

@@ -1,0 +1,3 @@
+source,valuation,expiry,side,spot,strike,bid,ask,rate,ex_date,cash
+synthetic,2022-12-15,2022-12-16,C,104,100,4.08,4.15,.05,2022-12-16,1
+synthetic,2022-12-15,2022-12-20,P,99,100,1.67,1.71,.05,-,0

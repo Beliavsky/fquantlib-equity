@@ -1,0 +1,17 @@
+{
+  "quantlib_version": "1.44",
+  "black_calculator_rows": 3888,
+  "max_abs_error": {
+    "price": 1.8189894035458565e-12,
+    "delta": 3.502753642692369e-14,
+    "gamma": 1.7763568394002505e-15,
+    "vega": 3.382183422218077e-12
+  },
+  "black_process_rows": 18,
+  "black_process_max_pv_error": 1.0658141036401503e-14,
+  "example": {
+    "premium_pv": 4.718695608235079,
+    "daily_margined_quote": 4.7778858632482235,
+    "wrong_option_expiry_at_delivery_pv": 6.3767646406474165
+  }
+}

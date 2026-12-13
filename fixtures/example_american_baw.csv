@@ -1,0 +1,5 @@
+id,side,spot,strike,years,rate,dividend_yield,vol
+put,P,100,100,1,0.05,0.02,0.25
+dividend_call,C,100,100,1,0.05,0.08,0.25
+no_dividend_call,C,100,100,1,0.05,0,0.25
+exercised_put,P,52,100,1,0.05,0.02,0.25

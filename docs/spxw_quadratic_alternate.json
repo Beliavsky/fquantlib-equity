@@ -1,0 +1,914 @@
+{
+  "source": "HistoricalData.net free H2 2022 sample",
+  "holdout_offset": 2,
+  "sessions": [
+    {
+      "date": "2022-07-08",
+      "expiries": [
+        "2022-07-25",
+        "2022-08-08",
+        "2022-09-02",
+        "2022-09-30",
+        "2022-11-30",
+        "2022-12-30"
+      ],
+      "training_status": {
+        "2022-07-25": "ok",
+        "2022-08-08": "ok",
+        "2022-09-02": "ok",
+        "2022-09-30": "ok",
+        "2022-11-30": "ok",
+        "2022-12-30": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.20804945402464498,
+            "otm_mae": 0.16096645695042072,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 5
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.20804945402464498,
+            "otm_mae": 0.16096645695042072,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 5
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.7265838565324643,
+            "otm_mae": 0.5675739774631849,
+            "otm_spread_misses": 16,
+            "either_leg_spread_misses": 18
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.7265838565324643,
+            "otm_mae": 0.5675739774631849,
+            "otm_spread_misses": 16,
+            "either_leg_spread_misses": 18
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.5082991381842267,
+            "otm_mae": 0.4276793659901398,
+            "otm_spread_misses": 15,
+            "either_leg_spread_misses": 19
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.5082991381842267,
+            "otm_mae": 0.4276793659901398,
+            "otm_spread_misses": 15,
+            "either_leg_spread_misses": 19
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.5323729724529054,
+            "otm_mae": 0.4088474932929873,
+            "otm_spread_misses": 17,
+            "either_leg_spread_misses": 19
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.5323729724529054,
+            "otm_mae": 0.4088474932929873,
+            "otm_spread_misses": 17,
+            "either_leg_spread_misses": 19
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.06061596687053176,
+            "otm_mae": 0.042812459997108775,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 1
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.06061596687053176,
+            "otm_mae": 0.042812459997108775,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    {
+      "date": "2022-08-16",
+      "expiries": [
+        "2022-09-02",
+        "2022-09-16",
+        "2022-10-21",
+        "2022-11-18",
+        "2022-12-30",
+        "2023-01-31"
+      ],
+      "training_status": {
+        "2022-09-02": "ok",
+        "2022-09-16": "ok",
+        "2022-10-21": "ok",
+        "2022-11-18": "ok",
+        "2022-12-30": "ok",
+        "2023-01-31": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.12608620898902062,
+            "otm_mae": 0.10548333046116234,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.12608620898902062,
+            "otm_mae": 0.10548333046116234,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.8981367257483592,
+            "otm_mae": 0.7165783678917443,
+            "otm_spread_misses": 27,
+            "either_leg_spread_misses": 28
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.8981367257483592,
+            "otm_mae": 0.7165783678917443,
+            "otm_spread_misses": 27,
+            "either_leg_spread_misses": 28
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.29331764299568497,
+            "otm_mae": 0.2268377077844341,
+            "otm_spread_misses": 12,
+            "either_leg_spread_misses": 12
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.29331764299568497,
+            "otm_mae": 0.2268377077844341,
+            "otm_spread_misses": 12,
+            "either_leg_spread_misses": 12
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.7866194362944968,
+            "otm_mae": 0.6037434105269743,
+            "otm_spread_misses": 22,
+            "either_leg_spread_misses": 24
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.7866194362944968,
+            "otm_mae": 0.6037434105269743,
+            "otm_spread_misses": 22,
+            "either_leg_spread_misses": 24
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.13052272122396139,
+            "otm_mae": 0.07189646416255566,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.13052272122396139,
+            "otm_mae": 0.07189646416255566,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    {
+      "date": "2022-09-13",
+      "expiries": [
+        "2022-09-30",
+        "2022-10-14",
+        "2022-11-18",
+        "2022-12-16",
+        "2023-01-31",
+        "2023-03-31"
+      ],
+      "training_status": {
+        "2022-09-30": "ok",
+        "2022-10-14": "ok",
+        "2022-11-18": "ok",
+        "2022-12-16": "ok",
+        "2023-01-31": "ok",
+        "2023-03-31": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.16611915332346366,
+            "otm_mae": 0.12891325460658173,
+            "otm_spread_misses": 6,
+            "either_leg_spread_misses": 6
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.16611915332346366,
+            "otm_mae": 0.12891325460658173,
+            "otm_spread_misses": 6,
+            "either_leg_spread_misses": 6
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.6267633997943964,
+            "otm_mae": 0.45154531736810877,
+            "otm_spread_misses": 14,
+            "either_leg_spread_misses": 14
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.6267633997943964,
+            "otm_mae": 0.45154531736810877,
+            "otm_spread_misses": 14,
+            "either_leg_spread_misses": 14
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.3616752546218686,
+            "otm_mae": 0.28188308390140376,
+            "otm_spread_misses": 16,
+            "either_leg_spread_misses": 17
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.3616752546218686,
+            "otm_mae": 0.28188308390140376,
+            "otm_spread_misses": 16,
+            "either_leg_spread_misses": 17
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.6612393523970272,
+            "otm_mae": 0.5815328143907619,
+            "otm_spread_misses": 23,
+            "either_leg_spread_misses": 24
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.6612393523970272,
+            "otm_mae": 0.5815328143907619,
+            "otm_spread_misses": 23,
+            "either_leg_spread_misses": 24
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.07711069468858127,
+            "otm_mae": 0.05260272253594833,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.07711069468858127,
+            "otm_mae": 0.05260272253594833,
+            "otm_spread_misses": 3,
+            "either_leg_spread_misses": 3
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    {
+      "date": "2022-10-13",
+      "expiries": [
+        "2022-10-31",
+        "2022-11-14",
+        "2022-12-16",
+        "2023-01-20",
+        "2023-02-28",
+        "2023-03-31"
+      ],
+      "training_status": {
+        "2022-10-31": "ok",
+        "2022-11-14": "ok",
+        "2022-12-16": "ok",
+        "2023-01-20": "ok",
+        "2023-02-28": "ok",
+        "2023-03-31": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.08865307246426854,
+            "otm_mae": 0.057633609761565605,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.08865307246426854,
+            "otm_mae": 0.057633609761565605,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.8639518314893609,
+            "otm_mae": 0.6787339128157852,
+            "otm_spread_misses": 23,
+            "either_leg_spread_misses": 23
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.8639518314893609,
+            "otm_mae": 0.6787339128157852,
+            "otm_spread_misses": 23,
+            "either_leg_spread_misses": 23
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.1735068654889798,
+            "otm_mae": 0.13192045597736798,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.1735068654889798,
+            "otm_mae": 0.13192045597736798,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.656636769120743,
+            "otm_mae": 0.5140666857792205,
+            "otm_spread_misses": 18,
+            "either_leg_spread_misses": 19
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.656636769120743,
+            "otm_mae": 0.5140666857792205,
+            "otm_spread_misses": 18,
+            "either_leg_spread_misses": 19
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.055215659807393326,
+            "otm_mae": 0.04665525454751249,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.055215659807393326,
+            "otm_mae": 0.04665525454751249,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    {
+      "date": "2022-11-10",
+      "expiries": [
+        "2022-11-28",
+        "2022-12-12",
+        "2023-01-06",
+        "2023-01-31",
+        "2023-03-31",
+        "2023-04-28"
+      ],
+      "training_status": {
+        "2022-11-28": "ok",
+        "2022-12-12": "ok",
+        "2023-01-06": "ok",
+        "2023-01-31": "ok",
+        "2023-03-31": "ok",
+        "2023-04-28": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.0931776194670137,
+            "otm_mae": 0.06391382230934234,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.0931776194670137,
+            "otm_mae": 0.06391382230934234,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.45334199860561897,
+            "otm_mae": 0.3929282983192444,
+            "otm_spread_misses": 15,
+            "either_leg_spread_misses": 15
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.45334199860561897,
+            "otm_mae": 0.3929282983192444,
+            "otm_spread_misses": 15,
+            "either_leg_spread_misses": 15
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.15592900810196006,
+            "otm_mae": 0.12418208615312132,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.15592900810196006,
+            "otm_mae": 0.12418208615312132,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 1.000094670636075,
+            "otm_mae": 0.44306534963693084,
+            "otm_spread_misses": 13,
+            "either_leg_spread_misses": 13
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 1.000094670636075,
+            "otm_mae": 0.44306534963693084,
+            "otm_spread_misses": 13,
+            "either_leg_spread_misses": 13
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.0649130192038793,
+            "otm_mae": 0.047184879531745945,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.0649130192038793,
+            "otm_mae": 0.047184879531745945,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    {
+      "date": "2022-12-14",
+      "expiries": [
+        "2022-12-30",
+        "2023-01-13",
+        "2023-02-17",
+        "2023-03-17",
+        "2023-04-28",
+        "2023-06-30"
+      ],
+      "training_status": {
+        "2022-12-30": "ok",
+        "2023-01-13": "ok",
+        "2023-02-17": "ok",
+        "2023-03-17": "ok",
+        "2023-04-28": "ok",
+        "2023-06-30": "ok"
+      },
+      "svi_calendar": {
+        "ok": 15
+      },
+      "held_out": 36,
+      "common_priced": 36,
+      "models": {
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.34205002500917153,
+            "otm_mae": 0.29052460228592936,
+            "otm_spread_misses": 10,
+            "either_leg_spread_misses": 10
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.34205002500917153,
+            "otm_mae": 0.29052460228592936,
+            "otm_spread_misses": 10,
+            "either_leg_spread_misses": 10
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "ssvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 1.1212055567182295,
+            "otm_mae": 0.9247189450868406,
+            "otm_spread_misses": 24,
+            "either_leg_spread_misses": 25
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 1.1212055567182295,
+            "otm_mae": 0.9247189450868406,
+            "otm_spread_misses": 24,
+            "either_leg_spread_misses": 25
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "essvi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.53867426755427,
+            "otm_mae": 0.43545895409721547,
+            "otm_spread_misses": 13,
+            "either_leg_spread_misses": 14
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.53867426755427,
+            "otm_mae": 0.43545895409721547,
+            "otm_spread_misses": 13,
+            "either_leg_spread_misses": 14
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "repaired": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.7056853025993092,
+            "otm_mae": 0.5849288856054833,
+            "otm_spread_misses": 20,
+            "either_leg_spread_misses": 22
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.7056853025993092,
+            "otm_mae": 0.5849288856054833,
+            "otm_spread_misses": 20,
+            "either_leg_spread_misses": 22
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.1203614417346724,
+            "otm_mae": 0.07121063562028407,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "common": {
+            "priced": 36,
+            "otm_rmse": 0.1203614417346724,
+            "otm_mae": 0.07121063562028407,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    }
+  ],
+  "aggregate": {
+    "svi_calendar": {
+      "ok": 90
+    },
+    "held_out": 216,
+    "common_priced": 216,
+    "models": {
+      "svi": {
+        "available": {
+          "priced": 216,
+          "otm_rmse": 0.19162356159657995,
+          "otm_mae": 0.134572512729167,
+          "otm_spread_misses": 27,
+          "either_leg_spread_misses": 28
+        },
+        "common": {
+          "priced": 216,
+          "otm_rmse": 0.19162356159657995,
+          "otm_mae": 0.134572512729167,
+          "otm_spread_misses": 27,
+          "either_leg_spread_misses": 28
+        },
+        "statuses": {
+          "ok": 216
+        }
+      },
+      "ssvi": {
+        "available": {
+          "priced": 216,
+          "otm_rmse": 0.8099835053138217,
+          "otm_mae": 0.6220131364908181,
+          "otm_spread_misses": 119,
+          "either_leg_spread_misses": 123
+        },
+        "common": {
+          "priced": 216,
+          "otm_rmse": 0.8099835053138217,
+          "otm_mae": 0.6220131364908181,
+          "otm_spread_misses": 119,
+          "either_leg_spread_misses": 123
+        },
+        "statuses": {
+          "ok": 216
+        }
+      },
+      "essvi": {
+        "available": {
+          "priced": 216,
+          "otm_rmse": 0.369639621307422,
+          "otm_mae": 0.27132694231728044,
+          "otm_spread_misses": 64,
+          "either_leg_spread_misses": 70
+        },
+        "common": {
+          "priced": 216,
+          "otm_rmse": 0.369639621307422,
+          "otm_mae": 0.27132694231728044,
+          "otm_spread_misses": 64,
+          "either_leg_spread_misses": 70
+        },
+        "statuses": {
+          "ok": 216
+        }
+      },
+      "repaired": {
+        "available": {
+          "priced": 216,
+          "otm_rmse": 0.7381035997308394,
+          "otm_mae": 0.5226974398720597,
+          "otm_spread_misses": 113,
+          "either_leg_spread_misses": 121
+        },
+        "common": {
+          "priced": 216,
+          "otm_rmse": 0.7381035997308394,
+          "otm_mae": 0.5226974398720597,
+          "otm_spread_misses": 113,
+          "either_leg_spread_misses": 121
+        },
+        "statuses": {
+          "ok": 216
+        }
+      },
+      "quadratic": {
+        "available": {
+          "priced": 216,
+          "otm_rmse": 0.08982008056599489,
+          "otm_mae": 0.05539373606585921,
+          "otm_spread_misses": 8,
+          "either_leg_spread_misses": 9
+        },
+        "common": {
+          "priced": 216,
+          "otm_rmse": 0.08982008056599489,
+          "otm_mae": 0.05539373606585921,
+          "otm_spread_misses": 8,
+          "either_leg_spread_misses": 9
+        },
+        "statuses": {
+          "quadratic": 216
+        }
+      }
+    }
+  },
+  "strike_gap_bins": {
+    "under_25": {
+      "held_out": 2,
+      "repaired": {
+        "priced": 2,
+        "otm_rmse": 0.05659615711311435,
+        "otm_mae": 0.05624999999977831,
+        "otm_spread_misses": 0,
+        "either_leg_spread_misses": 0,
+        "squared_error_share": 5.4439670107357677e-05
+      },
+      "quadratic": {
+        "priced": 2,
+        "otm_rmse": 0.01141672476418699,
+        "otm_mae": 0.00984612875749491,
+        "otm_spread_misses": 0,
+        "either_leg_spread_misses": 0,
+        "squared_error_share": 0.00014959339766340904
+      }
+    },
+    "25_to_under_50": {
+      "held_out": 28,
+      "repaired": {
+        "priced": 28,
+        "otm_rmse": 0.17444872119276994,
+        "otm_mae": 0.1380277636240595,
+        "otm_spread_misses": 7,
+        "either_leg_spread_misses": 7,
+        "squared_error_share": 0.00724111114793224
+      },
+      "quadratic": {
+        "priced": 28,
+        "otm_rmse": 0.035178441250396444,
+        "otm_mae": 0.027899451607828807,
+        "otm_spread_misses": 0,
+        "either_leg_spread_misses": 0,
+        "squared_error_share": 0.019884312677690887
+      }
+    },
+    "50_to_under_100": {
+      "held_out": 160,
+      "repaired": {
+        "priced": 160,
+        "otm_rmse": 0.566548351344118,
+        "otm_mae": 0.47244863637972523,
+        "otm_spread_misses": 82,
+        "either_leg_spread_misses": 90,
+        "squared_error_share": 0.43642090434833614
+      },
+      "quadratic": {
+        "priced": 160,
+        "otm_rmse": 0.07374003039166555,
+        "otm_mae": 0.04906697428836113,
+        "otm_spread_misses": 5,
+        "either_leg_spread_misses": 6,
+        "squared_error_share": 0.49925908387574197
+      }
+    },
+    "100_or_more": {
+      "held_out": 26,
+      "repaired": {
+        "priced": 26,
+        "otm_rmse": 1.5867394948477787,
+        "otm_mae": 1.2820610696206012,
+        "otm_spread_misses": 24,
+        "either_leg_spread_misses": 24,
+        "squared_error_share": 0.5562835448336243
+      },
+      "quadratic": {
+        "priced": 26,
+        "otm_rmse": 0.17949562580710332,
+        "otm_mae": 0.1274405462136005,
+        "otm_spread_misses": 3,
+        "either_leg_spread_misses": 3,
+        "squared_error_share": 0.48070701004890365
+      }
+    }
+  }
+}

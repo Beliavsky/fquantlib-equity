@@ -1,0 +1,3 @@
+id,rate_bp,yield_bp,spot_pct,initial_vol_points
+joint,0,0,-6,8
+carry,40,-20,0,0

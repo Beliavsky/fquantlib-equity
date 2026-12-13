@@ -1,0 +1,646 @@
+{
+  "snapshot": "2023-08-25 15:45 America/New_York",
+  "spot": 440.79,
+  "rate": 0.053,
+  "cash_events": 0,
+  "fd_mesh": [
+    320,
+    480
+  ],
+  "times_seconds": {
+    "fd": [
+      70.47116314300365,
+      68.7235009030046,
+      69.24273696900491
+    ],
+    "qdfp": [
+      0.45271871500153793,
+      0.3657359179997002,
+      0.3263704529963434
+    ]
+  },
+  "speed_ratio": 189.32441021300423,
+  "comparisons": {
+    "all": {
+      "rows": 436,
+      "mid": {
+        "fd_ok": 261,
+        "qdfp_ok": 262,
+        "fd_only": 0,
+        "qdfp_only": 1,
+        "common": 261,
+        "abs_difference_vol_points": {
+          "n": 261,
+          "median": 0.004968282880812858,
+          "max": 0.05579022938142497
+        }
+      },
+      "band": {
+        "fd_ok": 325,
+        "qdfp_ok": 325,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 325,
+        "abs_difference_vol_points": {
+          "n": 650,
+          "median": 0.006465121863623302,
+          "max": 0.10562304427963465
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fd": {
+          "status": {
+            "ill_conditioned": 134,
+            "ok": 261,
+            "outside_bounds": 41
+          },
+          "bid_status": {
+            "unbracketed_volatility": 64,
+            "ok": 325,
+            "outside_bounds": 47
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 111,
+            "ok": 325
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ill_conditioned": 133,
+            "ok": 262,
+            "below_zero_vol_price": 41
+          },
+          "bid_status": {
+            "below_zero_vol_price": 111,
+            "ok": 325
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 111,
+            "ok": 325
+          }
+        }
+      }
+    },
+    "2023-09-01:C": {
+      "rows": 111,
+      "mid": {
+        "fd_ok": 44,
+        "qdfp_ok": 44,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 44,
+        "abs_difference_vol_points": {
+          "n": 44,
+          "median": 0.0028880494556543512,
+          "max": 0.026317732601879862
+        }
+      },
+      "band": {
+        "fd_ok": 68,
+        "qdfp_ok": 68,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 68,
+        "abs_difference_vol_points": {
+          "n": 136,
+          "median": 0.005629135766292703,
+          "max": 0.036074816730793935
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fd": {
+          "status": {
+            "ill_conditioned": 67,
+            "ok": 44
+          },
+          "bid_status": {
+            "unbracketed_volatility": 43,
+            "ok": 68
+          },
+          "ask_status": {
+            "ok": 111
+          },
+          "iv_band_status": {
+            "one_iv_available": 43,
+            "ok": 68
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ill_conditioned": 67,
+            "ok": 44
+          },
+          "bid_status": {
+            "below_zero_vol_price": 43,
+            "ok": 68
+          },
+          "ask_status": {
+            "ok": 111
+          },
+          "iv_band_status": {
+            "one_iv_available": 43,
+            "ok": 68
+          }
+        }
+      }
+    },
+    "2023-09-01:P": {
+      "rows": 111,
+      "mid": {
+        "fd_ok": 83,
+        "qdfp_ok": 84,
+        "fd_only": 0,
+        "qdfp_only": 1,
+        "common": 83,
+        "abs_difference_vol_points": {
+          "n": 83,
+          "median": 0.021706452457359582,
+          "max": 0.05153910022412389
+        }
+      },
+      "band": {
+        "fd_ok": 91,
+        "qdfp_ok": 91,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 91,
+        "abs_difference_vol_points": {
+          "n": 182,
+          "median": 0.025037493821532253,
+          "max": 0.10562304427963465
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fd": {
+          "status": {
+            "ill_conditioned": 11,
+            "ok": 83,
+            "outside_bounds": 17
+          },
+          "bid_status": {
+            "ok": 91,
+            "outside_bounds": 20
+          },
+          "ask_status": {
+            "ok": 111
+          },
+          "iv_band_status": {
+            "ok": 91,
+            "one_iv_available": 20
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ill_conditioned": 10,
+            "ok": 84,
+            "below_zero_vol_price": 17
+          },
+          "bid_status": {
+            "ok": 91,
+            "below_zero_vol_price": 20
+          },
+          "ask_status": {
+            "ok": 111
+          },
+          "iv_band_status": {
+            "ok": 91,
+            "one_iv_available": 20
+          }
+        }
+      }
+    },
+    "2023-09-08:C": {
+      "rows": 107,
+      "mid": {
+        "fd_ok": 60,
+        "qdfp_ok": 60,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 60,
+        "abs_difference_vol_points": {
+          "n": 60,
+          "median": 0.002801119536593316,
+          "max": 0.02756370288735932
+        }
+      },
+      "band": {
+        "fd_ok": 86,
+        "qdfp_ok": 86,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 86,
+        "abs_difference_vol_points": {
+          "n": 172,
+          "median": 0.0051018309500924786,
+          "max": 0.03310484248073564
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fd": {
+          "status": {
+            "ill_conditioned": 47,
+            "ok": 60
+          },
+          "bid_status": {
+            "unbracketed_volatility": 21,
+            "ok": 86
+          },
+          "ask_status": {
+            "ok": 107
+          },
+          "iv_band_status": {
+            "one_iv_available": 21,
+            "ok": 86
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ill_conditioned": 47,
+            "ok": 60
+          },
+          "bid_status": {
+            "below_zero_vol_price": 21,
+            "ok": 86
+          },
+          "ask_status": {
+            "ok": 107
+          },
+          "iv_band_status": {
+            "one_iv_available": 21,
+            "ok": 86
+          }
+        }
+      }
+    },
+    "2023-09-08:P": {
+      "rows": 107,
+      "mid": {
+        "fd_ok": 74,
+        "qdfp_ok": 74,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 74,
+        "abs_difference_vol_points": {
+          "n": 74,
+          "median": 0.004097674753307523,
+          "max": 0.05579022938142497
+        }
+      },
+      "band": {
+        "fd_ok": 80,
+        "qdfp_ok": 80,
+        "fd_only": 0,
+        "qdfp_only": 0,
+        "common": 80,
+        "abs_difference_vol_points": {
+          "n": 160,
+          "median": 0.005112374652374574,
+          "max": 0.09214203141416633
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fd": {
+          "status": {
+            "ill_conditioned": 9,
+            "ok": 74,
+            "outside_bounds": 24
+          },
+          "bid_status": {
+            "ok": 80,
+            "outside_bounds": 27
+          },
+          "ask_status": {
+            "ok": 107
+          },
+          "iv_band_status": {
+            "ok": 80,
+            "one_iv_available": 27
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ill_conditioned": 9,
+            "ok": 74,
+            "below_zero_vol_price": 24
+          },
+          "bid_status": {
+            "ok": 80,
+            "below_zero_vol_price": 27
+          },
+          "ask_status": {
+            "ok": 107
+          },
+          "iv_band_status": {
+            "ok": 80,
+            "one_iv_available": 27
+          }
+        }
+      }
+    }
+  },
+  "exact_call_control": {
+    "fd": {
+      "invertible_targets": 590,
+      "not_reliably_reported": 114,
+      "ok_outside_exact_bounds": 0,
+      "abs_iv_error_vol_points": {
+        "n": 476,
+        "median": 0.0055504529574368355,
+        "max": 0.07157120388799898
+      },
+      "abs_reprice_error_dollars": {
+        "n": 476,
+        "median": 0.000319829218831183,
+        "max": 0.001056525469698144
+      }
+    },
+    "qdfp": {
+      "invertible_targets": 590,
+      "not_reliably_reported": 114,
+      "ok_outside_exact_bounds": 0,
+      "abs_iv_error_vol_points": {
+        "n": 476,
+        "median": 0.008296597508278963,
+        "max": 0.011875000005978631
+      },
+      "abs_reprice_error_dollars": {
+        "n": 476,
+        "median": 0.00030815854089638606,
+        "max": 0.0009926730472749057
+      }
+    }
+  },
+  "refined_puts": {
+    "vs_base_fd": {
+      "rows": 6,
+      "mid": {
+        "fine_fd_ok": 6,
+        "base_fd_ok": 5,
+        "fine_fd_only": 1,
+        "base_fd_only": 0,
+        "common": 5,
+        "abs_difference_vol_points": {
+          "n": 5,
+          "median": 0.016929118411085353,
+          "max": 0.01813423730158692
+        }
+      },
+      "band": {
+        "fine_fd_ok": 6,
+        "base_fd_ok": 6,
+        "fine_fd_only": 0,
+        "base_fd_only": 0,
+        "common": 6,
+        "abs_difference_vol_points": {
+          "n": 12,
+          "median": 0.020527774166623214,
+          "max": 0.02535378869574778
+        },
+        "disjoint": 0
+      },
+      "statuses": {
+        "fine_fd": {
+          "status": {
+            "ok": 6
+          },
+          "bid_status": {
+            "ok": 6
+          },
+          "ask_status": {
+            "ok": 6
+          },
+          "iv_band_status": {
+            "ok": 6
+          }
+        },
+        "base_fd": {
+          "status": {
+            "ok": 5,
+            "ill_conditioned": 1
+          },
+          "bid_status": {
+            "ok": 6
+          },
+          "ask_status": {
+            "ok": 6
+          },
+          "iv_band_status": {
+            "ok": 6
+          }
+        }
+      }
+    },
+    "vs_qdfp": {
+      "rows": 6,
+      "mid": {
+        "fine_fd_ok": 6,
+        "qdfp_ok": 6,
+        "fine_fd_only": 0,
+        "qdfp_only": 0,
+        "common": 6,
+        "abs_difference_vol_points": {
+          "n": 6,
+          "median": 0.03676266728343536,
+          "max": 0.04058557793367723
+        }
+      },
+      "band": {
+        "fine_fd_ok": 6,
+        "qdfp_ok": 6,
+        "fine_fd_only": 0,
+        "qdfp_only": 0,
+        "common": 6,
+        "abs_difference_vol_points": {
+          "n": 12,
+          "median": 0.0362185932093223,
+          "max": 0.04143508463498313
+        },
+        "disjoint": 0,
+        "disjoint_qdfp_outer": 0
+      },
+      "statuses": {
+        "fine_fd": {
+          "status": {
+            "ok": 6
+          },
+          "bid_status": {
+            "ok": 6
+          },
+          "ask_status": {
+            "ok": 6
+          },
+          "iv_band_status": {
+            "ok": 6
+          }
+        },
+        "qdfp": {
+          "status": {
+            "ok": 6
+          },
+          "bid_status": {
+            "ok": 6
+          },
+          "ask_status": {
+            "ok": 6
+          },
+          "iv_band_status": {
+            "ok": 6
+          }
+        }
+      }
+    },
+    "disjoint_base_still_disjoint": 0
+  },
+  "spot_input_sensitivity": {
+    "440.78": {
+      "rows": 436,
+      "mid": {
+        "mid_spot_ok": 262,
+        "shifted_spot_ok": 262,
+        "mid_spot_only": 0,
+        "shifted_spot_only": 0,
+        "common": 262,
+        "abs_difference_vol_points": {
+          "n": 262,
+          "median": 0.007306372814701312,
+          "max": 0.10114173247601499
+        }
+      },
+      "band": {
+        "mid_spot_ok": 325,
+        "shifted_spot_ok": 332,
+        "mid_spot_only": 0,
+        "shifted_spot_only": 7,
+        "common": 325,
+        "abs_difference_vol_points": {
+          "n": 650,
+          "median": 0.009291426679766679,
+          "max": 4.849185262592029
+        },
+        "disjoint": 0
+      },
+      "statuses": {
+        "mid_spot": {
+          "status": {
+            "ill_conditioned": 133,
+            "ok": 262,
+            "below_zero_vol_price": 41
+          },
+          "bid_status": {
+            "below_zero_vol_price": 111,
+            "ok": 325
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 111,
+            "ok": 325
+          }
+        },
+        "shifted_spot": {
+          "status": {
+            "ill_conditioned": 131,
+            "ok": 262,
+            "flat_at_zero_vol_price": 1,
+            "below_zero_vol_price": 42
+          },
+          "bid_status": {
+            "below_zero_vol_price": 104,
+            "ok": 332
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 104,
+            "ok": 332
+          }
+        }
+      }
+    },
+    "440.8": {
+      "rows": 436,
+      "mid": {
+        "mid_spot_ok": 262,
+        "shifted_spot_ok": 262,
+        "mid_spot_only": 0,
+        "shifted_spot_only": 0,
+        "common": 262,
+        "abs_difference_vol_points": {
+          "n": 262,
+          "median": 0.00731422140085175,
+          "max": 0.09127864662544227
+        }
+      },
+      "band": {
+        "mid_spot_ok": 325,
+        "shifted_spot_ok": 319,
+        "mid_spot_only": 6,
+        "shifted_spot_only": 0,
+        "common": 319,
+        "abs_difference_vol_points": {
+          "n": 638,
+          "median": 0.00932707878359626,
+          "max": 2.8184495385282506
+        },
+        "disjoint": 0
+      },
+      "statuses": {
+        "mid_spot": {
+          "status": {
+            "ill_conditioned": 133,
+            "ok": 262,
+            "below_zero_vol_price": 41
+          },
+          "bid_status": {
+            "below_zero_vol_price": 111,
+            "ok": 325
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 111,
+            "ok": 325
+          }
+        },
+        "shifted_spot": {
+          "status": {
+            "ill_conditioned": 140,
+            "ok": 262,
+            "below_zero_vol_price": 34
+          },
+          "bid_status": {
+            "below_zero_vol_price": 116,
+            "ok": 319,
+            "flat_at_zero_vol_price": 1
+          },
+          "ask_status": {
+            "ok": 436
+          },
+          "iv_band_status": {
+            "one_iv_available": 117,
+            "ok": 319
+          }
+        }
+      }
+    }
+  }
+}

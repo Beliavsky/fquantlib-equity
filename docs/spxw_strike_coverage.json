@@ -1,0 +1,457 @@
+{
+  "cutoffs": {
+    "material_error": 0.5,
+    "wide_gap": 100.0,
+    "price_disagreement": 0.5
+  },
+  "historical": {
+    "archive_sha256": "8517b069f4d41e44f950dc79a3cdab694359b0fae91664190011e39dd8e48b76",
+    "dates_in_manifest": 127,
+    "dates_run": 127,
+    "exclusions": {},
+    "splits": {
+      "4": {
+        "25": {
+          "held_out": 4572,
+          "status_counts": {
+            "bracket": {
+              "ok": 4572
+            },
+            "repair": {
+              "quadratic": 4572
+            },
+            "svi": {
+              "ok": 4572
+            }
+          },
+          "comparable_prices": 4572,
+          "repaired_priced": 4572,
+          "material_errors": 50,
+          "spread_misses": 77,
+          "alerts": {
+            "wide_gap": {
+              "priced_alerts": 60,
+              "material_errors_caught": 45,
+              "spread_misses_caught": 49
+            },
+            "price_disagreement": {
+              "priced_alerts": 289,
+              "material_errors_caught": 43,
+              "spread_misses_caught": 43
+            },
+            "either": {
+              "priced_alerts": 307,
+              "material_errors_caught": 47,
+              "spread_misses_caught": 51
+            }
+          }
+        },
+        "31": {
+          "held_out": 4572,
+          "status_counts": {
+            "bracket": {
+              "ok": 4572
+            },
+            "repair": {
+              "quadratic": 4572
+            },
+            "svi": {
+              "ok": 4572
+            }
+          },
+          "comparable_prices": 4572,
+          "repaired_priced": 4572,
+          "material_errors": 49,
+          "spread_misses": 73,
+          "alerts": {
+            "wide_gap": {
+              "priced_alerts": 60,
+              "material_errors_caught": 45,
+              "spread_misses_caught": 49
+            },
+            "price_disagreement": {
+              "priced_alerts": 292,
+              "material_errors_caught": 44,
+              "spread_misses_caught": 43
+            },
+            "either": {
+              "priced_alerts": 311,
+              "material_errors_caught": 48,
+              "spread_misses_caught": 51
+            }
+          }
+        }
+      },
+      "2": {
+        "25": {
+          "held_out": 4572,
+          "status_counts": {
+            "bracket": {
+              "ok": 4572
+            },
+            "repair": {
+              "quadratic": 4572
+            },
+            "svi": {
+              "ok": 4572
+            }
+          },
+          "comparable_prices": 4572,
+          "repaired_priced": 4572,
+          "material_errors": 8,
+          "spread_misses": 22,
+          "alerts": {
+            "wide_gap": {
+              "priced_alerts": 33,
+              "material_errors_caught": 0,
+              "spread_misses_caught": 0
+            },
+            "price_disagreement": {
+              "priced_alerts": 299,
+              "material_errors_caught": 3,
+              "spread_misses_caught": 0
+            },
+            "either": {
+              "priced_alerts": 328,
+              "material_errors_caught": 3,
+              "spread_misses_caught": 0
+            }
+          }
+        },
+        "31": {
+          "held_out": 4572,
+          "status_counts": {
+            "bracket": {
+              "ok": 4572
+            },
+            "repair": {
+              "quadratic": 4572
+            },
+            "svi": {
+              "ok": 4572
+            }
+          },
+          "comparable_prices": 4572,
+          "repaired_priced": 4572,
+          "material_errors": 9,
+          "spread_misses": 17,
+          "alerts": {
+            "wide_gap": {
+              "priced_alerts": 33,
+              "material_errors_caught": 0,
+              "spread_misses_caught": 0
+            },
+            "price_disagreement": {
+              "priced_alerts": 299,
+              "material_errors_caught": 3,
+              "spread_misses_caught": 0
+            },
+            "either": {
+              "priced_alerts": 328,
+              "material_errors_caught": 3,
+              "spread_misses_caught": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "cboe": {
+    "archive_sha256": "981be1aafe6970e798d5be42f049e6c5b6e507f01cb1509ab513e9bc2e08da24",
+    "date": "2023-08-25",
+    "snapshots": {
+      "1545": {
+        "4": {
+          "25": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 0,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 0,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 1
+              }
+            }
+          },
+          "31": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 0,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 0,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 1
+              }
+            }
+          }
+        },
+        "2": {
+          "25": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 1,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 1,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              }
+            }
+          },
+          "31": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 1,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 1,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              }
+            }
+          }
+        }
+      },
+      "eod": {
+        "4": {
+          "25": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 1,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 1,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              }
+            }
+          },
+          "31": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 1,
+            "spread_misses": 1,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "price_disagreement": {
+                "priced_alerts": 1,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              },
+              "either": {
+                "priced_alerts": 2,
+                "material_errors_caught": 1,
+                "spread_misses_caught": 1
+              }
+            }
+          }
+        },
+        "2": {
+          "25": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 0,
+            "spread_misses": 0,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 1,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "price_disagreement": {
+                "priced_alerts": 0,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "either": {
+                "priced_alerts": 1,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              }
+            }
+          },
+          "31": {
+            "held_out": 36,
+            "status_counts": {
+              "bracket": {
+                "ok": 36
+              },
+              "repair": {
+                "quadratic": 36
+              },
+              "svi": {
+                "ok": 36
+              }
+            },
+            "comparable_prices": 36,
+            "repaired_priced": 36,
+            "material_errors": 0,
+            "spread_misses": 0,
+            "alerts": {
+              "wide_gap": {
+                "priced_alerts": 1,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "price_disagreement": {
+                "priced_alerts": 0,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              },
+              "either": {
+                "priced_alerts": 1,
+                "material_errors_caught": 0,
+                "spread_misses_caught": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

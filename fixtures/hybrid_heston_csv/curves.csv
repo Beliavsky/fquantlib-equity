@@ -1,0 +1,5 @@
+scenario,kind,date,discount_factor
+BASE,rate,2027-07-03,.984
+BASE,rate,2029-12-31,.887
+BASE,yield,2027-07-03,.993
+BASE,yield,2029-12-31,.968

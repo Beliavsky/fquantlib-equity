@@ -1,0 +1,183 @@
+{
+  "quantlib_version": "1.44",
+  "quantlib_matched_cases": 260,
+  "maximum_ql_difference": 4.505547046562697e-10,
+  "independent_two_asset_cases": 50,
+  "maximum_difference_including_near_singular": 0.012948697354901118,
+  "exact_anti_correlation_calls": [
+    4.850000000000004,
+    3.9423990428819913,
+    2.0811181306221944,
+    0.54568444845643,
+    0.05234456599856422
+  ],
+  "two_asset_stress": [
+    {
+      "rho": -0.9999,
+      "maximum_error": 0.012948697354901118,
+      "nodes": 63,
+      "order_reduced": true
+    },
+    {
+      "rho": -0.8,
+      "maximum_error": 2.2941249211427817e-07,
+      "nodes": 34,
+      "order_reduced": false
+    },
+    {
+      "rho": 0.3,
+      "maximum_error": 1.0276890449745224e-11,
+      "nodes": 11,
+      "order_reduced": false
+    },
+    {
+      "rho": 0.95,
+      "maximum_error": 7.054161343944543e-08,
+      "nodes": 3,
+      "order_reduced": false
+    },
+    {
+      "rho": 0.9999,
+      "maximum_error": 2.947425841171025e-07,
+      "nodes": 1,
+      "order_reduced": false
+    }
+  ],
+  "runtime_error_comparison": [
+    {
+      "assets": 2,
+      "threshold": 0.003,
+      "candidates": [
+        {
+          "engine": "choi",
+          "effort": 3.0,
+          "nodes": 3,
+          "error": 0.00011433126974935703,
+          "seconds": 0.00019103600000865603
+        },
+        {
+          "engine": "choi",
+          "effort": 6.0,
+          "nodes": 4,
+          "error": 5.660160283582627e-06,
+          "seconds": 0.00018971733334183227
+        },
+        {
+          "engine": "choi",
+          "effort": 12.0,
+          "nodes": 8,
+          "error": 2.3604718180081363e-10,
+          "seconds": 0.00018133224997048578
+        },
+        {
+          "engine": "sobol",
+          "paths": 16384,
+          "error": 0.005847875402547942,
+          "seconds": 0.004069181666030393
+        },
+        {
+          "engine": "sobol",
+          "paths": 65536,
+          "error": 0.001393600787046978,
+          "seconds": 0.015269640668217713
+        },
+        {
+          "engine": "sobol",
+          "paths": 262144,
+          "error": 0.00026203689080794845,
+          "seconds": 0.05747030000202358
+        }
+      ]
+    },
+    {
+      "assets": 3,
+      "threshold": 0.003,
+      "candidates": [
+        {
+          "engine": "choi",
+          "effort": 3.0,
+          "nodes": 6,
+          "error": 0.0018350897559686885,
+          "seconds": 0.0002771879165569165
+        },
+        {
+          "engine": "choi",
+          "effort": 6.0,
+          "nodes": 16,
+          "error": 6.592728913012991e-06,
+          "seconds": 0.0002129147499848235
+        },
+        {
+          "engine": "choi",
+          "effort": 12.0,
+          "nodes": 48,
+          "error": 1.2213368094649013e-09,
+          "seconds": 0.0002611295834261303
+        },
+        {
+          "engine": "sobol",
+          "paths": 16384,
+          "error": 0.0056849483916963095,
+          "seconds": 0.004964450667709268
+        },
+        {
+          "engine": "sobol",
+          "paths": 65536,
+          "error": 0.0007109635534732206,
+          "seconds": 0.018963282001398813
+        },
+        {
+          "engine": "sobol",
+          "paths": 262144,
+          "error": 9.046368234599811e-05,
+          "seconds": 0.07539751166768838
+        }
+      ]
+    },
+    {
+      "assets": 5,
+      "threshold": 0.003,
+      "candidates": [
+        {
+          "engine": "choi",
+          "effort": 3.0,
+          "nodes": 24,
+          "error": 0.003813900904772183,
+          "seconds": 0.0002770468333134583
+        },
+        {
+          "engine": "choi",
+          "effort": 6.0,
+          "nodes": 144,
+          "error": 1.5633313880769606e-05,
+          "seconds": 0.0005225444995933989
+        },
+        {
+          "engine": "choi",
+          "effort": 12.0,
+          "nodes": 1470,
+          "error": 2.3173205576654254e-09,
+          "seconds": 0.003961836332867581
+        },
+        {
+          "engine": "sobol",
+          "paths": 16384,
+          "error": 0.0063443562692198086,
+          "seconds": 0.007161696667026263
+        },
+        {
+          "engine": "sobol",
+          "paths": 65536,
+          "error": 0.0019550413287579005,
+          "seconds": 0.026718083999488346
+        },
+        {
+          "engine": "sobol",
+          "paths": 262144,
+          "error": 0.0010896428614035614,
+          "seconds": 0.10854492266662419
+        }
+      ]
+    }
+  ]
+}

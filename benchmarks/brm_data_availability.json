@@ -1,0 +1,11 @@
+{
+  "target": "ICE Futures Europe BRM, Brent 1-Month Calendar Spread Options",
+  "sample_provider": "Databento public IFEU.IMPACT MBP-1",
+  "sample_trade_date": "2025-06-09",
+  "futures_named_rows": 1554638,
+  "futures_distinct_named_symbols": 1,
+  "options_named_rows": 1410952,
+  "options_distinct_named_symbols": 2247,
+  "options_distinct_named_BRM_symbols": 0,
+  "outcome": "No synchronized BRM market panel verified; licensed data not accessed. No raw data included."
+}

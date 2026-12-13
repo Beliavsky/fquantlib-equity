@@ -1,0 +1,868 @@
+{
+  "1545": {
+    "source": "Cboe DataShop sample 217, SPXW 2023-08-25 1545 ET",
+    "holdout_offset": 4,
+    "common_all_tiers": 36,
+    "original_wide_holdouts": 10,
+    "tiers": {
+      "19": {
+        "unfillable_wide_holdouts": 1,
+        "held_out": 36,
+        "gap": {
+          "median": 80.0,
+          "max": 200.0,
+          "at_least_100": 10
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.12369675301640079,
+            "otm_mae": 0.09660325565268756,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.12369675301640079,
+            "otm_mae": 0.09660325565268756,
+            "otm_spread_misses": 4,
+            "either_leg_spread_misses": 4
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.14775848450508106,
+            "otm_mae": 0.09019866841280766,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.2596441502686111,
+            "otm_mae": 0.1252582900233924,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.2596441502686111,
+            "otm_mae": 0.1252582900233924,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.4736799966312459,
+            "otm_mae": 0.2761233566507876,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      },
+      "25": {
+        "unfillable_wide_holdouts": 2,
+        "held_out": 36,
+        "gap": {
+          "median": 50.0,
+          "max": 200.0,
+          "at_least_100": 2
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.10319540510219351,
+            "otm_mae": 0.08312077910442411,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.10319540510219351,
+            "otm_mae": 0.08312077910442411,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.07964382147508607,
+            "otm_mae": 0.051770520522564,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.07027027622075707,
+            "otm_mae": 0.05138420459497846,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.07027027622075707,
+            "otm_mae": 0.05138420459497846,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.0822641866534769,
+            "otm_mae": 0.06700484061754526,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      },
+      "31": {
+        "unfillable_wide_holdouts": 2,
+        "held_out": 36,
+        "gap": {
+          "median": 40.0,
+          "max": 200.0,
+          "at_least_100": 2
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.1070210235471006,
+            "otm_mae": 0.08518878774213885,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.1070210235471006,
+            "otm_mae": 0.08518878774213885,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.08416067475780878,
+            "otm_mae": 0.05694635259738906,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.06222910407038138,
+            "otm_mae": 0.04617456291067427,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.06222910407038138,
+            "otm_mae": 0.04617456291067427,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "original_wide_common": {
+            "priced": 10,
+            "otm_rmse": 0.06578801554605429,
+            "otm_mae": 0.05262257999988766,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    "sessions": [
+      {
+        "date": "2023-08-25",
+        "common_all_tiers": 36,
+        "tiers": {
+          "19": {
+            "training_counts": {
+              "2023-09-12": 19,
+              "2023-09-26": 19,
+              "2023-10-20": 19,
+              "2023-11-17": 19,
+              "2024-01-19": 19,
+              "2024-03-28": 19
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.0,
+            "unfillable_wide_holdouts": 1,
+            "held_out": 36,
+            "gap": {
+              "median": 80.0,
+              "max": 200.0,
+              "at_least_100": 10
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.12369675301640079,
+                "otm_mae": 0.09660325565268756,
+                "otm_spread_misses": 4,
+                "either_leg_spread_misses": 4
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.12369675301640079,
+                "otm_mae": 0.09660325565268756,
+                "otm_spread_misses": 4,
+                "either_leg_spread_misses": 4
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.14775848450508106,
+                "otm_mae": 0.09019866841280766,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.2596441502686111,
+                "otm_mae": 0.1252582900233924,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.2596441502686111,
+                "otm_mae": 0.1252582900233924,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.4736799966312459,
+                "otm_mae": 0.2761233566507876,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          },
+          "25": {
+            "training_counts": {
+              "2023-09-12": 25,
+              "2023-09-26": 25,
+              "2023-10-20": 25,
+              "2023-11-17": 25,
+              "2024-01-19": 25,
+              "2024-03-28": 25
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.045396502898256585,
+            "unfillable_wide_holdouts": 2,
+            "held_out": 36,
+            "gap": {
+              "median": 50.0,
+              "max": 200.0,
+              "at_least_100": 2
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.10319540510219351,
+                "otm_mae": 0.08312077910442411,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.10319540510219351,
+                "otm_mae": 0.08312077910442411,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.07964382147508607,
+                "otm_mae": 0.051770520522564,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.07027027622075707,
+                "otm_mae": 0.05138420459497846,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.07027027622075707,
+                "otm_mae": 0.05138420459497846,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.0822641866534769,
+                "otm_mae": 0.06700484061754526,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          },
+          "31": {
+            "training_counts": {
+              "2023-09-12": 31,
+              "2023-09-26": 25,
+              "2023-10-20": 31,
+              "2023-11-17": 31,
+              "2024-01-19": 31,
+              "2024-03-28": 31
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.045396502898256585,
+            "unfillable_wide_holdouts": 2,
+            "held_out": 36,
+            "gap": {
+              "median": 40.0,
+              "max": 200.0,
+              "at_least_100": 2
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.1070210235471006,
+                "otm_mae": 0.08518878774213885,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.1070210235471006,
+                "otm_mae": 0.08518878774213885,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.08416067475780878,
+                "otm_mae": 0.05694635259738906,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.06222910407038138,
+                "otm_mae": 0.04617456291067427,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.06222910407038138,
+                "otm_mae": 0.04617456291067427,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "original_wide_common": {
+                "priced": 10,
+                "otm_rmse": 0.06578801554605429,
+                "otm_mae": 0.05262257999988766,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "eod": {
+    "source": "Cboe DataShop sample 217, SPXW 2023-08-25 eod ET",
+    "holdout_offset": 4,
+    "common_all_tiers": 36,
+    "original_wide_holdouts": 8,
+    "tiers": {
+      "19": {
+        "unfillable_wide_holdouts": 1,
+        "held_out": 36,
+        "gap": {
+          "median": 80.0,
+          "max": 200.0,
+          "at_least_100": 8
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.1151587200024272,
+            "otm_mae": 0.09437542447452671,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.1151587200024272,
+            "otm_mae": 0.09437542447452671,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.1601985003645351,
+            "otm_mae": 0.13682828005745584,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.19763797589611645,
+            "otm_mae": 0.11478139518987206,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.19763797589611645,
+            "otm_mae": 0.11478139518987206,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.39534493841386475,
+            "otm_mae": 0.3255014852607995,
+            "otm_spread_misses": 5,
+            "either_leg_spread_misses": 5
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      },
+      "25": {
+        "unfillable_wide_holdouts": 2,
+        "held_out": 36,
+        "gap": {
+          "median": 47.5,
+          "max": 200.0,
+          "at_least_100": 2
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.10353717193664724,
+            "otm_mae": 0.0875297756099448,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.10353717193664724,
+            "otm_mae": 0.0875297756099448,
+            "otm_spread_misses": 2,
+            "either_leg_spread_misses": 2
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.11693867935645004,
+            "otm_mae": 0.09991264231778368,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.13468469338149525,
+            "otm_mae": 0.061129298113967646,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.13468469338149525,
+            "otm_mae": 0.061129298113967646,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.24778287148004818,
+            "otm_mae": 0.1218637984040496,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      },
+      "31": {
+        "unfillable_wide_holdouts": 2,
+        "held_out": 36,
+        "gap": {
+          "median": 35.0,
+          "max": 200.0,
+          "at_least_100": 2
+        },
+        "svi": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.10368394280957403,
+            "otm_mae": 0.08759056001726494,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.10368394280957403,
+            "otm_mae": 0.08759056001726494,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.1083125436775212,
+            "otm_mae": 0.0915334611699731,
+            "otm_spread_misses": 0,
+            "either_leg_spread_misses": 0
+          },
+          "statuses": {
+            "ok": 36
+          }
+        },
+        "quadratic": {
+          "available": {
+            "priced": 36,
+            "otm_rmse": 0.1406475361275855,
+            "otm_mae": 0.061824414301482014,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "common_all_tiers": {
+            "priced": 36,
+            "otm_rmse": 0.1406475361275855,
+            "otm_mae": 0.061824414301482014,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "original_wide_common": {
+            "priced": 8,
+            "otm_rmse": 0.24635938708256855,
+            "otm_mae": 0.11221005172907472,
+            "otm_spread_misses": 1,
+            "either_leg_spread_misses": 1
+          },
+          "statuses": {
+            "quadratic": 36
+          }
+        }
+      }
+    },
+    "sessions": [
+      {
+        "date": "2023-08-25",
+        "common_all_tiers": 36,
+        "tiers": {
+          "19": {
+            "training_counts": {
+              "2023-09-12": 19,
+              "2023-09-26": 19,
+              "2023-10-20": 19,
+              "2023-11-17": 19,
+              "2024-01-19": 19,
+              "2024-03-28": 19
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.0,
+            "unfillable_wide_holdouts": 1,
+            "held_out": 36,
+            "gap": {
+              "median": 80.0,
+              "max": 200.0,
+              "at_least_100": 8
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.1151587200024272,
+                "otm_mae": 0.09437542447452671,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.1151587200024272,
+                "otm_mae": 0.09437542447452671,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.1601985003645351,
+                "otm_mae": 0.13682828005745584,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.19763797589611645,
+                "otm_mae": 0.11478139518987206,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.19763797589611645,
+                "otm_mae": 0.11478139518987206,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.39534493841386475,
+                "otm_mae": 0.3255014852607995,
+                "otm_spread_misses": 5,
+                "either_leg_spread_misses": 5
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          },
+          "25": {
+            "training_counts": {
+              "2023-09-12": 25,
+              "2023-09-26": 24,
+              "2023-10-20": 25,
+              "2023-11-17": 25,
+              "2024-01-19": 25,
+              "2024-03-28": 25
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.04623207798158546,
+            "unfillable_wide_holdouts": 2,
+            "held_out": 36,
+            "gap": {
+              "median": 47.5,
+              "max": 200.0,
+              "at_least_100": 2
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.10353717193664724,
+                "otm_mae": 0.0875297756099448,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.10353717193664724,
+                "otm_mae": 0.0875297756099448,
+                "otm_spread_misses": 2,
+                "either_leg_spread_misses": 2
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.11693867935645004,
+                "otm_mae": 0.09991264231778368,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.13468469338149525,
+                "otm_mae": 0.061129298113967646,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.13468469338149525,
+                "otm_mae": 0.061129298113967646,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.24778287148004818,
+                "otm_mae": 0.1218637984040496,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          },
+          "31": {
+            "training_counts": {
+              "2023-09-12": 31,
+              "2023-09-26": 24,
+              "2023-10-20": 31,
+              "2023-11-17": 31,
+              "2024-01-19": 31,
+              "2024-03-28": 31
+            },
+            "training_repair_status": {
+              "2023-09-12": "ok",
+              "2023-09-26": "ok",
+              "2023-10-20": "ok",
+              "2023-11-17": "ok",
+              "2024-01-19": "ok",
+              "2024-03-28": "ok"
+            },
+            "max_forward_change_points": 0.06524421027916105,
+            "unfillable_wide_holdouts": 2,
+            "held_out": 36,
+            "gap": {
+              "median": 35.0,
+              "max": 200.0,
+              "at_least_100": 2
+            },
+            "svi": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.10368394280957403,
+                "otm_mae": 0.08759056001726494,
+                "otm_spread_misses": 0,
+                "either_leg_spread_misses": 0
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.10368394280957403,
+                "otm_mae": 0.08759056001726494,
+                "otm_spread_misses": 0,
+                "either_leg_spread_misses": 0
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.1083125436775212,
+                "otm_mae": 0.0915334611699731,
+                "otm_spread_misses": 0,
+                "either_leg_spread_misses": 0
+              },
+              "statuses": {
+                "ok": 36
+              }
+            },
+            "quadratic": {
+              "available": {
+                "priced": 36,
+                "otm_rmse": 0.1406475361275855,
+                "otm_mae": 0.061824414301482014,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "common_all_tiers": {
+                "priced": 36,
+                "otm_rmse": 0.1406475361275855,
+                "otm_mae": 0.061824414301482014,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "original_wide_common": {
+                "priced": 8,
+                "otm_rmse": 0.24635938708256855,
+                "otm_mae": 0.11221005172907472,
+                "otm_spread_misses": 1,
+                "either_leg_spread_misses": 1
+              },
+              "statuses": {
+                "quadratic": 36
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

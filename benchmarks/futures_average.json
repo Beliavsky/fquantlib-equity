@@ -1,0 +1,9 @@
+{
+  "classification": "targeted QuantLib 1.44 port with native single-futures strip interface",
+  "data": "synthetic",
+  "quantlib_mc_premiums": 30,
+  "max_quantlib_difference_in_combined_standard_errors": 1.0715,
+  "independent_scipy_quadrature_premiums": 12,
+  "max_scipy_difference_in_native_standard_errors": 1.9890,
+  "geometric_control_standard_error_reduction_range": [4.71, 53.43]
+}

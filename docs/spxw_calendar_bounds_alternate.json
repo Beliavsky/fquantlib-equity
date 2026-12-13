@@ -1,0 +1,41 @@
+{
+  "source": "HistoricalData.net free H2 2022 sample",
+  "holdout_offset": 2,
+  "held_out": 216,
+  "all": {
+    "strike_only": {
+      "priced": 216,
+      "median_width": 0.1360416666666664,
+      "max_width": 6.2369858497511075,
+      "both_leg_spreads_compatible": 216
+    },
+    "calendar_aware": {
+      "priced": 216,
+      "median_width": 0.1360416666666664,
+      "max_width": 6.2369858497511075,
+      "both_leg_spreads_compatible": 216
+    },
+    "calendar_unavailable": {},
+    "narrower": 0,
+    "median_width_reduction": 0.0,
+    "max_width_reduction": 0.0
+  },
+  "gaps_at_least_100": {
+    "strike_only": {
+      "priced": 2,
+      "median_width": 4.068492924875514,
+      "max_width": 6.2369858497511075,
+      "both_leg_spreads_compatible": 2
+    },
+    "calendar_aware": {
+      "priced": 2,
+      "median_width": 4.068492924875514,
+      "max_width": 6.2369858497511075,
+      "both_leg_spreads_compatible": 2
+    },
+    "calendar_unavailable": {},
+    "narrower": 0,
+    "median_width_reduction": 0.0,
+    "max_width_reduction": 0.0
+  }
+}

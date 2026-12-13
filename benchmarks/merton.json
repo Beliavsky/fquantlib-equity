@@ -1,0 +1,244 @@
+{
+  "quantlib": "v1.44 (compiled JumpDiffusionEngine)",
+  "comparison": {
+    "rows": 1008,
+    "rows_agree_at_2e_9": 960,
+    "ql_early_stop_disagreements": 48,
+    "fields": [
+      "price",
+      "delta",
+      "gamma",
+      "vega",
+      "theta",
+      "rho",
+      "dividend_rho"
+    ],
+    "max_abs_difference_on_agreement": [
+      5.755396159656812e-13,
+      8.548717289613705e-15,
+      4.496403249731884e-15,
+      1.2789769243681803e-13,
+      5.309530592967349e-12,
+      5.684341886080801e-13,
+      1.7905676941154525e-12
+    ],
+    "independent_price_max_error": 4.263256414560601e-14,
+    "independent_fd_greek_max_abs_error_on_disagreement": [
+      4.207745263329343e-14,
+      6.021487995722108e-12,
+      7.639000543235852e-12,
+      1.255457959814521e-10,
+      6.104783345506348e-12,
+      1.0148437645796093e-11
+    ],
+    "largest_price_gap": {
+      "inputs": [
+        -1.0,
+        30.0,
+        100.0,
+        75.0,
+        -0.008,
+        0.035,
+        0.12,
+        2.2,
+        -0.34,
+        0.1
+      ],
+      "native": 0.7976988901997428,
+      "quantlib": 0.0,
+      "oracle": 0.7976988901997429
+    },
+    "ql_forced_min_24_max_abs_error": [
+      5.755396159656812e-13,
+      8.548717289613705e-15,
+      4.496403249731884e-15,
+      1.2789769243681803e-13,
+      5.2589044230444415e-12,
+      5.684341886080801e-13,
+      1.7905676941154525e-12
+    ]
+  },
+  "independent_high_lambda": {
+    "rows": 42,
+    "max_price_error": 3.5456082514429e-11,
+    "max_terms": 595,
+    "included_ordinary_poisson_mean": 1200.0
+  },
+  "strip_vs_bates": [
+    {
+      "days": 7,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 10,
+      "merton_ms": 0.0049,
+      "bates_ms": 0.0043999999999999985,
+      "speed_ratio": 0.8979591836734692,
+      "max_price_disagreement": 1.8570744941825978e-10,
+      "max_poisson_terms": 8
+    },
+    {
+      "days": 7,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 42,
+      "merton_ms": 0.011499999999999986,
+      "bates_ms": 0.017700000000000007,
+      "speed_ratio": 1.5391304347826111,
+      "max_price_disagreement": 1.8570744941825978e-10,
+      "max_poisson_terms": 8
+    },
+    {
+      "days": 7,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 202,
+      "merton_ms": 0.048399999999999985,
+      "bates_ms": 0.07119999999999997,
+      "speed_ratio": 1.471074380165289,
+      "max_price_disagreement": 1.8570744941825978e-10,
+      "max_poisson_terms": 8
+    },
+    {
+      "days": 365,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 10,
+      "merton_ms": 0.008299999999999995,
+      "bates_ms": 0.007099999999999988,
+      "speed_ratio": 0.855421686746987,
+      "max_price_disagreement": 1.2172449714853428e-09,
+      "max_poisson_terms": 23
+    },
+    {
+      "days": 365,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 42,
+      "merton_ms": 0.027700000000000002,
+      "bates_ms": 0.02720000000000001,
+      "speed_ratio": 0.9819494584837548,
+      "max_price_disagreement": 1.2172449714853428e-09,
+      "max_poisson_terms": 23
+    },
+    {
+      "days": 365,
+      "model": [
+        0.22,
+        1.8,
+        -0.1,
+        0.25
+      ],
+      "contracts": 202,
+      "merton_ms": 0.1406,
+      "bates_ms": 0.1173,
+      "speed_ratio": 0.8342816500711238,
+      "max_price_disagreement": 1.2172449714853428e-09,
+      "max_poisson_terms": 23
+    },
+    {
+      "days": 365,
+      "model": [
+        0.2,
+        11.0,
+        0.08,
+        0.22
+      ],
+      "contracts": 10,
+      "merton_ms": 0.02100000000000001,
+      "bates_ms": 0.01640000000000001,
+      "speed_ratio": 0.780952380952381,
+      "max_price_disagreement": 2.0632668906728213e-09,
+      "max_poisson_terms": 52
+    },
+    {
+      "days": 365,
+      "model": [
+        0.2,
+        11.0,
+        0.08,
+        0.22
+      ],
+      "contracts": 42,
+      "merton_ms": 0.08389999999999999,
+      "bates_ms": 0.08159999999999999,
+      "speed_ratio": 0.9725864123957092,
+      "max_price_disagreement": 2.0632668906728213e-09,
+      "max_poisson_terms": 52
+    },
+    {
+      "days": 365,
+      "model": [
+        0.2,
+        11.0,
+        0.08,
+        0.22
+      ],
+      "contracts": 202,
+      "merton_ms": 0.3970000000000001,
+      "bates_ms": 0.4600999999999999,
+      "speed_ratio": 1.1589420654911835,
+      "max_price_disagreement": 2.0632668906728213e-09,
+      "max_poisson_terms": 52
+    }
+  ],
+  "synthetic_short": {
+    "days": 7,
+    "black_scholes_matched_atm_vol": 0.27566874651008916,
+    "strikes": [
+      86.0,
+      90.0,
+      95.0,
+      100.0,
+      105.0,
+      110.0,
+      114.0
+    ],
+    "sides": [
+      -1,
+      -1,
+      -1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "merton_prices": [
+      0.19651034305986076,
+      0.258279968875274,
+      0.39212362390427113,
+      1.5461855730024912,
+      0.2656913693443403,
+      0.13802272417356554,
+      0.10972168114586643
+    ],
+    "black_scholes_prices": [
+      2.9727649398860866e-05,
+      0.003020733098656525,
+      0.15006114488809885,
+      1.5461855730029654,
+      0.1914541507303884,
+      0.008424521110322436,
+      0.00032695683551413335
+    ]
+  }
+}

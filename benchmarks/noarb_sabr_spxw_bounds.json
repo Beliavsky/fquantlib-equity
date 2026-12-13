@@ -1,0 +1,100 @@
+{
+  "beta": 0.5,
+  "training_log_width": 0.05,
+  "snapshots": {
+    "1545": {
+      "wide_bounds": {
+        "score": {
+          "eligible": 2016,
+          "priced": 2016,
+          "inside": 443,
+          "mean_outside_spread": 0.2860405220755335,
+          "premium_mid_rmse": 0.5609033023522306
+        },
+        "expiry_count": 29,
+        "nu_min": 1.0197835899611083,
+        "nu_median": 2.366867498113147,
+        "nu_max": 3.0058576127703205,
+        "nu_near_cap": 0,
+        "median_quote_weighted_iv_rms": 0.0002151638404293684
+      },
+      "nu_cap_only": {
+        "score": {
+          "eligible": 2016,
+          "priced": 2016,
+          "inside": 32,
+          "mean_outside_spread": 3.6781189576526954,
+          "premium_mid_rmse": 4.826276281544127
+        },
+        "expiry_count": 29,
+        "nu_min": 0.7999999999999997,
+        "nu_median": 0.7999999999999999,
+        "nu_max": 0.7999999999999999,
+        "nu_near_cap": 29,
+        "median_quote_weighted_iv_rms": 0.008462244063457056
+      },
+      "doust_bounds": {
+        "score": {
+          "eligible": 2016,
+          "priced": 2016,
+          "inside": 33,
+          "mean_outside_spread": 3.6906470205312254,
+          "premium_mid_rmse": 4.847253033284015
+        },
+        "expiry_count": 29,
+        "nu_min": 0.7999999999999771,
+        "nu_median": 0.7999999999999999,
+        "nu_max": 0.7999999999999999,
+        "nu_near_cap": 29,
+        "median_quote_weighted_iv_rms": 0.008498565158050319
+      }
+    },
+    "eod": {
+      "wide_bounds": {
+        "score": {
+          "eligible": 1989,
+          "priced": 1989,
+          "inside": 497,
+          "mean_outside_spread": 0.30603623639067384,
+          "premium_mid_rmse": 0.6316737177730991
+        },
+        "expiry_count": 29,
+        "nu_min": 1.0311635025270343,
+        "nu_median": 2.3644734270147345,
+        "nu_max": 2.8659046994313835,
+        "nu_near_cap": 0,
+        "median_quote_weighted_iv_rms": 0.00021038459785801582
+      },
+      "nu_cap_only": {
+        "score": {
+          "eligible": 1989,
+          "priced": 1989,
+          "inside": 46,
+          "mean_outside_spread": 3.642864337267255,
+          "premium_mid_rmse": 4.827768276828037
+        },
+        "expiry_count": 29,
+        "nu_min": 0.7999999999999983,
+        "nu_median": 0.7999999999999999,
+        "nu_max": 0.7999999999999999,
+        "nu_near_cap": 29,
+        "median_quote_weighted_iv_rms": 0.008212789004654452
+      },
+      "doust_bounds": {
+        "score": {
+          "eligible": 1989,
+          "priced": 1989,
+          "inside": 46,
+          "mean_outside_spread": 3.6561691285149096,
+          "premium_mid_rmse": 4.84953686070504
+        },
+        "expiry_count": 29,
+        "nu_min": 0.7999999999999867,
+        "nu_median": 0.7999999999999999,
+        "nu_max": 0.7999999999999999,
+        "nu_near_cap": 29,
+        "median_quote_weighted_iv_rms": 0.008246144499770984
+      }
+    }
+  }
+}

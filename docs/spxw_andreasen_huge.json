@@ -1,0 +1,156 @@
+{
+  "quote_date": "2023-08-25",
+  "grid_nodes": 1025,
+  "cases": [
+    {
+      "snapshot": "1545",
+      "strikes_held_out_offset": 4,
+      "expiry_held_out": null,
+      "held_out": 36,
+      "forward_missing": 0,
+      "training_quotes": 114,
+      "training_expiries": 6,
+      "ah_slices_converged": 5,
+      "ah_slices_at_bound": 1,
+      "ah_max_training_rms": 0.0129249357941,
+      "common_scored": 36,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 0.06671741802194997,
+        "in_bid_ask": 34,
+        "mean_bid_ask_miss": 0.0007685832083369035
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.3022997646398983,
+        "in_bid_ask": 18,
+        "mean_bid_ask_miss": 0.058203590102716536
+      }
+    },
+    {
+      "snapshot": "1545",
+      "strikes_held_out_offset": 2,
+      "expiry_held_out": null,
+      "held_out": 36,
+      "forward_missing": 0,
+      "training_quotes": 114,
+      "training_expiries": 6,
+      "ah_slices_converged": 4,
+      "ah_slices_at_bound": 0,
+      "ah_max_training_rms": 0.035302837007,
+      "common_scored": 36,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 0.16424520538428714,
+        "in_bid_ask": 35,
+        "mean_bid_ask_miss": 0.01804092686820545
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.34501804629415195,
+        "in_bid_ask": 20,
+        "mean_bid_ask_miss": 0.09796978576225583
+      }
+    },
+    {
+      "snapshot": "1545",
+      "strikes_held_out_offset": null,
+      "expiry_held_out": "2023-11-17",
+      "held_out": 25,
+      "forward_missing": 0,
+      "training_quotes": 95,
+      "training_expiries": 5,
+      "ah_slices_converged": 3,
+      "ah_slices_at_bound": 0,
+      "ah_max_training_rms": 0.0598372642115,
+      "common_scored": 25,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 1.6018713638414779,
+        "in_bid_ask": 3,
+        "mean_bid_ask_miss": 0.9157959163739455
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.4963111809875971,
+        "in_bid_ask": 10,
+        "mean_bid_ask_miss": 0.18482654541952515
+      }
+    },
+    {
+      "snapshot": "eod",
+      "strikes_held_out_offset": 4,
+      "expiry_held_out": null,
+      "held_out": 36,
+      "forward_missing": 0,
+      "training_quotes": 114,
+      "training_expiries": 6,
+      "ah_slices_converged": 5,
+      "ah_slices_at_bound": 0,
+      "ah_max_training_rms": 4.28575672846e-07,
+      "common_scored": 36,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 0.08165892007567045,
+        "in_bid_ask": 34,
+        "mean_bid_ask_miss": 0.002632378690274353
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.3079818775279943,
+        "in_bid_ask": 24,
+        "mean_bid_ask_miss": 0.04255328573768083
+      }
+    },
+    {
+      "snapshot": "eod",
+      "strikes_held_out_offset": 2,
+      "expiry_held_out": null,
+      "held_out": 36,
+      "forward_missing": 0,
+      "training_quotes": 114,
+      "training_expiries": 6,
+      "ah_slices_converged": 3,
+      "ah_slices_at_bound": 0,
+      "ah_max_training_rms": 0.120180625872,
+      "common_scored": 36,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 0.08255963233988631,
+        "in_bid_ask": 36,
+        "mean_bid_ask_miss": 0.0
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.33626528128705174,
+        "in_bid_ask": 27,
+        "mean_bid_ask_miss": 0.06407480466481044
+      }
+    },
+    {
+      "snapshot": "eod",
+      "strikes_held_out_offset": null,
+      "expiry_held_out": "2023-11-17",
+      "held_out": 25,
+      "forward_missing": 0,
+      "training_quotes": 95,
+      "training_expiries": 5,
+      "ah_slices_converged": 3,
+      "ah_slices_at_bound": 0,
+      "ah_max_training_rms": 1.62824094223e-05,
+      "common_scored": 25,
+      "ah": {
+        "unpriced": 0,
+        "rmse": 1.6029071422055297,
+        "in_bid_ask": 5,
+        "mean_bid_ask_miss": 0.8477626334785365
+      },
+      "essvi": {
+        "unpriced": 0,
+        "rmse": 0.4755074183055804,
+        "in_bid_ask": 15,
+        "mean_bid_ask_miss": 0.12177336315789578
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "HistoricalData.net free H2 2022 sample",
+  "holdout_offset": 4,
+  "held_out": 216,
+  "all": {
+    "priced": 216,
+    "median_width": 0.153215045769457,
+    "max_width": 22.524999999999803,
+    "both_leg_spreads_compatible": 216
+  },
+  "gaps_at_least_100": {
+    "priced": 6,
+    "median_width": 7.608333333333357,
+    "max_width": 22.524999999999803,
+    "both_leg_spreads_compatible": 6
+  }
+}

@@ -1,0 +1,2 @@
+valuation,spot,rate,yield,v0,kappa,theta,vol_of_vol,rho_sv,hw_a,hw_vol,rho_sr,training,pricing,steps,seed
+2026-12-06,100,.04,.012,.0625,1,.0625,0,0,.22,.09,-.65,32000,60000,6,816

@@ -1,0 +1,28 @@
+{
+  "quantlib": "1.44",
+  "prices": 1600,
+  "max_price_error": 1.7763568394002505e-15,
+  "iv_rows": 904,
+  "max_iv_error": 2.3098412071931307e-11,
+  "tail_rows": 7,
+  "max_relative_tail_error": 2.3203661214665772e-14,
+  "common_band": {
+    "rows": 14,
+    "status": "ok",
+    "common_band": [
+      1.7272987265203752,
+      1.931938716385728
+    ],
+    "vol_at_fit": 1.8296187214530515,
+    "widen_each_side": 0.0,
+    "usd_per_contract_widen": 0.0
+  },
+  "conflict": {
+    "rows": 14,
+    "status": "outside_bounds",
+    "common_band": null,
+    "vol_at_fit": 2.253928502450073,
+    "widen_each_side": 0.030000000000004273,
+    "usd_per_contract_widen": 30.000000000004274
+  }
+}

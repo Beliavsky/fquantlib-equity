@@ -1,0 +1,3 @@
+id,side,strike,expiry,quantity,multiplier,exercise_cash,expiry_cash
+short_call,C,100,2028-01-19,-1,1,POST,PRE
+long_call,C,100,2029-01-18,1,1,PRE,POST

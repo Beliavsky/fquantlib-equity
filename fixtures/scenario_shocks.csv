@@ -1,0 +1,5 @@
+id,spot_pct,vol_points
+spot_down,-5,0
+vol_up,0,3
+down_and_vol_up,-5,3
+spot_up,5,0

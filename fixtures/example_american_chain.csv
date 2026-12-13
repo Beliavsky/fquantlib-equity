@@ -1,0 +1,9 @@
+id,exercise,side,spot,strike,years,rate,dividend_yield,bid,ask,schedule
+cash-call,A,C,100,100,1,.04,0,8.980258215597496,9.000258215597496,annual
+cash-put,A,P,100,100,1,.04,0,8.54806402574357,8.56806402574357,annual
+cash-european,E,P,100,100,1,.04,0,8.03528914752633,8.05528914752633,annual
+no-cash,E,C,100,100,1,0,0,7.955567455405796,7.975567455405796,-
+at-intrinsic,A,P,50,100,1,.04,0,50,50,-
+crossed,A,P,100,100,1,.04,0,9,8,annual
+unknown,A,C,100,100,1,.04,0,8,9,typo
+at-intrinsic-bid,A,P,50,100,1,.04,0,50,50.2,-

@@ -1,0 +1,41 @@
+{
+  "quantlib_version": "1.44",
+  "quantlib_cases": 270,
+  "max_difference": 0.0008910430290782756,
+  "mean_difference": 5.566965763418891e-05,
+  "min_reported_premium": -3.298208965663019e-08,
+  "lattice_cases": 12,
+  "coarse_max_difference": 0.0021995263712994984,
+  "fine_max_difference": 0.00017404194914050208,
+  "nonpositive_rate_cases": 8,
+  "example": [
+    {
+      "side": 1.0,
+      "strike": 85.0,
+      "price": 16.663269269527575,
+      "european_price": 16.324350676605864,
+      "early_exercise_premium": 0.33891859292171134
+    },
+    {
+      "side": -1.0,
+      "strike": 100.0,
+      "price": 7.662542244180023,
+      "european_price": 7.577082146427272,
+      "early_exercise_premium": 0.0854600977527511
+    },
+    {
+      "side": 1.0,
+      "strike": 100.0,
+      "price": 7.662542243862757,
+      "european_price": 7.577082146427272,
+      "early_exercise_premium": 0.08546009743548488
+    },
+    {
+      "side": -1.0,
+      "strike": 115.0,
+      "price": 17.508344627958675,
+      "european_price": 17.181054175281947,
+      "early_exercise_premium": 0.32729045267672774
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+spot_jump {'one_side': 15, 'disjoint': 35} paired_price_bands 35
+  forward intersection bounds 389.9443660926094 389.66430227507 median implied forward 389.64380027652214 containing supplied forward 0
+  best ex-post coverage holding converted prices fixed 33 at 389.66430227507
+  gap in volatility points: min, median, max 3.497648519726054 3.721897140683339 9.553403180533104
+escrowed {'one_side': 15, 'disjoint': 35} paired_price_bands 35
+  forward intersection bounds 389.9458591890338 389.6642931984973 median implied forward 389.64377387928414 containing supplied forward 0
+  best ex-post coverage holding converted prices fixed 33 at 389.6642931984973
+  gap in volatility points: min, median, max 3.498343032713241 3.7274604393194077 9.56397839153903
+call comparable bands 47 max absolute model shift 0.00900286622936286
+put comparable bands 38 max absolute model shift 0.001307339811496
+grid pair status changes 0
+max grid change in center (volatility points) 0.0025048744092093234

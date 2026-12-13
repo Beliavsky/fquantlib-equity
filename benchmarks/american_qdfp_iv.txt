@@ -1,0 +1,11 @@
+Same 297 QuantLib high-precision fixed-point synthetic quotes, native QdFp inversions
+route,success,lower_bound,outside,ill_conditioned,other,evals,mean_evals,CPU_us
+seeded,243,30,0,24,0,680,     2.28956,   412.43561
+cold,243,30,0,24,0,2741,     9.22896,  1518.72601
+tight reference,243,30,0,24,0,3426,    11.53535,     0.00000
+Seed confirmed: 231; seed then full: 12; no seed tried: 0
+Common successes: 243, also tight success: 243, common with external slope >= 1: 208
+Max errors in vol points: warm vs cold, warm vs tight, warm interval width   2.610274E-02   1.932533E-02   4.750000E-02
+Native mean evaluations on common successes:      2.79835    11.27984
+Native mean evaluations on common calls with nonzero yield and puts with nonzero rate:      2.94634    11.32683
+Timing checksum:    141408.2544

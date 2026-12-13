@@ -1,0 +1,126 @@
+{
+  "8": {
+    "quantlib_compared": 416,
+    "quantlib_max_error": 5.1181281435219717e-14,
+    "admitted_adams": 416,
+    "comparable": 416,
+    "within_cent": 312,
+    "short_comparable": 206,
+    "short_within_cent": 196,
+    "short_max_error": 0.017051407164606847,
+    "largest_absolute_error": [
+      0.07930837986281425,
+      [
+        1,
+        730,
+        -1,
+        110.0
+      ]
+    ],
+    "max_lift_time_grid_change": [
+      0.0001249654860053795,
+      [
+        5,
+        365,
+        1,
+        120.0
+      ]
+    ],
+    "pade_missed_cent": 82,
+    "pade_misses_with_lift_within_cent": 46,
+    "median_raw_strip_speed_vs_adams_512": 4.31934626235342
+  },
+  "20": {
+    "quantlib_compared": 416,
+    "quantlib_max_error": 8.171241461241152e-14,
+    "admitted_adams": 416,
+    "comparable": 416,
+    "within_cent": 384,
+    "short_comparable": 206,
+    "short_within_cent": 206,
+    "short_max_error": 0.004447690915190705,
+    "largest_absolute_error": [
+      0.019530775269501977,
+      [
+        1,
+        730,
+        1,
+        120.0
+      ]
+    ],
+    "max_lift_time_grid_change": [
+      0.002401349878518033,
+      [
+        1,
+        730,
+        -1,
+        120.0
+      ]
+    ],
+    "pade_missed_cent": 82,
+    "pade_misses_with_lift_within_cent": 70,
+    "median_raw_strip_speed_vs_adams_512": 2.5440240343838036
+  },
+  "40": {
+    "quantlib_compared": 416,
+    "quantlib_max_error": 6.350475700855895e-14,
+    "admitted_adams": 416,
+    "comparable": 416,
+    "within_cent": 416,
+    "short_comparable": 206,
+    "short_within_cent": 206,
+    "short_max_error": 0.0015703206681006998,
+    "largest_absolute_error": [
+      0.0072198033105639325,
+      [
+        1,
+        730,
+        -1,
+        110.0
+      ]
+    ],
+    "max_lift_time_grid_change": [
+      0.00030267656378191177,
+      [
+        5,
+        365,
+        1,
+        120.0
+      ]
+    ],
+    "pade_missed_cent": 82,
+    "pade_misses_with_lift_within_cent": 82,
+    "median_raw_strip_speed_vs_adams_512": 1.563038049098676
+  },
+  "80": {
+    "quantlib_compared": 416,
+    "quantlib_max_error": 6.561418075534675e-14,
+    "admitted_adams": 416,
+    "comparable": 416,
+    "within_cent": 416,
+    "short_comparable": 206,
+    "short_within_cent": 206,
+    "short_max_error": 0.0005538837155065757,
+    "largest_absolute_error": [
+      0.00247533886106055,
+      [
+        1,
+        730,
+        -1,
+        110.0
+      ]
+    ],
+    "max_lift_time_grid_change": [
+      0.0003224633227851825,
+      [
+        5,
+        365,
+        -1,
+        120.0
+      ]
+    ],
+    "pade_missed_cent": 82,
+    "pade_misses_with_lift_within_cent": 82,
+    "median_raw_strip_speed_vs_adams_512": 0.8590995841691191
+  }
+}

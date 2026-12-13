@@ -1,0 +1,4 @@
+id,side,exercise,strike,expiry,volatility,quantity,multiplier
+short_call,C,A,100,2027-03-05,0.24,-1,100
+long_call,C,A,100,2027-06-04,0.26,1,100
+long_put,P,E,95,2027-02-05,0.23,2,100

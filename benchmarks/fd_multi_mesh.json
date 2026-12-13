@@ -1,0 +1,330 @@
+{
+  "nodes": {
+    "scipy_node_count": 1544,
+    "max_mass_fraction_difference": 3.722716579446228e-15,
+    "quantlib_node_count": 772,
+    "max_quantlib_node_difference": 9.516831767086842e-13
+  },
+  "strips": [
+    {
+      "case": "European 7d wide strip",
+      "contract_count": 42,
+      "anchors": [
+        90,
+        96,
+        104,
+        110
+      ],
+      "time_steps": 192,
+      "american_fine_grid_mesh_disagreement": null,
+      "rows": [
+        {
+          "intervals": 64,
+          "baseline": {
+            "price": 0.005310123109844245,
+            "delta": 0.0010725211295093753,
+            "gamma": 0.00020009599430471925
+          },
+          "multi": {
+            "price": 0.0068007925785467105,
+            "delta": 0.0008924946770348663,
+            "gamma": 0.00036467853121824323
+          },
+          "baseline_seconds": 0.010154499999999999,
+          "multi_seconds": 0.010929
+        },
+        {
+          "intervals": 96,
+          "baseline": {
+            "price": 0.002356885880552717,
+            "delta": 0.0003990163253123867,
+            "gamma": 9.959661922903911e-05
+          },
+          "multi": {
+            "price": 0.0030140470067625547,
+            "delta": 0.00047275281005412784,
+            "gamma": 0.00016055760216118764
+          },
+          "baseline_seconds": 0.0138795,
+          "multi_seconds": 0.0151085
+        },
+        {
+          "intervals": 128,
+          "baseline": {
+            "price": 0.0013258305943086857,
+            "delta": 0.00021438089958664142,
+            "gamma": 4.9869792776546795e-05
+          },
+          "multi": {
+            "price": 0.0016944490418373537,
+            "delta": 0.0002956712217098839,
+            "gamma": 9.013116628926732e-05
+          },
+          "baseline_seconds": 0.019086499999999996,
+          "multi_seconds": 0.01703975
+        },
+        {
+          "intervals": 192,
+          "baseline": {
+            "price": 0.0005901716928697898,
+            "delta": 8.59376432196246e-05,
+            "gamma": 2.401100575177839e-05
+          },
+          "multi": {
+            "price": 0.0007536764043176714,
+            "delta": 0.00013398334046485494,
+            "gamma": 4.013417244838613e-05
+          },
+          "baseline_seconds": 0.026483749999999997,
+          "multi_seconds": 0.0264495
+        },
+        {
+          "intervals": 384,
+          "baseline": {
+            "price": 0.00014909833205734024,
+            "delta": 2.8270402643748582e-05,
+            "gamma": 5.877910438642497e-06
+          },
+          "multi": {
+            "price": 0.00018992592559641253,
+            "delta": 2.8972267900120863e-05,
+            "gamma": 1.0249303516007835e-05
+          },
+          "baseline_seconds": 0.055788,
+          "multi_seconds": 0.0590575
+        }
+      ]
+    },
+    {
+      "case": "European 30d downside strip",
+      "contract_count": 42,
+      "anchors": [
+        82,
+        90,
+        98
+      ],
+      "time_steps": 192,
+      "american_fine_grid_mesh_disagreement": null,
+      "rows": [
+        {
+          "intervals": 64,
+          "baseline": {
+            "price": 0.01182558985354154,
+            "delta": 0.0013049438461960328,
+            "gamma": 0.00021470081781498757
+          },
+          "multi": {
+            "price": 0.009659268848930758,
+            "delta": 0.0009217135033902021,
+            "gamma": 0.0001779722200158651
+          },
+          "baseline_seconds": 0.01027325,
+          "multi_seconds": 0.00994
+        },
+        {
+          "intervals": 96,
+          "baseline": {
+            "price": 0.00513573978523052,
+            "delta": 0.00038416584200468007,
+            "gamma": 9.339641948473767e-05
+          },
+          "multi": {
+            "price": 0.0024263967963391586,
+            "delta": 0.0004452422409119139,
+            "gamma": 6.736884190207404e-05
+          },
+          "baseline_seconds": 0.01340775,
+          "multi_seconds": 0.01427825
+        },
+        {
+          "intervals": 128,
+          "baseline": {
+            "price": 0.002518865751009791,
+            "delta": 0.0003452020644399145,
+            "gamma": 5.328422466322619e-05
+          },
+          "multi": {
+            "price": 0.0020462649922312615,
+            "delta": 0.00020308100361144527,
+            "gamma": 4.2575870276648914e-05
+          },
+          "baseline_seconds": 0.022051,
+          "multi_seconds": 0.018234499999999997
+        },
+        {
+          "intervals": 192,
+          "baseline": {
+            "price": 0.0009229867520526014,
+            "delta": 0.00014652975567164273,
+            "gamma": 2.3411556797504895e-05
+          },
+          "multi": {
+            "price": 0.0007774429211684364,
+            "delta": 7.889431096351485e-05,
+            "gamma": 1.934294627971983e-05
+          },
+          "baseline_seconds": 0.03216225,
+          "multi_seconds": 0.029509
+        },
+        {
+          "intervals": 384,
+          "baseline": {
+            "price": 0.00022199780438780792,
+            "delta": 3.819063584398208e-05,
+            "gamma": 7.087298553844212e-06
+          },
+          "multi": {
+            "price": 0.00013769214849457256,
+            "delta": 2.22672503746163e-05,
+            "gamma": 5.4931529446140825e-06
+          },
+          "baseline_seconds": 0.0564015,
+          "multi_seconds": 0.049257749999999996
+        }
+      ]
+    },
+    {
+      "case": "American 30d one cash event",
+      "contract_count": 42,
+      "anchors": [
+        88,
+        94,
+        106,
+        112
+      ],
+      "time_steps": 192,
+      "american_fine_grid_mesh_disagreement": {
+        "price": 7.264416328256473e-06,
+        "delta": 1.6101749198416115e-06,
+        "gamma": 2.6546205350239105e-07
+      },
+      "rows": [
+        {
+          "intervals": 64,
+          "baseline": {
+            "price": 0.004785452147833769,
+            "delta": 0.0014912210584372698,
+            "gamma": 0.00024903646441550714
+          },
+          "multi": {
+            "price": 0.005946090398685211,
+            "delta": 0.0017488533466627348,
+            "gamma": 0.0002109598388172762
+          },
+          "baseline_seconds": 0.01214325,
+          "multi_seconds": 0.01238575,
+          "multi_reference_baseline": {
+            "price": 0.004786462608871722,
+            "delta": 0.0014916494563710983,
+            "gamma": 0.0002489470121054757
+          },
+          "multi_reference_multi": {
+            "price": 0.005949534724241978,
+            "delta": 0.0017486404401886035,
+            "gamma": 0.00021095438412339906
+          }
+        },
+        {
+          "intervals": 96,
+          "baseline": {
+            "price": 0.002106592811886382,
+            "delta": 0.0006699712137226838,
+            "gamma": 0.00012513731302048192
+          },
+          "multi": {
+            "price": 0.0016491608108942513,
+            "delta": 0.0007095702438253415,
+            "gamma": 0.00013004060145335727
+          },
+          "baseline_seconds": 0.01825025,
+          "multi_seconds": 0.0171265,
+          "multi_reference_baseline": {
+            "price": 0.0021105168739547486,
+            "delta": 0.0006703996116565122,
+            "gamma": 0.00012507739273950186
+          },
+          "multi_reference_multi": {
+            "price": 0.0016510595181085108,
+            "delta": 0.0007093573373512102,
+            "gamma": 0.0001299806811723772
+          }
+        },
+        {
+          "intervals": 128,
+          "baseline": {
+            "price": 0.001066757250565653,
+            "delta": 0.0002917998419699891,
+            "gamma": 4.912860990804492e-05
+          },
+          "multi": {
+            "price": 0.001104039146931357,
+            "delta": 0.00040651624064183545,
+            "gamma": 5.897747786132862e-05
+          },
+          "baseline_seconds": 0.02408525,
+          "multi_seconds": 0.02744725,
+          "multi_reference_baseline": {
+            "price": 0.0010699930548225822,
+            "delta": 0.0002922282399038176,
+            "gamma": 4.9315899064245224e-05
+          },
+          "multi_reference_multi": {
+            "price": 0.0011035836467480076,
+            "delta": 0.000406078071847088,
+            "gamma": 5.8888025551297185e-05
+          }
+        },
+        {
+          "intervals": 192,
+          "baseline": {
+            "price": 0.0005021890994191258,
+            "delta": 0.00012599666302780949,
+            "gamma": 2.9909636379679694e-05
+          },
+          "multi": {
+            "price": 0.0004885082823207765,
+            "delta": 0.00018782920041233997,
+            "gamma": 3.199355889750566e-05
+          },
+          "baseline_seconds": 0.036291,
+          "multi_seconds": 0.039276,
+          "multi_reference_baseline": {
+            "price": 0.000505424903676055,
+            "delta": 0.00012642506096163797,
+            "gamma": 2.984971609869963e-05
+          },
+          "multi_reference_multi": {
+            "price": 0.000490406989535036,
+            "delta": 0.00018761629393820867,
+            "gamma": 3.1933638616525595e-05
+          }
+        },
+        {
+          "intervals": 384,
+          "baseline": {
+            "price": 0.00013715747805509437,
+            "delta": 3.946840585254685e-05,
+            "gamma": 7.53932309206784e-06
+          },
+          "multi": {
+            "price": 0.000107040530228808,
+            "delta": 3.0164770957741283e-05,
+            "gamma": 8.129967048062237e-06
+          },
+          "baseline_seconds": 0.07440474999999999,
+          "multi_seconds": 0.068423,
+          "multi_reference_baseline": {
+            "price": 0.00013683278145215638,
+            "delta": 3.9896803786375334e-05,
+            "gamma": 7.479402811087776e-06
+          },
+          "multi_reference_multi": {
+            "price": 0.00010671583362587,
+            "delta": 3.0593168891569766e-05,
+            "gamma": 8.070046767082173e-06
+          }
+        }
+      ]
+    }
+  ]
+}

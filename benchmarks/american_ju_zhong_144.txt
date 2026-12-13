@@ -1,0 +1,24 @@
+QuantLib Ju port max abs difference: price, delta, gamma    7.105427E-14   8.215650E-15   4.413137E-15
+Max upward QdFp correction to deterministic lower bound    1.421085E-14
+Price RMSE in price units, all methods on same cases
+cohort,n,Ju,BAW,Bjerksund
+all,297,   0.0133990,   0.0434762,   0.0380405
+calls,149,   0.0108395,   0.0461966,   0.0313615
+puts,148,   0.0155561,   0.0405535,   0.0437464
+near BAW boundary,32,   0.0067276,   0.0139878,   0.0203889
+seven days,20,   0.0007485,   0.0009623,   0.0026189
+IV error in vol points, using common informative cases
+Panel=297, informative=208, common=208
+method,success,at_lower,outside,ill_conditioned,other,informative_success,IV_RMSE,IV_MAE,IV_max,CPU_us
+Ju-Zhong,267,30,0,0,0,208,    0.158428,    0.059828,    1.658099,   28.019057
+BAW,251,30,0,0,16,208,    0.404093,    0.172553,    3.690527,   17.759091
+Bjerksund,267,30,0,0,0,208,    0.504521,    0.202369,    3.175199,   15.171212
+Failure breakdown: method,status,count (excluding OK and lower bound)
+BAW,6,16
+100-contract strip, median CPU microseconds per full strip; 5 trials
+Ju scalar,    78.15950
+Ju strip,    11.57230
+BAW scalar,    56.22860
+BAW strip,     7.30590
+Bjerksund,    53.81030
+Timing checksum:    275050944.09453

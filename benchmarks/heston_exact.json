@@ -1,0 +1,511 @@
+{
+  "quantile_checks": [
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 1.5,
+        "theta": 0.04,
+        "sigma": 0.5,
+        "rho": -0.65
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 108.12239676135229,
+      "variance": 0.0001910870375183214,
+      "integrated_variance": 0.007606445574099223,
+      "scipy_cdf": 0.11999999982134125,
+      "scipy_variance": 0.00019108703751969256,
+      "terms": 1552,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 1.5,
+        "theta": 0.04,
+        "sigma": 0.5,
+        "rho": -0.65
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 106.95791172911426,
+      "variance": 0.018031351101129776,
+      "integrated_variance": 0.02420164114387631,
+      "scipy_cdf": 0.4999999999331079,
+      "scipy_variance": 0.0180313511010187,
+      "terms": 1328,
+      "quantlib_lobatto": [
+        106.95257838232817,
+        0.018031351095905226
+      ]
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 1.5,
+        "theta": 0.04,
+        "sigma": 0.5,
+        "rho": -0.65
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 88.2421386819281,
+      "variance": 0.14215091228863297,
+      "integrated_variance": 0.14207650885034834,
+      "scipy_cdf": 0.9100000000394749,
+      "scipy_variance": 0.14215091228934265,
+      "terms": 496,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 0.25,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.2,
+        "rho": -0.4
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 102.15017916899367,
+      "variance": 0.018196519736492892,
+      "integrated_variance": 0.005842267492582865,
+      "scipy_cdf": 0.12000000012593609,
+      "scipy_variance": 0.01819651973663729,
+      "terms": 64,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 0.25,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.2,
+        "rho": -0.4
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 101.98423387875624,
+      "variance": 0.038182976264134236,
+      "integrated_variance": 0.009774667097513859,
+      "scipy_cdf": 0.49999999998671263,
+      "scipy_variance": 0.03818297626420273,
+      "terms": 64,
+      "quantlib_lobatto": [
+        101.9788898188079,
+        0.038182976264214796
+      ]
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 0.25,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.2,
+        "rho": -0.4
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 103.9809499739833,
+      "variance": 0.06696078079869108,
+      "integrated_variance": 0.015487871850477276,
+      "scipy_cdf": 0.9100000001213387,
+      "scipy_variance": 0.0669607807987206,
+      "terms": 64,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.09,
+        "dt": 0.5,
+        "kappa": 1.2,
+        "theta": 0.07,
+        "sigma": 0.55,
+        "rho": 0.3
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 88.45253959099999,
+      "variance": 0.0013756441368027934,
+      "integrated_variance": 0.009115809849201354,
+      "scipy_cdf": 0.1199999998236388,
+      "scipy_variance": 0.001375644136856938,
+      "terms": 544,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.09,
+        "dt": 0.5,
+        "kappa": 1.2,
+        "theta": 0.07,
+        "sigma": 0.55,
+        "rho": 0.3
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 98.29288262385832,
+      "variance": 0.05366738105355435,
+      "integrated_variance": 0.03564205095053567,
+      "scipy_cdf": 0.5000000000260786,
+      "scipy_variance": 0.053667381053655705,
+      "terms": 368,
+      "quantlib_lobatto": [
+        98.29283780235617,
+        0.05366738108230688
+      ]
+    },
+    {
+      "model": {
+        "v": 0.09,
+        "dt": 0.5,
+        "kappa": 1.2,
+        "theta": 0.07,
+        "sigma": 0.55,
+        "rho": 0.3
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 146.7369910640743,
+      "variance": 0.23944593027160743,
+      "integrated_variance": 0.11216109109889891,
+      "scipy_cdf": 0.9099999998436341,
+      "scipy_variance": 0.23944593027293182,
+      "terms": 160,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 0.5,
+        "theta": 0.04,
+        "sigma": 0.7,
+        "rho": -0.8
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 106.48853423719518,
+      "variance": 5.811653976953965e-16,
+      "integrated_variance": 0.0023363295635097526,
+      "scipy_cdf": 0.12000000002343969,
+      "scipy_variance": 5.811653975399772e-16,
+      "terms": 10480,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 0.5,
+        "theta": 0.04,
+        "sigma": 0.7,
+        "rho": -0.8
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 108.28938553706476,
+      "variance": 0.0001107145500342517,
+      "integrated_variance": 0.008220747972505498,
+      "scipy_cdf": 0.500000000211245,
+      "scipy_variance": 0.00011071455003137797,
+      "terms": 10480,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.04,
+        "dt": 1,
+        "kappa": 0.5,
+        "theta": 0.04,
+        "sigma": 0.7,
+        "rho": -0.8
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 85.821449968914,
+      "variance": 0.21368289423585654,
+      "integrated_variance": 0.24888187835563869,
+      "scipy_cdf": 0.910000000021341,
+      "scipy_variance": 0.2136828942398109,
+      "terms": 1008,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.0,
+        "dt": 0.5,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.35,
+        "rho": 0.0
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 98.56470974319646,
+      "variance": 0.002690454774028144,
+      "integrated_variance": 0.0017614969858626697,
+      "scipy_cdf": 0.12000000012797295,
+      "scipy_variance": 0.002690454774033293,
+      "terms": 704,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.0,
+        "dt": 0.5,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.35,
+        "rho": 0.0
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 101.72696301978374,
+      "variance": 0.019204088541185473,
+      "integrated_variance": 0.005755589934890582,
+      "scipy_cdf": 0.49999999993804584,
+      "scipy_variance": 0.01920408854116099,
+      "terms": 480,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.0,
+        "dt": 0.5,
+        "kappa": 2,
+        "theta": 0.04,
+        "sigma": 0.35,
+        "rho": 0.0
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 114.94468507208163,
+      "variance": 0.06522508584171513,
+      "integrated_variance": 0.02075460583671582,
+      "scipy_cdf": 0.91000000009873,
+      "scipy_variance": 0.06522508584165586,
+      "terms": 240,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.025,
+        "dt": 2,
+        "kappa": 0.9,
+        "theta": 0.1,
+        "sigma": 0.4,
+        "rho": 0.95
+      },
+      "uniforms": [
+        0.06,
+        0.12
+      ],
+      "spot_normal": -0.8,
+      "spot": 64.44450751967759,
+      "variance": 0.0070201347267854555,
+      "integrated_variance": 0.035264930606999756,
+      "scipy_cdf": 0.12000000001127102,
+      "scipy_variance": 0.007020134726788532,
+      "terms": 752,
+      "quantlib_lobatto": null
+    },
+    {
+      "model": {
+        "v": 0.025,
+        "dt": 2,
+        "kappa": 0.9,
+        "theta": 0.1,
+        "sigma": 0.4,
+        "rho": 0.95
+      },
+      "uniforms": [
+        0.5,
+        0.5
+      ],
+      "spot_normal": 0.0,
+      "spot": 85.98513905114368,
+      "variance": 0.06348070494648739,
+      "integrated_variance": 0.10083213395705772,
+      "scipy_cdf": 0.5000000001939212,
+      "scipy_variance": 0.06348070494656861,
+      "terms": 576,
+      "quantlib_lobatto": [
+        85.98523364849984,
+        0.06348070494679832
+      ]
+    },
+    {
+      "model": {
+        "v": 0.025,
+        "dt": 2,
+        "kappa": 0.9,
+        "theta": 0.1,
+        "sigma": 0.4,
+        "rho": 0.95
+      },
+      "uniforms": [
+        0.94,
+        0.91
+      ],
+      "spot_normal": 0.9,
+      "spot": 236.69104716089922,
+      "variance": 0.23701710043243127,
+      "integrated_variance": 0.36397101413592386,
+      "scipy_cdf": 0.90999999996851,
+      "scipy_variance": 0.2370171004334956,
+      "terms": 320,
+      "quantlib_lobatto": null
+    }
+  ],
+  "bias": {
+    "model": {
+      "v": 0.04,
+      "dt": 1,
+      "kappa": 0.5,
+      "theta": 0.04,
+      "sigma": 0.7,
+      "rho": -0.8
+    },
+    "scrambles": 8,
+    "paths_per_scramble": 512,
+    "seconds": 15.715775896000196,
+    "cos_terms_median": 10480.0,
+    "cos_terms_max": 10496,
+    "moment_means": [
+      0.999977503132407,
+      0.04006341982206526,
+      0.040035568014928545
+    ],
+    "moment_se": [
+      3.655815925726503e-05,
+      0.00011068138132050373,
+      4.312182605377552e-05
+    ],
+    "prices": [
+      {
+        "side": 1,
+        "strike": 100,
+        "analytic": 6.8791189337730705,
+        "exact_rqmc_price": 6.879072708148052,
+        "exact_rqmc_se": 0.0003459059049100654,
+        "qe_m": [
+          {
+            "steps": 1,
+            "price": 6.86593137958276,
+            "se": 0.0104934286416588
+          },
+          {
+            "steps": 4,
+            "price": 6.8533827839419,
+            "se": 0.00959034593865173
+          },
+          {
+            "steps": 16,
+            "price": 6.86973069447508,
+            "se": 0.0094741454435635
+          }
+        ]
+      },
+      {
+        "side": 1,
+        "strike": 115,
+        "analytic": 0.6489090423358516,
+        "exact_rqmc_price": 0.6489438736788923,
+        "exact_rqmc_se": 0.00012782961797918468,
+        "qe_m": [
+          {
+            "steps": 1,
+            "price": 0.943186947366541,
+            "se": 0.00405969313005602
+          },
+          {
+            "steps": 4,
+            "price": 0.662774002541474,
+            "se": 0.00408623271989172
+          },
+          {
+            "steps": 16,
+            "price": 0.648760322640347,
+            "se": 0.00409237641894044
+          }
+        ]
+      },
+      {
+        "side": -1,
+        "strike": 90,
+        "analytic": 2.9658764016699948,
+        "exact_rqmc_price": 2.968182075967329,
+        "exact_rqmc_se": 0.0037046763332339834,
+        "qe_m": [
+          {
+            "steps": 1,
+            "price": 2.84056870020444,
+            "se": 0.0131971551870482
+          },
+          {
+            "steps": 4,
+            "price": 2.96256458535758,
+            "se": 0.013378772571649
+          },
+          {
+            "steps": 16,
+            "price": 2.95690983820114,
+            "se": 0.0133732585258218
+          }
+        ]
+      }
+    ]
+  }
+}

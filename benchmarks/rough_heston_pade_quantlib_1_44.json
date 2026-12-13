@@ -1,0 +1,101 @@
+{
+  "comparisons": 386,
+  "max_quantlib_price_difference": [
+    1.254996107036277e-12,
+    [
+      1,
+      730,
+      1,
+      110.0
+    ]
+  ],
+  "rejected_raw_pade": 34,
+  "strips_using_fallback": 13,
+  "rejected_recovered_by_adams": 32,
+  "comparable_with_both_adams_grids": 384,
+  "median_strip_speedup": 12.487096175696509,
+  "short_near": {
+    "comparisons": 90,
+    "max_pade_error": [
+      0.0070289321768783886,
+      [
+        2,
+        30,
+        -1,
+        103.0
+      ]
+    ],
+    "median_pade_error": 0.0014241331086699838,
+    "max_adams_grid_change": 0.00011668654767005293
+  },
+  "short_wings": {
+    "comparisons": 84,
+    "max_pade_error": [
+      0.003759617971384799,
+      [
+        2,
+        30,
+        1,
+        90.0
+      ]
+    ],
+    "median_pade_error": 0.00035079055600999555,
+    "max_adams_grid_change": 2.184086591050516e-05
+  },
+  "longer": {
+    "comparisons": 210,
+    "max_pade_error": [
+      0.13025180386488344,
+      [
+        4,
+        730,
+        1,
+        100.0
+      ]
+    ],
+    "median_pade_error": 0.007236410634479773,
+    "max_adams_grid_change": 0.0005438375402739837
+  },
+  "negative_rho_reference": {
+    "comparisons": 74,
+    "max_pade_error": [
+      0.00881945103424897,
+      [
+        1,
+        730,
+        1,
+        80.0
+      ]
+    ],
+    "median_pade_error": 0.0026500634703086057,
+    "max_adams_grid_change": 0.00011012188612724572
+  },
+  "same_model_positive_rho": {
+    "comparisons": 80,
+    "max_pade_error": [
+      0.027421521706095575,
+      [
+        2,
+        730,
+        -1,
+        120.0
+      ]
+    ],
+    "median_pade_error": 0.004579537107385227,
+    "max_adams_grid_change": 9.013710444882861e-05
+  },
+  "classical_limit": {
+    "comparisons": 76,
+    "max_pade_error": [
+      0.13025180386488344,
+      [
+        4,
+        730,
+        1,
+        100.0
+      ]
+    ],
+    "median_pade_error": 0.0070020896688742645,
+    "max_adams_grid_change": 2.0341918745447884e-05
+  }
+}

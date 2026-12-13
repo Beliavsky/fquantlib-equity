@@ -1,0 +1,138 @@
+{
+  "1": {
+    "held_out": 3175,
+    "common_priced": 3175,
+    "ah": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 3.535984084295527,
+        "otm_mae": 2.6560733768474507,
+        "otm_spread_misses": 2956,
+        "either_leg_spread_misses": 3020
+      },
+      "paired_mean_spread_miss": 2.397966155389104,
+      "unpriced": {}
+    },
+    "essvi": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 2.659685364125334,
+        "otm_mae": 2.0206480427869993,
+        "otm_spread_misses": 2921,
+        "either_leg_spread_misses": 2985
+      },
+      "paired_mean_spread_miss": 1.7724243877370238,
+      "unpriced": {}
+    },
+    "sessions_with_holdouts": 127,
+    "session_wins": {
+      "ah": 34,
+      "essvi": 93,
+      "tie": 0,
+      "no_common_prices": 0
+    },
+    "median_session_rmse_ah_minus_essvi": 1.146313352942327
+  },
+  "2": {
+    "held_out": 3175,
+    "common_priced": 3175,
+    "ah": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 2.5416676704423615,
+        "otm_mae": 1.9969288012792632,
+        "otm_spread_misses": 2851,
+        "either_leg_spread_misses": 2973
+      },
+      "paired_mean_spread_miss": 1.740990793889232,
+      "unpriced": {}
+    },
+    "essvi": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 1.79354411085535,
+        "otm_mae": 1.4884320960747237,
+        "otm_spread_misses": 2868,
+        "either_leg_spread_misses": 2994
+      },
+      "paired_mean_spread_miss": 1.2307573838775951,
+      "unpriced": {}
+    },
+    "sessions_with_holdouts": 127,
+    "session_wins": {
+      "ah": 41,
+      "essvi": 86,
+      "tie": 0,
+      "no_common_prices": 0
+    },
+    "median_session_rmse_ah_minus_essvi": 0.779097043811669
+  },
+  "3": {
+    "held_out": 3175,
+    "common_priced": 3175,
+    "ah": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 3.2414507264381496,
+        "otm_mae": 2.711661878145806,
+        "otm_spread_misses": 3036,
+        "either_leg_spread_misses": 3095
+      },
+      "paired_mean_spread_miss": 2.3506047049912695,
+      "unpriced": {}
+    },
+    "essvi": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 1.639172997986193,
+        "otm_mae": 1.2581526924473416,
+        "otm_spread_misses": 2572,
+        "either_leg_spread_misses": 2851
+      },
+      "paired_mean_spread_miss": 0.9293354590768969,
+      "unpriced": {}
+    },
+    "sessions_with_holdouts": 127,
+    "session_wins": {
+      "ah": 5,
+      "essvi": 122,
+      "tie": 0,
+      "no_common_prices": 0
+    },
+    "median_session_rmse_ah_minus_essvi": 1.6077957089626258
+  },
+  "4": {
+    "held_out": 3175,
+    "common_priced": 3175,
+    "ah": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 2.544934755095395,
+        "otm_mae": 2.066745802805583,
+        "otm_spread_misses": 2789,
+        "either_leg_spread_misses": 3007
+      },
+      "paired_mean_spread_miss": 1.5808607682024396,
+      "unpriced": {}
+    },
+    "essvi": {
+      "paired": {
+        "priced": 3175,
+        "otm_rmse": 1.31861464501572,
+        "otm_mae": 1.0510379020480125,
+        "otm_spread_misses": 2239,
+        "either_leg_spread_misses": 2748
+      },
+      "paired_mean_spread_miss": 0.6107679255896756,
+      "unpriced": {}
+    },
+    "sessions_with_holdouts": 127,
+    "session_wins": {
+      "ah": 25,
+      "essvi": 102,
+      "tie": 0,
+      "no_common_prices": 0
+    },
+    "median_session_rmse_ah_minus_essvi": 0.9646514285670404
+  }
+}

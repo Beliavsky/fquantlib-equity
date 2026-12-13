@@ -1,0 +1,41 @@
+{
+  "one_date_cases": 216,
+  "coarse_max_error": 0.0017094325586439751,
+  "fine_max_error": 0.00010717065244580937,
+  "multiple_date_cases": 12,
+  "independent_additive_lattice_max_difference": 0.00023585983328544557,
+  "signed_examples": [
+    {
+      "side": 1,
+      "strike": -25.0,
+      "european": 5.510168819871484,
+      "one_date": 5.546759321596305,
+      "weekly": 5.568655118254224,
+      "weekdays": 5.572471435464511
+    },
+    {
+      "side": -1,
+      "strike": -15.0,
+      "european": 5.510168819871484,
+      "one_date": 5.546759321596305,
+      "weekly": 5.568655118254224,
+      "weekdays": 5.572471435464511
+    },
+    {
+      "side": 1,
+      "strike": -20.0,
+      "european": 2.3199169435219704,
+      "one_date": 2.324278022749869,
+      "weekly": 2.3327663122094697,
+      "weekdays": 2.335502886928107
+    },
+    {
+      "side": -1,
+      "strike": -20.0,
+      "european": 2.3199169435219704,
+      "one_date": 2.324278022749869,
+      "weekly": 2.3327663122094697,
+      "weekdays": 2.335502886928107
+    }
+  ]
+}

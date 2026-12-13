@@ -1,0 +1,5 @@
+id,rate_bp,yield_bp
+rate_up,100,0
+yield_up,0,100
+larger_cash,0,0
+remove_cash,0,0

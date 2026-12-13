@@ -1,0 +1,4 @@
+prices,fd_vs_choi_max,fd_coarse_vs_fine_max,maximum_choi_nodes
+42, 1.7450624702277651E-003, 1.2580660581491543E-003,360
+choi_ms,fd_strip_ms,speedup
+ 4.5882499999999995E+000, 1.4479364999999999E+002, 3.1557489238816544E+001
