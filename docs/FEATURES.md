@@ -34,7 +34,7 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX from option quotes](VIX.md) implements the Cboe single-term variance, zero-bid strike selection, and constant-maturity interpolation, and reproduces the white paper's worked example (13.93).
 
-- [VIX futures](VIX_FUTURES.md) price futures model-free from SPX forward variance and VIX options, with the Jensen upper bound, and under Heston by Laplace-transform quadrature.
+- [VIX futures](VIX_FUTURES.md) price futures model-free from SPX forward variance and VIX options, with the Jensen upper bound, and under Heston by Laplace-transform quadrature; Heston VIX options give the SPX-consistent benchmark smile.
 
 - [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
 

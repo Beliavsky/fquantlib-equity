@@ -9,6 +9,7 @@
 ```sh
 fpm run --profile release vix_futures < fixtures/vix_futures_replication.txt
 fpm run --profile release vix_futures < fixtures/vix_futures_heston.txt
+fpm run --profile release vix_futures < fixtures/vix_options_heston.txt
 ```
 
 ## Model-free replication
@@ -112,16 +113,48 @@ evaluates it to about 1e−13.
   moments, to 1e−12.
 - The σ = 0 and T = 0 closed forms.
 - κ = 0, Jensen's inequality, and decay toward θ.
+- VIX calls against SciPy references to 1e−9 relative. The actual agreement
+  is about 1e−15, including a one-week expiry.
+- Put-call parity between calls, directly integrated puts and the
+  Laplace-method futures price, to 1e−12, with d = 0.22.
+- A call at strike → 0 equals the futures price.
+- The smile slopes downward, ρ has no effect, and σ = 0 gives the intrinsic
+  value.
 
-`tools/check_vix_futures.py` regenerates the SciPy references and compares the
-CLI against them. SciPy is reference-only. The FPM build has no Python
+`tools/check_vix_futures.py` regenerates the SciPy references for futures and
+calls, and compares the CLI against them. SciPy is reference-only. The FPM build has no Python
 dependency.
 
-## VIX options
+## VIX options under Heston
 
-Under this Heston model the VIX smile slopes downward, and ρ has no effect.
-For fitting market VIX smiles, see [VIX_OPTIONS.md](VIX_OPTIONS.md), which
-puts Heston dynamics on the VIX future itself.
+`heston_vix_option(side, model, strike, maturity, rate [, horizon])` returns
+the present value of a European VIX option, with VIX_T = 100√(a v_T + b) as
+above. It also returns the futures price E[VIX_T] for the same expiry. One
+parameter set therefore prices SPX options (`heston_price`), the VIX futures
+term structure and VIX options. ρ does not enter VIX prices.
+
+`cir_option_sqrt` computes E[(±(√(αv_t + β) − k))⁺]. It writes v_t = cX,
+where X is noncentral chi-square with d = 4κθ/σ² degrees of freedom and
+noncentrality v₀e^{−κt}/c. The density is the Poisson mixture of chi-square
+(d + 2j) densities, summed in log space, so no Bessel functions are needed.
+
+- Calls integrate over (x*, ∞) and puts over (0, x*), where
+  x* = max(0, (k² − β)/α)/c. Both use tanh-sinh quadrature.
+- When d < 2 the density behaves like x^{d/2−1} near zero. For ranges that
+  start at 0, the substitution x = y^{2/d} removes this singularity exactly.
+  Without it, the d = 0.22 test case failed to converge.
+- κθ = 0 adds an atom at zero.
+
+**The smile slopes down.** With v0 = θ = 0.04, κ = 1.5, σ = 0.5 and
+T = 0.25 (`fixtures/vix_options_heston.txt`), the futures price is 17.73.
+The Black-76 implied volatility falls from 1.21 at strike 12 to 1.09 at the
+money and 0.69 at strike 50. Market VIX smiles rise with strike. This is the
+documented failure of one-factor Heston to fit SPX and VIX jointly. For fitting
+market VIX smiles, see [VIX_OPTIONS.md](VIX_OPTIONS.md), which puts Heston
+dynamics on the VIX future itself.
+
+Not to be confused with `vix_option_heston` in `qf_vix_options`, which models
+the future, not SPX variance.
 
 ## Not included
 

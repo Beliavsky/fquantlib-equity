@@ -12,8 +12,9 @@ fpm run --profile release vix_options < fixtures/vix_options_mixture.txt
 
 These are **smile fitters**. They take the futures price as an input and say
 nothing about SPX options or VIX futures levels. For SPX consistency, see the
-Heston benchmark in [VIX_FUTURES.md](VIX_FUTURES.md). Under that model ρ does
-not enter VIX prices, and the VIX smile slopes *down*, unlike the market.
+Heston benchmark in [VIX_FUTURES.md](VIX_FUTURES.md) (`heston_vix_option`).
+Under that model ρ does not enter VIX prices, and the VIX smile slopes *down*,
+unlike the market.
 
 ## Interfaces
 

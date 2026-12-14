@@ -1,14 +1,17 @@
 program test_vix_futures
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
-    use qf_equity, only: dp, black_price, qf_put, qf_call, qf_ok, qf_invalid, qf_outside_bounds
+    use qf_equity, only: dp, black_price, qf_put, qf_call, qf_ok, qf_invalid, qf_outside_bounds, iv_result
     use qf_heston, only: heston_parameters
     use qf_vix, only: vix_term_30d
     use qf_vix_futures, only: vix_futures_result, heston_vix_future_result, vix_forward_variance, &
-        vix_futures_replication, heston_vix_future, cir_expected_sqrt
+        vix_futures_replication, heston_vix_future, cir_expected_sqrt, heston_vix_option_result, heston_vix_option
+    use qf_vix_options, only: vix_option_implied_vol
     implicit none
     type(vix_futures_result) :: r, r2
     type(heston_vix_future_result) :: h, h0
     type(heston_parameters) :: m
+    type(heston_vix_option_result) :: oc, op
+    real(dp) :: kv(5), ivs(5)
     real(dp), parameter :: f0 = 20, s = 0.9_dp, t = 0.1_dp, rate = 0.03_dp
     real(dp) :: k(237), c(237), p(237), d, fv, ex2, a, b, vbar, es, mean_v, err, ref(4)
     integer :: i, st
@@ -81,7 +84,64 @@ program test_vix_futures
     if (h%status /= qf_invalid .or. .not. ieee_is_nan(h%price)) error stop 'negative v0'
     h = heston_vix_future(heston_parameters(0.04_dp, 1.0_dp, 0.04_dp, 0.5_dp, 0.0_dp), -1.0_dp)
     if (h%status /= qf_invalid) error stop 'negative maturity'
+
+    ! Heston VIX options (SPX model): SciPy references, put-call parity against the
+    ! Laplace-method futures price, K -> 0, a downward smile, and rho independence.
+    call check_option(heston_parameters(0.04_dp, 1.5_dp, 0.04_dp, 0.5_dp, -0.7_dp), 0.25_dp, &
+        [15.0_dp, 20.0_dp, 30.0_dp], [5.16398444237976_dp, 2.83199637633275_dp, 0.5727437531486147_dp])
+    call check_option(heston_parameters(0.04_dp, 3.0_dp, 0.04_dp, 1.0_dp, -0.7_dp), 1.0_dp/52, &
+        [15.0_dp, 20.0_dp, 30.0_dp], [4.928483630099239_dp, 1.9783647407838452_dp, 0.09687025879306645_dp])
+    m = heston_parameters(0.04_dp, 2.0_dp, 0.04_dp, 1.2_dp, -0.7_dp)    ! 4 kappa theta / sigma^2 = 0.22
+    oc = heston_vix_option(qf_call, m, 1.0e-9_dp, 0.1_dp, 0.0_dp)
+    if (oc%status /= qf_ok .or. abs(oc%price - (oc%futures - 1.0e-9_dp)) > 1.0e-10_dp) error stop 'K -> 0 call'
+    kv = oc%futures*[0.8_dp, 1.0_dp, 1.2_dp, 1.5_dp, 2.0_dp]
+    do i = 1, 5
+        oc = heston_vix_option(qf_call, m, kv(i), 0.1_dp, 0.03_dp)
+        op = heston_vix_option(qf_put, m, kv(i), 0.1_dp, 0.03_dp)
+        if (oc%status /= qf_ok .or. op%status /= qf_ok) error stop 'option status'
+        if (abs(oc%price - op%price - exp(-0.03_dp*0.1_dp)*(oc%futures - kv(i))) > 1.0e-12_dp) error stop 'VIX parity'
+        ivs(i) = vix_option_implied_vol_value(oc%futures, kv(i), oc%price)
+    end do
+    if (any(ivs(2:) >= ivs(:4))) error stop 'Heston VIX smile slopes downward'
+    m%rho = 0.7_dp
+    oc = heston_vix_option(qf_call, m, kv(3), 0.1_dp, 0.03_dp)
+    if (abs(oc%price - vix_call_at(kv(3))) > 0) error stop 'rho does not enter'
+    m%sigma = 0
+    oc = heston_vix_option(qf_call, m, 15.0_dp, 0.1_dp, 0.0_dp)
+    if (abs(oc%price - max(oc%futures - 15, 0.0_dp)) > 1.0e-12_dp) error stop 'sigma = 0 intrinsic'
+    oc = heston_vix_option(0, m, 15.0_dp, 0.1_dp, 0.0_dp)
+    if (oc%status /= qf_invalid) error stop 'bad side'
 contains
+    subroutine check_option(model, maturity, strike, expected)
+        type(heston_parameters), intent(in) :: model
+        real(dp), intent(in) :: maturity, strike(:), expected(:)
+        type(heston_vix_option_result) :: out
+        integer :: j
+
+        do j = 1, size(strike)
+            out = heston_vix_option(qf_call, model, strike(j), maturity, 0.03_dp)
+            if (out%status /= qf_ok .or. abs(out%price - expected(j)) > 1.0e-9_dp*expected(j)) &
+                error stop 'SciPy VIX option reference'
+        end do
+    end subroutine check_option
+
+    real(dp) function vix_option_implied_vol_value(f, k, price) result(v)
+        real(dp), intent(in) :: f, k, price
+        type(iv_result) :: iv
+
+        iv = vix_option_implied_vol(qf_call, f, k, 0.1_dp, 0.03_dp, price)
+        v = iv%vol
+    end function vix_option_implied_vol_value
+
+    real(dp) function vix_call_at(k) result(v)
+        real(dp), intent(in) :: k
+        type(heston_vix_option_result) :: out
+
+        out = heston_vix_option(qf_call, heston_parameters(0.04_dp, 2.0_dp, 0.04_dp, 1.2_dp, -0.7_dp), k, &
+            0.1_dp, 0.03_dp)
+        v = out%price
+    end function vix_call_at
+
     subroutine check(model, maturity, expected)
         type(heston_parameters), intent(in) :: model
         real(dp), intent(in) :: maturity, expected
