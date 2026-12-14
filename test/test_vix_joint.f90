@@ -7,10 +7,13 @@ program test_vix_joint
         heston_vix_option
     use qf_vix_options, only: vix_option_black76
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, heston_spx_vix_residuals, &
-        three_halves_joint_fit_result, fit_three_halves_spx_vix, three_halves_spx_vix_residuals
+        three_halves_joint_fit_result, fit_three_halves_spx_vix, three_halves_spx_vix_residuals, &
+        four_two_joint_fit_result, fit_four_two_spx_vix, four_two_spx_vix_residuals
     use qf_three_halves, only: three_halves_parameters, three_halves_result, three_halves_price_strip, &
         three_halves_vix_future_result, three_halves_vix_future, three_halves_vix_option_result, &
         three_halves_vix_option_strip
+    use qf_four_two, only: four_two_parameters, four_two_result, four_two_price_strip, four_two_vix_future_result, &
+        four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip
     implicit none
     real(dp), parameter :: s0 = 5000, r = 0.04_dp, q = 0.012_dp
     real(dp), parameter :: spx_t(3) = [0.1_dp, 0.25_dp, 0.5_dp], fut_t(3) = [0.05_dp, 0.13_dp, 0.21_dp]
@@ -97,7 +100,66 @@ program test_vix_joint
     bad = fit_heston_spx_vix(spx, fut_t, fut_price(1:2), vix, start, lower, upper, [1.0_dp, 1.0_dp, 1.0_dp])
     if (bad%status /= qf_invalid) error stop 'futures size mismatch'
     call three_halves_recovery()
+    call four_two_fit()
 contains
+    ! A small 4/2 market (VIX floor about 13 points): residuals vanish at the
+    ! truth, a fit from 2% off returns to the pricers' noise, and a start that
+    ! breaks Feller with b > 0 is rejected. Seven parameters on 16 rows are not
+    ! all identified, so the test checks the fit, not the parameters.
+    subroutine four_two_fit()
+        type(four_two_parameters), parameter :: t42 = four_two_parameters(0.04_dp, 3.0_dp, 0.05_dp, 0.4_dp, &
+            -0.6_dp, 0.9_dp, 0.005_dp)
+        type(four_two_parameters), parameter :: lo42 = four_two_parameters(0.001_dp, 0.1_dp, 0.001_dp, 0.05_dp, &
+            -0.99_dp, 0.01_dp, 1.0e-4_dp)
+        type(four_two_parameters), parameter :: hi42 = four_two_parameters(1.0_dp, 50.0_dp, 1.0_dp, 5.0_dp, 0.9_dp, &
+            3.0_dp, 1.0_dp)
+        type(heston_price_slice) :: s42(2)
+        type(vix_option_slice) :: v42(1)
+        type(four_two_result) :: p42(5)
+        type(four_two_vix_future_result) :: f42
+        type(four_two_vix_option_result) :: o42(4)
+        type(four_two_joint_fit_result) :: fit
+        real(dp) :: ft(2), fp(2), r42(5*2 + 2 + 4), b42(3), mny5(5), vm4(4)
+        integer :: k, calls
+
+        mny5 = [0.85_dp, 0.95_dp, 1.0_dp, 1.05_dp, 1.12_dp]
+        vm4 = [0.9_dp, 1.0_dp, 1.2_dp, 1.5_dp]
+        do k = 1, 2
+            s42(k)%spot = s0
+            s42(k)%maturity = merge(0.1_dp, 0.4_dp, k == 1)
+            s42(k)%rate = r
+            s42(k)%dividend_yield = q
+            s42(k)%strike = s0*exp((r - q)*s42(k)%maturity)*mny5
+            s42(k)%side = merge(qf_call, qf_put, mny5 >= 1)
+            call four_two_price_strip(s42(k)%side, s0, s42(k)%strike, s42(k)%maturity, r, q, t42, p42, calls)
+            if (any(p42%status /= qf_ok)) error stop '4/2 SPX prices'
+            s42(k)%price = p42%price
+        end do
+        ft = [0.05_dp, 0.15_dp]
+        do k = 1, 2
+            f42 = four_two_vix_future(t42, ft(k))
+            if (f42%status /= qf_ok) error stop '4/2 future'
+            fp(k) = f42%price
+        end do
+        v42(1)%maturity = ft(1)
+        v42(1)%rate = r
+        v42(1)%futures = fp(1)
+        v42(1)%strike = fp(1)*vm4
+        v42(1)%side = merge(qf_call, qf_put, vm4 >= 1)
+        call four_two_vix_option_strip(v42(1)%side, t42, v42(1)%strike, ft(1), r, o42)
+        if (any(o42%status /= qf_ok)) error stop '4/2 VIX options'
+        v42(1)%price = o42%price
+        call four_two_spx_vix_residuals(t42, s42, ft, fp, v42, [1.0_dp, 1.0_dp, 1.0_dp], r42, b42, ok)
+        if (.not. ok .or. maxval(b42) > 1.0e-9_dp) error stop '4/2 residuals at the truth'
+        fit = fit_four_two_spx_vix(s42, ft, fp, v42, four_two_parameters(0.0408_dp, 2.94_dp, 0.051_dp, 0.392_dp, &
+            -0.612_dp, 0.918_dp, 0.0049_dp), lo42, hi42, [1.0_dp, 1.0_dp, 1.0_dp], 20)
+        if (fit%status == qf_invalid .or. fit%iterations < 1) error stop '4/2 joint fit ran'
+        if (.not. (fit%rmse < 1.0e-6_dp)) error stop '4/2 joint fit rmse'
+        fit = fit_four_two_spx_vix(s42, ft, fp, v42, four_two_parameters(0.04_dp, 3.0_dp, 0.05_dp, 0.6_dp, &
+            -0.6_dp, 0.9_dp, 0.005_dp), lo42, hi42, [1.0_dp, 1.0_dp, 1.0_dp])
+        if (fit%status /= qf_invalid) error stop '4/2 start breaking Feller'
+    end subroutine four_two_fit
+
     ! A small market from one 3/2 parameter set: residuals vanish there, and the
     ! joint fit recovers it from a perturbed start.
     subroutine three_halves_recovery()

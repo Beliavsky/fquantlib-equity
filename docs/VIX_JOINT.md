@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston and 3/2
+# Joint SPX + VIX calibration: Heston, 3/2 and 4/2
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -46,7 +46,13 @@ The optimizer is the bounded Levenberg–Marquardt scheme used by
 an outward bound are frozen. The Jacobian uses central differences with step
 1e−5 on the unit box.
 
-**Parallel Jacobian (opt-in).** The Jacobian's ten residual evaluations are
+**Validity edges.** When a difference point leaves the valid set, that
+coordinate uses a one-sided difference from the centre. This happens with the
+3/2 martingale condition, and with the 4/2 Feller and martingale conditions,
+which cut through the box. Before this fallback, one invalid point ended the
+fit.
+
+**Parallel Jacobian (opt-in).** The Jacobian's ten residual evaluations (14 for 4/2) are
 independent, and every pricer is `pure`. Built with OpenMP, they run in
 parallel:
 
@@ -183,6 +189,37 @@ against about 0.02 s for Heston. Sharing two of the three futures saves about
 3.5 minutes serially and 82 s with OpenMP on 8 cores. Those times were measured
 while other jobs were loading the machine.
 
+## The 4/2 model
+
+`fit_four_two_spx_vix` fits the seven 4/2 parameters (v0, κ, θ, σ, ρ, a, b) with
+the same optimizer. `four_two_spx_vix_residuals` evaluates the three blocks.
+The pricers are:
+
+- **SPX:** `four_two_price_strip`, tolerance 1e−9.
+- **Futures:** `four_two_vix_future`, shared with option strips as for 3/2.
+- **VIX options:** `four_two_vix_option_strip`.
+
+All parameters except ρ move on a log scale when their lower bounds are
+positive.
+
+```sh
+fpm run --profile release --flag "-fopenmp" vix_joint_fit -- four_two < fixtures/vix_joint_skewed_four_two.txt
+```
+
+Parameter lines take seven values. On the skewed market:
+
+| model, fit | SPX rmse | futures rmse | VIX-option rmse |
+|---|---|---|---|
+| Heston, joint | 7.1e−4 | 5.2e−3 | 0.0193 |
+| 3/2, joint | 1.8e−3 | 8.2e−3 | 0.0089 |
+| 4/2, joint | 2.0e−3 | 9.2e−3 | 0.0066 |
+
+The 4/2 fit has the lowest VIX-option error, but it is a 3/2 fit with a small
+Heston term (a = 0.029). It does not keep Heston's SPX fit. One ρ gives the
+two terms opposite leverage, and the generating Heston model breaks Feller,
+which the 4/2 model with b > 0 can't. See [FOUR_TWO.md](FOUR_TWO.md), which also
+explains why the start must be in the 3/2 basin.
+
 ## Verification
 
 `test/test_vix_joint.f90` checks:
@@ -200,6 +237,11 @@ while other jobs were loading the machine.
   (0.05, 15, 0.06, 6, −0.8). From (0.045, 13, 0.055, 5.4, −0.72), the joint
   fit recovers all five to 1e−8 relative in 6 iterations, with full rank. The
   test's bound is 1e−4.
+
+- **4/2 fit.** A small 4/2 market has the same layout, with truth (0.04, 3,
+  0.05, 0.4, −0.6, 0.9, 0.005). Residuals vanish there. From 2% off, the fit
+  reaches rmse 6e−15 in 8 iterations, at rank 6 of 7, so the test checks the
+  fit, not the parameters. A start that breaks Feller with b > 0 is rejected.
 
 The test's three Heston fits take about 1.5 s at -O2, with 10 residual evaluations
 per iteration for the central-difference Jacobian. They took about 14 s before

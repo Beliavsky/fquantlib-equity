@@ -72,6 +72,22 @@ t = 0 and t = 1.
 - **log Γ.** `complex_log_gamma` uses Stirling's series after shifting the real
   part to at least 15.
 
+`kummer_integral(a, c, w, shift, value, error, status)` is public: the 4/2
+model in [FOUR_TWO.md](FOUR_TWO.md) uses it with its own a, c and w. Two
+additions came with that, and neither changes a 3/2 value (the 702-point stress
+set still agrees with mpmath to 4.7e−14):
+
+- **End stretching.** When Re a < 0 or Re c < 1, the integrand is singular at
+  t = 0 or t = 1, like t^a or (1 − t)^{c−1}. The tanh-sinh map is then raised
+  to the power q = 1/(Re a + 1) or 1/Re c (at most 50), which makes the
+  singularity integrable to full accuracy. The logs of t, 1 − t and the
+  Jacobian enter the exponent directly, because t^q can underflow when the
+  integrand does not. With c = 0.037 that once returned NaN.
+- **Corners off the strip.** A saddle with Re t* outside (0, 1) and a small
+  imaginary part would run the path along a cut. The straight path 0 → ½ → 1
+  is used instead. Near-Feller 4/2 cases with complex a ≈ 0.025 needed this.
+  The 3/2 saddles, well off the real axis, are unaffected.
+
 **Option prices.** `three_halves_price_strip` prices one expiry by the Lewis
 formula:
 
@@ -99,8 +115,16 @@ c_s = ε²(1 − e^{−κθs})/(4κθ),   μ = e^{−κθs}/(2 v c_s),   n = 2κ
 **E[v_s | v].** `three_halves_expected_variance` evaluates the t-integral in
 one of two ways:
 
-- for μ ≥ n + 40, as the convergent series (1/μ) Σ_k (−n)_k/μ^k;
+- for μ ≥ max(n, 0) + 60, as the asymptotic series (1/μ) Σ_k (−n)_k/μ^k,
+  stopped at its smallest term;
 - otherwise, as a Poisson(μ) mixture summed outward from its mode.
+
+The series diverges, and its smallest term is about e^{−(μ − max(n, 0))}. The
+old switch at μ ≥ n + 40 was fine for the 3/2 model, where n = 2κ/ε² > 0. The
+4/2 model calls the same routine (`chi2_reciprocal_integral`) with n as low as
+−1, and at μ ≈ 39 the smallest term was 1e−16: the sum never met its 1e−17
+stopping test, its terms grew without bound, and the result was NaN. The 3/2
+stress set is unchanged by the new threshold (worst error 4.7e−14).
 
 **VIX²(v).** `three_halves_vix_squared` integrates over s with nested
 tanh-sinh, using the substitution s = expm1(r)/A with A = ε²v + κθ + 1/τ.

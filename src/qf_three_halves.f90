@@ -58,6 +58,7 @@ module qf_three_halves
     end type vix_table
 
     public :: three_halves_valid, three_halves_cf, three_halves_price, three_halves_price_strip
+    public :: kummer_integral, chi2_reciprocal_integral
     public :: complex_log_gamma
     public :: three_halves_expected_variance, three_halves_vix_squared, three_halves_vix_future
     public :: three_halves_vix_option, three_halves_vix_option_strip
@@ -119,35 +120,63 @@ contains
             status = qf_invalid
             return
         end if
-        call kummer_ratio(a, c, w, value, estimated_error, status)
+        call kummer_integral(a, c, cmplx(w, 0.0_dp, dp), log(cmplx(w, 0.0_dp, dp))*a - complex_log_gamma(a + 1), &
+            value, estimated_error, status)
     end subroutine three_halves_cf
 
-    ! w^a/Gamma(a+1) int_0^1 t^a exp(-w t) (1-t)^(c-1) (w (1-t) + c) dt
-    ! = Gamma(c+1)/Gamma(a+c+1) w^a M(a, a+c+1, -w),  Re a > -1, Re c > 0.
-    pure subroutine kummer_ratio(a, c, w, value, estimated_error, status)
-        complex(dp), intent(in) :: a, c
-        real(dp), intent(in) :: w
+    ! int_0^1 exp(a ln t - w t + (c-1) ln(1-t) + shift) (w (1-t) + c) dt
+    ! = exp(shift) Gamma(a+1) Gamma(c+1)/Gamma(a+c+1) M(a, a+c+1, -w),
+    ! Re a > -1, Re c > 0, any complex w. The caller picks shift so that the
+    ! result is O(1) (the stopping test is absolute below 1); the 3/2 model uses
+    ! shift = a ln w - log Gamma(a+1), which makes the result its CF.
+    pure subroutine kummer_integral(a, c, w, shift, value, estimated_error, status)
+        complex(dp), intent(in) :: a, c, w, shift
         complex(dp), intent(out) :: value
         real(dp), intent(out) :: estimated_error
         integer, intent(out) :: status
-        complex(dp) :: bq, disc, r1, r2, ts, shift, total, previous
-        real(dp) :: h
-        integer :: level, i, imax
+        complex(dp) :: bq, disc, qq, ts, total, previous
+        complex(dp) :: roots(2)
+        real(dp) :: h, q1, q2
+        integer :: level, i, imax, nroot
 
-        ! Saddle of t^a exp(-w t) (1-t)^(c-1): w t^2 - (w + a + c - 1) t + a = 0.
+        ! Saddle of t^a exp(-w t) (1-t)^(c-1): w t^2 - (w + a + c - 1) t + a = 0,
+        ! roots in the cancellation-free form q/w and a/q.
         bq = w + a + c - 1
         disc = sqrt(bq*bq - 4*w*a)
-        r1 = (bq - disc)/(2*w)
-        r2 = (bq + disc)/(2*w)
-        ts = r1
-        if (abs(r2 - 0.5_dp) < abs(r1 - 0.5_dp)) ts = r2
+        if (real(conjg(bq)*disc) < 0) disc = -disc
+        qq = 0.5_dp*(bq + disc)
+        nroot = 0
+        if (qq /= 0) then
+            nroot = nroot + 1
+            roots(nroot) = a/qq
+            if (w /= 0) then
+                nroot = nroot + 1
+                roots(nroot) = qq/w
+            end if
+        end if
+        ts = (0.5_dp, 0.0_dp)
+        if (nroot >= 1) then
+            ts = roots(1)
+            if (nroot == 2) then
+                if (abs(roots(2) - 0.5_dp) < abs(roots(1) - 0.5_dp)) ts = roots(2)
+            end if
+        end if
         ! Any path from 0 to 1 that avoids the cuts t <= 0 and t >= 1 gives the
         ! same integral. Two segments 0 -> t* -> 1 meet the real axis only at
         ! their ends when Im t* /= 0; a real corner must lie in (0, 1).
+        ! A corner outside the strip 0 < Re t < 1 but close to the real axis would
+        ! run the path along a cut, past t = 0 or t = 1 mid-segment; the straight
+        ! path is used instead. Corners well off the axis are kept.
         if (.not. (ieee_is_finite(real(ts)) .and. ieee_is_finite(aimag(ts)))) ts = (0.5_dp, 0.0_dp)
+        if (real(ts) <= 0 .or. real(ts) >= 1) then
+            if (abs(aimag(ts)) <= 0.25_dp*max(-real(ts), real(ts) - 1)) ts = (0.5_dp, 0.0_dp)
+        end if
         if (abs(aimag(ts)) <= 1.0e-12_dp*abs(ts)) ts = cmplx(min(1 - 1.0e-6_dp, max(1.0e-6_dp, real(ts))), 0.0_dp, dp)
-        shift = log(cmplx(w, 0.0_dp, dp))*a - complex_log_gamma(a + 1)
 
+        q1 = 1
+        q2 = 1
+        if (real(a) < 0) q1 = min(50.0_dp, 1/(real(a) + 1))
+        if (real(c) < 1) q2 = min(50.0_dp, 1/real(c))
         h = 0.5_dp
         imax = ceiling(4/h)
         total = 0
@@ -175,10 +204,14 @@ contains
         estimated_error = abs(total - previous)
         if (.not. (ieee_is_finite(real(value)) .and. ieee_is_finite(aimag(value)))) status = qf_no_convergence
     contains
-        ! Both segments at tanh-sinh abscissa k (without the factor h).
+        ! Both segments at tanh-sinh abscissa k (without the factor h). Near t = 0
+        ! the integrand goes like t^a and near t = 1 like (1-t)^(c-1); when those
+        ! are singular (Re a < 0, Re c < 1) the ends are stretched, t = ts lo^q1
+        ! and 1 - t = (1 - ts) hi^q2 with q1 = 1/(Re a + 1), q2 = 1/Re c, so
+        ! tanh-sinh sees a bounded integrand. Otherwise q = 1 and t = ts lo.
         pure complex(dp) function node(k)
             real(dp), intent(in) :: k
-            real(dp) :: s, lo, hi, wt
+            real(dp) :: s, lo, hi, wt, ll, lh, big, jac1, jac2, el, eh, oml, omh
             complex(dp) :: s1, s2
 
             s = 0.5_dp*pi*sinh(k)
@@ -187,12 +220,41 @@ contains
             wt = pi*cosh(k)*lo*hi
             node = 0
             if (wt <= 0) return
-            ! 0 -> ts: t = ts lo, 1 - t = (1 - ts) + ts hi.
-            s1 = segment(ts*lo, (1 - ts) + ts*hi)
-            ! ts -> 1: t = ts + (1 - ts) lo, 1 - t = (1 - ts) hi.
-            s2 = segment(ts + (1 - ts)*lo, (1 - ts)*hi)
+            if (q1 == 1 .and. q2 == 1) then
+                ! 0 -> ts: t = ts lo, 1 - t = (1 - ts) + ts hi.
+                s1 = segment(ts*lo, (1 - ts) + ts*hi)
+                ! ts -> 1: t = ts + (1 - ts) lo, 1 - t = (1 - ts) hi.
+                s2 = segment(ts + (1 - ts)*lo, (1 - ts)*hi)
+                node = wt*(ts*s1 + (1 - ts)*s2)
+                return
+            end if
+            ! ln lo and ln hi without cancellation.
+            big = log1p_(exp(-abs(2*s)))
+            ll = -(max(-2*s, 0.0_dp) + big)
+            lh = -(max(2*s, 0.0_dp) + big)
+            ! Logs of t, 1 - t and the Jacobians go straight into the exponent:
+            ! lo^q1 or hi^q2 may underflow where the product does not.
+            el = exp(q1*ll)
+            oml = -expm1_(q1*ll)
+            eh = exp(q2*lh)
+            omh = -expm1_(q2*lh)
+            jac1 = log(q1) + (q1 - 1)*ll
+            jac2 = log(q2) + (q2 - 1)*lh
+            s1 = stretched(ts*el, log(ts) + q1*ll, (1 - ts) + ts*oml, log((1 - ts) + ts*oml), jac1)
+            s2 = stretched(ts + (1 - ts)*omh, log(ts + (1 - ts)*omh), (1 - ts)*eh, log(1 - ts) + q2*lh, jac2)
             node = wt*(ts*s1 + (1 - ts)*s2)
         end function node
+
+        pure complex(dp) function stretched(t, logt, omt, logomt, logjac)
+            complex(dp), intent(in) :: t, logt, omt, logomt
+            real(dp), intent(in) :: logjac
+            complex(dp) :: e
+
+            stretched = 0
+            e = a*logt - w*t + (c - 1)*logomt + shift + logjac
+            if (real(e) < -740 .or. .not. ieee_is_finite(real(e))) return
+            stretched = exp(e)*(w*omt + c)
+        end function stretched
 
         pure complex(dp) function segment(t, omt)
             complex(dp), intent(in) :: t, omt
@@ -204,7 +266,7 @@ contains
             if (real(e) < -740) return
             segment = exp(e)*(w*omt + c)
         end function segment
-    end subroutine kummer_ratio
+    end subroutine kummer_integral
 
     ! log Gamma(z) for Re z > 0, up to a multiple of 2 pi i: Stirling's series
     ! after shifting Re z to at least 15.
@@ -423,7 +485,7 @@ contains
         kt = model%kappa*model%theta
         c = cir_scale(model, horizon)
         mu = exp(-kt*horizon)/(variance*2*c)
-        e = tail_integral(2*model%kappa/model%epsilon**2, mu)/(2*c)
+        e = chi2_reciprocal_integral(2*model%kappa/model%epsilon**2, mu)/(2*c)
     end function three_halves_expected_variance
 
     ! VIX_T^2 (points^2) given v_T = variance; horizon defaults to 30 days.
@@ -931,21 +993,28 @@ contains
         end function node
     end subroutine integrated_variance
 
-    ! int_0^1 t^n exp(-mu (1 - t)) dt for n >= 0, mu >= 0. For mu >= n + 40 the
+    ! int_0^1 t^n exp(-mu (1 - t)) dt for n > -1, mu >= 0; E[1/Y] = half of it
+    ! for Y noncentral chi-square with 2n + 4 degrees of freedom and
+    ! noncentrality 2 mu. For mu >= n + 40 the
     ! expansion (1/mu) sum_k (-n)_k / mu^k (from (1 - s/mu)^n, s = mu (1 - t))
     ! has decreasing terms and an exp(-mu) remainder; otherwise the Poisson(mu)
     ! mixture sum_j P(j) / (n + 1 + j) is summed outward from its mode.
-    pure real(dp) function tail_integral(n, mu) result(j_value)
+    pure real(dp) function chi2_reciprocal_integral(n, mu) result(j_value)
         real(dp), intent(in) :: n, mu
         real(dp) :: t, s, w0, w, term
         integer :: k, jm, j
 
-        if (mu >= n + 40) then
+        ! The asymptotic series diverges: its smallest term, near k = mu - n, is
+        ! about exp(-(mu - max(n, 0))). Past mu = max(n, 0) + 60 that is far below
+        ! rounding; the sum also stops if the terms start to grow.
+        if (mu >= max(n, 0.0_dp) + 60) then
             t = 1
             s = 1
             k = 0
             do
-                t = t*(k - n)/mu
+                term = t*(k - n)/mu
+                if (k > n .and. abs(term) > abs(t)) exit
+                t = term
                 k = k + 1
                 s = s + t
                 if (abs(t) <= 1.0e-17_dp*abs(s) .and. k > n) exit
@@ -978,7 +1047,19 @@ contains
             if (term <= 1.0e-18_dp*s) exit
         end do
         j_value = s
-    end function tail_integral
+    end function chi2_reciprocal_integral
+
+    pure real(dp) function log1p_(x)
+        real(dp), intent(in) :: x
+        real(dp) :: u
+
+        u = 1 + x
+        if (u == 1) then
+            log1p_ = x
+        else
+            log1p_ = log(u)*x/(u - 1)
+        end if
+    end function log1p_
 
     pure real(dp) function expm1_(x)
         real(dp), intent(in) :: x

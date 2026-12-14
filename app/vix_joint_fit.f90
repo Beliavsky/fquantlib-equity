@@ -1,12 +1,12 @@
-! Joint SPX + VIX calibration diagnostic, Heston (default) or 3/2
-! (argument three_halves). Input:
+! Joint SPX + VIX calibration diagnostic, Heston (default), 3/2 (argument
+! three_halves) or 4/2 (argument four_two). Input:
 !   spx n           then per slice: spot maturity rate dividend_yield nstrikes,
 !                   rows: side(1 call, -1 put) strike premium
 !   vix_futures n   then n rows: maturity price
 !   vix_options n   then per slice: maturity rate futures nstrikes,
 !                   rows: side strike premium
-!   start v0 kappa theta sigma rho      (3/2: epsilon in place of sigma)
-!   lower v0 kappa theta sigma rho
+!   start v0 kappa theta sigma rho      (3/2: epsilon in place of sigma;
+!   lower v0 kappa theta sigma rho       4/2: then a b, seven values)
 !   upper v0 kappa theta sigma rho
 !   weights spx futures options
 ! Fits SPX alone (weights 1 0 0) and with the given weights, then prints both
@@ -22,17 +22,20 @@ program vix_joint_fit
     use qf_three_halves, only: three_halves_parameters, three_halves_result, three_halves_price_strip, &
         three_halves_vix_future_result, three_halves_vix_future, three_halves_vix_option_result, &
         three_halves_vix_option_strip
+    use qf_four_two, only: four_two_parameters, four_two_result, four_two_price_strip, four_two_vix_future_result, &
+        four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, &
-        three_halves_joint_fit_result, fit_three_halves_spx_vix
+        three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix
     implicit none
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
     real(dp), allocatable :: fut_t(:), fut_p(:)
-    real(dp) :: start(5), lower(5), upper(5), fitted(5,2), blocks(3,2)
+    real(dp) :: start(7), lower(7), upper(7), fitted(7,2), blocks(3,2)
     type(vix_joint_fit_result) :: hfit
     type(three_halves_joint_fit_result) :: tfit
-    integer :: fit_status(2), fit_iterations(2)
-    logical :: fit_bound(2), three_halves
+    type(four_two_joint_fit_result) :: ffit
+    integer :: fit_status(2), fit_iterations(2), npar
+    logical :: fit_bound(2), three_halves, four_two
     real(dp) :: weights(3)
     character(len=16) :: word, mode
     integer :: n, m, i, j, io, k
@@ -67,8 +70,15 @@ program vix_joint_fit
     end do
     mode = 'heston'
     if (command_argument_count() >= 1) call get_command_argument(1, mode)
-    if (mode /= 'heston' .and. mode /= 'three_halves') error stop 'usage: vix_joint_fit [heston|three_halves] < input'
+    if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two') &
+        error stop 'usage: vix_joint_fit [heston|three_halves|four_two] < input'
     three_halves = mode == 'three_halves'
+    four_two = mode == 'four_two'
+    npar = merge(7, 5, four_two)
+    start = 0
+    lower = 0
+    upper = 0
+    fitted = 0
     call model_line('start', start)
     call model_line('lower', lower)
     call model_line('upper', upper)
@@ -76,10 +86,19 @@ program vix_joint_fit
     if (io /= 0 .or. word /= 'weights') error stop 'expected: weights spx futures options'
 
     do k = 1, 2
-        if (three_halves) then
+        if (four_two) then
+            ffit = fit_four_two_spx_vix(spx, fut_t, fut_p, vix, fp(start), fp(lower), fp(upper), &
+                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            fitted(:,k) = [ffit%model%v0, ffit%model%kappa, ffit%model%theta, ffit%model%sigma, ffit%model%rho, &
+                ffit%model%a, ffit%model%b]
+            blocks(:,k) = [ffit%spx_rmse, ffit%futures_rmse, ffit%options_rmse]
+            fit_status(k) = ffit%status
+            fit_iterations(k) = ffit%iterations
+            fit_bound(k) = ffit%at_bound
+        else if (three_halves) then
             tfit = fit_three_halves_spx_vix(spx, fut_t, fut_p, vix, th(start), th(lower), th(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
-            fitted(:,k) = [tfit%model%v0, tfit%model%kappa, tfit%model%theta, tfit%model%epsilon, tfit%model%rho]
+            fitted(1:5,k) = [tfit%model%v0, tfit%model%kappa, tfit%model%theta, tfit%model%epsilon, tfit%model%rho]
             blocks(:,k) = [tfit%spx_rmse, tfit%futures_rmse, tfit%options_rmse]
             fit_status(k) = tfit%status
             fit_iterations(k) = tfit%iterations
@@ -87,7 +106,7 @@ program vix_joint_fit
         else
             hfit = fit_heston_spx_vix(spx, fut_t, fut_p, vix, hp(start), hp(lower), hp(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
-            fitted(:,k) = [hfit%model%v0, hfit%model%kappa, hfit%model%theta, hfit%model%sigma, hfit%model%rho]
+            fitted(1:5,k) = [hfit%model%v0, hfit%model%kappa, hfit%model%theta, hfit%model%sigma, hfit%model%rho]
             blocks(:,k) = [hfit%spx_rmse, hfit%futures_rmse, hfit%options_rmse]
             fit_status(k) = hfit%status
             fit_iterations(k) = hfit%iterations
@@ -95,7 +114,10 @@ program vix_joint_fit
         end if
     end do
 
-    if (three_halves) then
+    if (four_two) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,a,b,spx_rmse,' &
+            //'futures_rmse,options_rmse'
+    else if (three_halves) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,epsilon,rho,spx_rmse,futures_rmse,' &
             //'options_rmse'
     else
@@ -118,20 +140,26 @@ contains
 
     subroutine model_line(name, p)
         character(*), intent(in) :: name
-        real(dp), intent(out) :: p(5)
+        real(dp), intent(inout) :: p(:)
 
-        read(input_unit, *, iostat=io) word, p
-        if (io /= 0 .or. word /= name) error stop 'expected: start/lower/upper v0 kappa theta sigma rho'
+        read(input_unit, *, iostat=io) word, p(1:npar)
+        if (io /= 0 .or. word /= name) error stop 'expected: start/lower/upper v0 kappa theta sigma rho [a b]'
     end subroutine model_line
 
+    pure type(four_two_parameters) function fp(x)
+        real(dp), intent(in) :: x(7)
+
+        fp = four_two_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+    end function fp
+
     pure type(heston_parameters) function hp(x)
-        real(dp), intent(in) :: x(5)
+        real(dp), intent(in) :: x(:)
 
         hp = heston_parameters(x(1), x(2), x(3), x(4), x(5))
     end function hp
 
     pure type(three_halves_parameters) function th(x)
-        real(dp), intent(in) :: x(5)
+        real(dp), intent(in) :: x(:)
 
         th = three_halves_parameters(x(1), x(2), x(3), x(4), x(5))
     end function th
@@ -140,17 +168,20 @@ contains
         character(*), intent(in) :: name
         integer, intent(in) :: kk
 
-        write(output_unit, '(a,",",i0,",",i0,",",l1,8(",",es15.7e3))') name, fit_status(kk), fit_iterations(kk), &
-            fit_bound(kk), fitted(:,kk), blocks(:,kk)
+        write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3))') name, fit_status(kk), fit_iterations(kk), &
+            fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
     end subroutine summary
 
     subroutine instruments()
         type(heston_result), allocatable :: h(:)
         type(three_halves_result), allocatable :: t(:)
+        type(four_two_result), allocatable :: f(:)
         type(heston_vix_future_result) :: hf
         type(three_halves_vix_future_result) :: tf
+        type(four_two_vix_future_result) :: ff
         type(heston_vix_option_result), allocatable :: ho(:)
         type(three_halves_vix_option_result), allocatable :: to(:)
+        type(four_two_vix_option_result), allocatable :: fo(:)
         real(dp), allocatable :: price(:,:), futures(:,:)
         real(dp) :: fprice(2)
         type(iv_result) :: iv(3)
@@ -158,9 +189,13 @@ contains
 
         do i = 1, size(spx)
             m = size(spx(i)%strike)
-            allocate(price(m, 2), h(m), t(m))
+            allocate(price(m, 2), h(m), t(m), f(m))
             do kk = 1, 2
-                if (three_halves) then
+                if (four_two) then
+                    call four_two_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
+                        spx(i)%rate, spx(i)%dividend_yield, fp(fitted(:,kk)), f, calls)
+                    price(:,kk) = f%price
+                else if (three_halves) then
                     call three_halves_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, th(fitted(:,kk)), t, calls)
                     price(:,kk) = t%price
@@ -174,11 +209,14 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,4(",",es15.7e3),",,,")') 'spx', spx(i)%maturity, &
                     spx(i)%side(j), spx(i)%strike(j), spx(i)%price(j), price(j,:)
             end do
-            deallocate(price, h, t)
+            deallocate(price, h, t, f)
         end do
         do i = 1, size(fut_t)
             do kk = 1, 2
-                if (three_halves) then
+                if (four_two) then
+                    ff = four_two_vix_future(fp(fitted(:,kk)), fut_t(i))
+                    fprice(kk) = ff%price
+                else if (three_halves) then
                     tf = three_halves_vix_future(th(fitted(:,kk)), fut_t(i))
                     fprice(kk) = tf%price
                 else
@@ -191,9 +229,14 @@ contains
         end do
         do i = 1, size(vix)
             m = size(vix(i)%strike)
-            allocate(price(m, 2), futures(m, 2), ho(m), to(m))
+            allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m))
             do kk = 1, 2
-                if (three_halves) then
+                if (four_two) then
+                    call four_two_vix_option_strip(vix(i)%side, fp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
+                        vix(i)%rate, fo)
+                    price(:,kk) = fo%price
+                    futures(:,kk) = fo%futures
+                else if (three_halves) then
                     call three_halves_vix_option_strip(vix(i)%side, th(fitted(:,kk)), vix(i)%strike, &
                         vix(i)%maturity, vix(i)%rate, to)
                     price(:,kk) = to%price
@@ -216,7 +259,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,7(",",es15.7e3))') 'vix_option', vix(i)%maturity, &
                     vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), price(j,:), iv%vol
             end do
-            deallocate(price, futures, ho, to)
+            deallocate(price, futures, ho, to, fo)
         end do
     end subroutine instruments
 end program vix_joint_fit

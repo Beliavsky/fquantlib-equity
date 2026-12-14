@@ -180,7 +180,8 @@ dynamics on the VIX future itself.
 together, and measures how far the smile slopes the wrong way.
 
 The 3/2 model in [THREE_HALVES.md](THREE_HALVES.md) produces an upward VIX
-smile while still pricing SPX options.
+smile while still pricing SPX options. The 4/2 model in [FOUR_TWO.md](FOUR_TWO.md) adds a Heston
+term to it.
 
 Not to be confused with `vix_option_heston` in `qf_vix_options`, which models
 the future, not SPX variance.
