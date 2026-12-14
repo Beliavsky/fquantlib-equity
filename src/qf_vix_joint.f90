@@ -123,7 +123,7 @@ contains
             end do
             if (.not. accepted) then
                 ! No descent step left: a minimum to working precision, or the fit is
-                ! down to the pricers' noise (COS at 1e-8 moves prices ~1e-11 of spot).
+                ! down to the pricers' noise (COS prices move by ~1e-11 of spot).
                 converged = maxval(abs(projected)) < 1.0e-6_dp*sqrt(max(2*cost*maxval(abs(normal)), tiny(1.0_dp))) &
                     .or. sqrt(2*cost/n) < 1.0e-9_dp
                 exit
@@ -208,10 +208,9 @@ contains
         do i = 1, size(spx)
             m = size(spx(i)%strike)
             allocate(values(m))
-            ! COS tolerance 1e-8: tighter requests can need ~50000 terms at strongly
-            ! negative rho and short maturity, while 1e-8 stays within ~3e-11 of spot.
+            ! COS tolerance 1e-9, as in qf_heston_calibration.
             call heston_cos_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, spx(i)%rate, &
-                spx(i)%dividend_yield, model, values, ne, nf, 1.0e-8_dp)
+                spx(i)%dividend_yield, model, values, ne, nf, 1.0e-9_dp)
             if (any(values%status /= qf_ok)) call heston_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, &
                 spx(i)%maturity, spx(i)%rate, spx(i)%dividend_yield, model, values, ne, nf, 1.0e-11_dp)
             if (any(values%status /= qf_ok)) return

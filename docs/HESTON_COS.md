@@ -35,10 +35,17 @@ pricer or calibrator.
 
 The optional `tolerance` defaults to `1e-9` of the larger discounted
 spot-forward or strike notional, not of the option premium. Optional
-`terms` (default 256, range 16–4096) is the maximum number of terms per
-domain including the constant coefficient. Optional `width` (default 16,
-range 8–40) scales the standard deviation of log return to set the interval
-half-width. The algorithm shares the characteristic function and its phase
+`terms` (default 1024, range 16–4096) is the maximum number of terms per
+domain including the constant coefficient. The series stops earlier once its
+envelope settles, so a larger cap costs nothing where COS converges. Optional
+`width` (default 16, range 8–40) scales the standard deviation of log return
+to set the interval half-width.
+
+Contracts that the first interval does not resolve get one COS retry before
+the Fourier fallback. The retry doubles the width (capped at 40) and the term
+cap (capped at 4096). Heavy-tailed models, with large σ, strongly negative ρ
+and slow mean reversion, usually need it: the log-return variance alone sets
+too narrow an interval for them, so the two checked widths disagree. The algorithm shares the characteristic function and its phase
 across strikes, reuses adjacent matching strikes, and rotates payoff phases
 with periodic re-anchoring. It uses a second interval and monitors the
 magnitude of the last frequency blocks. These checks are **diagnostics, not
@@ -74,6 +81,36 @@ printing are excluded. Both model parameters and repeated strikes
 matter, so speed ratios are not guarantees. In the steep two-year
 case all COS quotes fell back; in the one-day wide strip the outlying
 strikes fell back. The incumbent is still the default.
+
+The CSV predates the 1024-term default and the wider-interval retry. The
+scenarios were rerun against QuantLib's C++ `AnalyticHestonEngine` (1.45-dev,
+tolerance 1e−11), without the Python bindings:
+
+| scenario | fallbacks before | fallbacks after | COS error before | COS error after | QuantLib COS error |
+|---|---|---|---|---|---|
+| typical_one_year | 0 | 0 | 4.3e−10 | 4.3e−10 | 3.0e−10 |
+| otm_one_year | 0 | 0 | 4.3e−10 | 4.3e−10 | 3.0e−10 |
+| benign_quarter | 0 | 0 | 1.4e−12 | 1.4e−12 | 4.9e−14 |
+| typical_one_week | 0 | 0 | 4.0e−12 | 4.0e−12 | 2.0e−14 |
+| typical_three_years | 0 | 0 | 3.4e−10 | 3.4e−10 | 9.1e−11 |
+| steep_long | 162 of 162 | 0 | 2.6e−13 (all Fourier) | 1.3e−8 | 1.2e−3 |
+| one_day_far_wings | 10 of 18 | 8 | 6.7e−14 | 8.6e−12 | 2.5e−14 |
+
+Errors are the maximum absolute difference per share. Every price is within
+1e−9 of discounted notional, plus 2e−9. The ordinary strips are unchanged,
+evaluation for evaluation.
+
+In the steep strip, COS used to send every option to Fourier. It now prices
+them all itself, in 3,584 characteristic-function evaluations instead of
+49,918: about 3 ms per strip instead of 250 ms.
+
+To rerun:
+
+```sh
+g++ -O2 -std=c++17 -I$QL -I$QL/build -I$BOOST tools/heston_analytic_oracle.cpp \
+    $QL/build/ql/libQuantLib.a -o heston_analytic_oracle
+python tools/check_heston_cos_cpp.py OLD_HESTON_COS_STRIP NEW_HESTON_COS_STRIP ./heston_analytic_oracle
+```
 
 On this Linux run, COS was roughly 1.5–3.3 times as fast on four
 ordinary mixed put/call strips. The out-of-the-money-only one-year

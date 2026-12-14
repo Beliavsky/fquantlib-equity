@@ -931,7 +931,7 @@ contains
         real(dp), allocatable :: m(:), tv(:), narrow(:), unique_m(:)
         type(heston_result), allocatable :: retry(:)
         real(dp) :: nan,tol,l,df,fwd,mean,variance,h,w,notional,normalized,err,e1,e2
-        integer :: n,ns,j,i,k,ret,n1,n2,nu,row
+        integer :: n,ns,j,i,k,ret,n1,n2,nu,row,attempt
         integer(int64) :: other_evals
         nan=ieee_value(0.0_dp,ieee_quiet_nan)
         out=heston_result(nan,nan,qf_invalid,0)
@@ -940,7 +940,7 @@ contains
         if (size(side)/=size(strike).or.size(out)/=size(strike)) return
         tol=1.e-9_dp
         l=16
-        n=256
+        n=1024
         if (present(tolerance)) tol=tolerance
         if (present(width)) l=width
         if (present(terms)) n=terms
@@ -957,53 +957,65 @@ contains
         fwd=spot*exp((rate-dividend_yield)*maturity)
         mean=-0.5_dp*terminal_variance(maturity,model)
         variance=cos_log_variance(maturity,model)
-        if (ieee_is_finite(variance)) then
-            if (variance>0) then
-                h=l*sqrt(variance)
-                w=0.9375_dp*h
-                ! Compare two integration domains. Never return just intrinsic when
-                ! a kink is outside the retained domain, as the upstream shortcut does.
-                m=log(fwd/strike(ix))
-                recover=pack(ix,abs(m+mean)<0.95_dp*w)
-                if (size(recover)>0.and.h>1.e-100_dp) then
-                    m=log(fwd/strike(recover))
-                    allocate(rows(size(recover)),unique_m(size(recover)))
-                    nu=1
-                    unique_m(1)=m(1)
-                    rows(1)=1
-                    do j=2,size(recover)
-                        if (m(j)/=unique_m(nu)) then
-                            nu=nu+1
-                            unique_m(nu)=m(j)
-                        end if
-                        rows(j)=nu
-                    end do
-                    allocate(tv(nu),narrow(nu))
-                    ns=max(16,15*n/16)
-                    call cos_put_strip(unique_m(:nu),mean,h,maturity,model,n,tol,tv,e1,n1)
-                    call cos_put_strip(unique_m(:nu),mean,w,maturity,model,ns,tol,narrow,e2,n2)
-                    evaluations=n1+n2
-                    do j=1,size(recover)
-                        i=recover(j)
-                        row=rows(j)
-                        ! The series is a put in units of discounted strike.
-                        ! Convert to time value before restoring the chosen side.
-                        notional=max(fwd,strike(i))
-                        if (.not.all(ieee_is_finite([tv(row),narrow(row)]))) cycle
-                        normalized=tv(row)*strike(i)/notional-max((strike(i)-fwd)/notional,0.0_dp)
-                        err=(abs(tv(row)-narrow(row))+e1+e2)*strike(i)/notional+64*epsilon(1.0_dp)
-                        if (.not.all(ieee_is_finite([normalized,err]))) cycle
-                        if (err>tol.or.normalized< -err.or.normalized>min(fwd,strike(i))/notional+err) cycle
-                        ! A numerically unresolved positive tail belongs to the fallback.
-                        if (normalized<=err.and.abs(m(j))>0.5_dp*w) cycle
-                        out(i)%price=df*(notional*max(normalized,0.0_dp) &
-                                       +max(real(side(i),dp)*(fwd-strike(i)),0.0_dp))
-                        out(i)%estimated_error=df*notional*err
-                        out(i)%status=qf_ok
-                    end do
+        ! Heavy tails (large sigma, slow mean reversion) can defeat the first
+        ! interval, so contracts it does not resolve get one retry with twice
+        ! the width and term cap before the Fourier fallback.
+        do attempt=1,2
+            if (attempt==2) then
+                ix=pack(ix,out(ix)%status/=qf_ok)
+                if (size(ix)==0.or.l>=40) exit
+                l=min(40.0_dp,2*l)
+                n=min(4096,2*n)
+            end if
+            if (allocated(rows)) deallocate(rows,unique_m,tv,narrow)
+            if (ieee_is_finite(variance)) then
+                if (variance>0) then
+                    h=l*sqrt(variance)
+                    w=0.9375_dp*h
+                    ! Compare two integration domains. Never return just intrinsic when
+                    ! a kink is outside the retained domain, as the upstream shortcut does.
+                    m=log(fwd/strike(ix))
+                    recover=pack(ix,abs(m+mean)<0.95_dp*w)
+                    if (size(recover)>0.and.h>1.e-100_dp) then
+                        m=log(fwd/strike(recover))
+                        allocate(rows(size(recover)),unique_m(size(recover)))
+                        nu=1
+                        unique_m(1)=m(1)
+                        rows(1)=1
+                        do j=2,size(recover)
+                            if (m(j)/=unique_m(nu)) then
+                                nu=nu+1
+                                unique_m(nu)=m(j)
+                            end if
+                            rows(j)=nu
+                        end do
+                        allocate(tv(nu),narrow(nu))
+                        ns=max(16,15*n/16)
+                        call cos_put_strip(unique_m(:nu),mean,h,maturity,model,n,tol,tv,e1,n1)
+                        call cos_put_strip(unique_m(:nu),mean,w,maturity,model,ns,tol,narrow,e2,n2)
+                        evaluations=evaluations+n1+n2
+                        do j=1,size(recover)
+                            i=recover(j)
+                            row=rows(j)
+                            ! The series is a put in units of discounted strike.
+                            ! Convert to time value before restoring the chosen side.
+                            notional=max(fwd,strike(i))
+                            if (.not.all(ieee_is_finite([tv(row),narrow(row)]))) cycle
+                            normalized=tv(row)*strike(i)/notional-max((strike(i)-fwd)/notional,0.0_dp)
+                            err=(abs(tv(row)-narrow(row))+e1+e2)*strike(i)/notional+64*epsilon(1.0_dp)
+                            if (.not.all(ieee_is_finite([normalized,err]))) cycle
+                            if (err>tol.or.normalized< -err.or.normalized>min(fwd,strike(i))/notional+err) cycle
+                            ! A numerically unresolved positive tail belongs to the fallback.
+                            if (normalized<=err.and.abs(m(j))>0.5_dp*w) cycle
+                            out(i)%price=df*(notional*max(normalized,0.0_dp) &
+                                           +max(real(side(i),dp)*(fwd-strike(i)),0.0_dp))
+                            out(i)%estimated_error=df*notional*err
+                            out(i)%status=qf_ok
+                        end do
+                    end if
                 end if
             end if
-        end if
+        end do
         recover=pack(ix,out(ix)%status/=qf_ok)
         fallbacks=size(recover)
         if (fallbacks>0) then

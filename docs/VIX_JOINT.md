@@ -46,10 +46,7 @@ The optimizer is the bounded Levenberg–Marquardt scheme used by
 an outward bound are frozen. The Jacobian uses central differences with step
 1e−5 on the unit box.
 
-SPX COS pricing uses tolerance 1e−8. At strongly negative ρ and short
-maturities, the COS term count doesn't settle at 1e−9 or 1e−10 until about
-50,000 terms, which costs 0.2 s per slice. At 1e−8 it uses 450–800 terms and
-stays within 3e−11 of spot of the Fourier price. For the same reason, the fit
+SPX COS pricing uses tolerance 1e−9, as in `qf_heston_calibration`. The fit
 also counts as converged when no step lowers the objective and the RMSE is
 below 1e−9, the pricers' noise level.
 
@@ -72,10 +69,10 @@ The fixture is a synthetic market:
 
 | fit | v0 | κ | θ | σ | ρ | SPX rmse | futures rmse | VIX-option rmse |
 |---|---|---|---|---|---|---|---|---|
-| SPX only | 0.0500 | 2.50 | 0.0450 | 0.700 | −0.700 | 6e−11 | 7e−9 | 0.042 |
+| SPX only | 0.0500 | 2.50 | 0.0450 | 0.700 | −0.700 | 1e−11 | 4e−10 | 0.042 |
 | joint | 0.0518 | 4.71 | 0.0384 | 0.592 | −0.867 | 7.1e−4 | 5.2e−3 | 0.019 |
 
-Fitting SPX alone recovers the generating model to about 1e−7, and the VIX futures
+Fitting SPX alone recovers the generating model to about 1e−8, and the VIX futures
 match too. The VIX options are off by 4.2% of the futures price. The joint fit
 halves that error but distorts SPX (7.1e−4 of spot) and the futures (0.5%). It
 still cannot match the VIX smile's *shape*. At T = 0.05 the implied
@@ -104,6 +101,7 @@ prices under Heston.
 - **Input checks.** All-zero weights and mismatched futures arrays are
   rejected.
 
-The test's three fits take about 2 s at -O2, with 10 residual evaluations per
-iteration for the central-difference Jacobian. They took about 14 s before the
-faster VIX option pricing and the COS tolerance change.
+The test's three fits take about 1.5 s at -O2, with 10 residual evaluations
+per iteration for the central-difference Jacobian. They took about 14 s before
+the faster VIX option pricing and the COS term-cap fix (see
+[HESTON_COS.md](HESTON_COS.md)).
