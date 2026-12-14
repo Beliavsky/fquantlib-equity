@@ -55,7 +55,7 @@ module qf_vix_joint
 contains
     ! weights = [spx, futures, options] multiply each block's residuals; a zero
     ! weight leaves that market out of the fit but it is still reported.
-    pure function fit_heston_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+    function fit_heston_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
             max_iterations) result(out)
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
@@ -88,7 +88,7 @@ contains
     ! The same fit for the 3/2 model. Bounds: v0 and epsilon positive, kappa
     ! and theta non-negative, |rho| < 1; parameter sets that break the
     ! martingale condition are rejected as trial steps.
-    pure function fit_three_halves_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, &
+    function fit_three_halves_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, &
             weights, max_iterations) result(out)
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
@@ -123,7 +123,7 @@ contains
     ! Bounded Levenberg-Marquardt on the unit box x = (theta - lo)/(hi - lo),
     ! as in qf_heston_calibration: projected steps at the bounds, lambda x8 on a
     ! rejected trial and x0.25 on an accepted one, central-difference Jacobian.
-    pure subroutine fit_core(kind, spx, futures_maturity, futures_price, vix, start, lo, hi, weights, limit, &
+    subroutine fit_core(kind, spx, futures_maturity, futures_price, vix, start, lo, hi, weights, limit, &
             xfit, rmse, blocks, status, iterations, rank, evaluations, at_bound)
         integer, intent(in) :: kind, limit
         type(heston_price_slice), intent(in) :: spx(:)
@@ -132,11 +132,11 @@ contains
         real(dp), intent(out) :: xfit(np), rmse, blocks(3)
         integer, intent(out) :: status, iterations, rank, evaluations
         logical, intent(out) :: at_bound
-        real(dp) :: width(np), x(np), z(np), gradient(np), projected(np), delta(np)
+        real(dp) :: width(np), base(np), x(np), z(np), gradient(np), projected(np), delta(np)
         real(dp) :: a(np,np), normal(np,np), cost, trial_cost, lambda
         real(dp), allocatable :: r(:), rnew(:), jac(:,:)
         integer :: n, i, j, trial
-        logical :: ok, accepted, converged
+        logical :: ok, accepted, converged, logscale(np)
 
         xfit = ieee_value(0.0_dp, ieee_quiet_nan)
         rmse = xfit(1)
@@ -153,12 +153,25 @@ contains
         if (limit < 1 .or. limit > 1000) return
         n = row_count(spx, futures_maturity, vix)
         if (n < np) return
-        width = hi - lo
-        x = (start - lo)/width
+        ! The 3/2 fit moves v0, kappa, theta and epsilon on a log scale (when their
+        ! lower bounds are positive): the data mostly fix kappa*theta, and that
+        ! valley is a straight line in (ln kappa, ln theta).
+        logscale = .false.
+        if (kind == three_halves_kind) logscale(1:4) = lo(1:4) > 0
+        where (logscale)
+            base = log(lo)
+            width = log(hi) - log(lo)
+            x = (log(start) - base)/width
+        elsewhere
+            base = lo
+            width = hi - lo
+            x = (start - lo)/width
+        end where
+        x = min(1.0_dp, max(0.0_dp, x))
         allocate(r(n), rnew(n), jac(n, np))
 
         status = qf_no_convergence
-        call residuals(lo + width*x, r, blocks, ok, evaluations)
+        call residuals(param(x), r, blocks, ok, evaluations)
         if (.not. ok) return
         cost = 0.5_dp*dot_product(r, r)
         lambda = 1.0e-3_dp
@@ -194,7 +207,7 @@ contains
                 if (ok) then
                     z = min(1.0_dp, max(0.0_dp, x + delta))
                     if (any(z /= x)) then
-                        call residuals(lo + width*z, rnew, blocks, ok, evaluations)
+                        call residuals(param(z), rnew, blocks, ok, evaluations)
                         if (ok) then
                             trial_cost = 0.5_dp*dot_product(rnew, rnew)
                             if (trial_cost < cost) then
@@ -219,7 +232,7 @@ contains
             cost = trial_cost
             lambda = max(1.0e-12_dp, lambda*0.25_dp)
         end do
-        xfit = lo + width*x
+        xfit = param(x)
         call residuals(xfit, r, blocks, ok, evaluations)
         rmse = sqrt(2*cost/n)
         at_bound = any(x <= 1.0e-8_dp .or. x >= 1 - 1.0e-8_dp)
@@ -230,6 +243,18 @@ contains
             if (rank < np) status = qf_ill_conditioned
         end if
     contains
+        ! Unit-box coordinates to model parameters; bounds map exactly.
+        pure function param(u) result(theta)
+            real(dp), intent(in) :: u(np)
+            real(dp) :: theta(np)
+
+            where (logscale)
+                theta = min(hi, max(lo, exp(base + width*u)))
+            elsewhere
+                theta = base + width*u
+            end where
+        end function param
+
         pure subroutine residuals(theta, res, block_rmse, success, calls)
             real(dp), intent(in) :: theta(np)
             real(dp), intent(out) :: res(:), block_rmse(3)
@@ -241,25 +266,37 @@ contains
                 block_rmse, success)
         end subroutine residuals
 
-        ! Central differences on the unit box (one-sided at a bound).
-        pure subroutine jacobian(xc, rc, jc, success, calls)
+        ! Central differences on the unit box (one-sided at a bound). The 2*np
+        ! residual evaluations are independent; built with OpenMP they run in
+        ! parallel (every pricer is pure).
+        subroutine jacobian(xc, rc, jc, success, calls)
             real(dp), intent(in) :: xc(np), rc(:)
             real(dp), intent(out) :: jc(:,:)
             logical, intent(out) :: success
             integer, intent(inout) :: calls
-            real(dp) :: zp(np), zm(np), yp(size(rc)), ym(size(rc)), b3(3)
-            integer :: k
+            real(dp) :: points(np, 2*np), b3(3)
+            real(dp), allocatable :: y(:,:)
+            logical :: good(2*np)
+            integer :: k, count
 
             do k = 1, np
-                zp = xc
-                zm = xc
-                zp(k) = min(1.0_dp, xc(k) + 1.0e-5_dp)
-                zm(k) = max(0.0_dp, xc(k) - 1.0e-5_dp)
-                call residuals(lo + width*zp, yp, b3, success, calls)
-                if (.not. success) return
-                call residuals(lo + width*zm, ym, b3, success, calls)
-                if (.not. success) return
-                jc(:,k) = (yp - ym)/(zp(k) - zm(k))
+                points(:,k) = xc
+                points(:,np+k) = xc
+                points(k,k) = min(1.0_dp, xc(k) + 1.0e-5_dp)
+                points(k,np+k) = max(0.0_dp, xc(k) - 1.0e-5_dp)
+            end do
+            allocate(y(size(rc), 2*np))
+            !$omp parallel do schedule(dynamic) private(b3, count)
+            do k = 1, 2*np
+                count = 0
+                call residuals(param(points(:,k)), y(:,k), b3, good(k), count)
+            end do
+            !$omp end parallel do
+            calls = calls + 2*np
+            success = all(good)
+            if (.not. success) return
+            do k = 1, np
+                jc(:,k) = (y(:,k) - y(:,np+k))/(points(k,k) - points(k,np+k))
             end do
         end subroutine jacobian
     end subroutine fit_core
@@ -303,7 +340,7 @@ contains
         logical, intent(out) :: ok
         type(heston_parameters) :: hm
         type(three_halves_parameters) :: tm
-        real(dp), allocatable :: price(:)
+        real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
         integer :: i, j, m, off, counts(3)
         logical :: good
@@ -334,8 +371,34 @@ contains
             off = off + m
             deallocate(price)
         end do
+        ! VIX options first: under 3/2 each option strip also returns its expiry's
+        ! futures price, from the same VIX table, so a future on a quoted option
+        ! expiry costs nothing extra. Residual rows keep their order.
+        allocate(slice_future(size(vix)))
+        slice_future = ieee_value(0.0_dp, ieee_quiet_nan)
+        allocate(vix_res(sum([(size(vix(i)%strike), i = 1, size(vix))])))
+        j = 0
+        do i = 1, size(vix)
+            m = size(vix(i)%strike)
+            allocate(price(m))
+            call vix_prices(vix(i), price, slice_future(i), good)
+            if (.not. good) return
+            vix_res(j+1:j+m) = (price - vix(i)%price)/vix(i)%futures
+            deallocate(price)
+            j = j + m
+        end do
         do i = 1, size(futures_maturity)
-            call futures_value(futures_maturity(i), fut, good)
+            good = .false.
+            if (kind == three_halves_kind) then
+                do j = 1, size(vix)
+                    if (vix(j)%maturity == futures_maturity(i) .and. ieee_is_finite(slice_future(j))) then
+                        fut = slice_future(j)
+                        good = .true.
+                        exit
+                    end if
+                end do
+            end if
+            if (.not. good) call futures_value(futures_maturity(i), fut, good)
             if (.not. good) return
             e = (fut - futures_price(i))/futures_price(i)
             ss(2) = ss(2) + e*e
@@ -343,20 +406,13 @@ contains
         end do
         counts(2) = size(futures_maturity)
         off = off + size(futures_maturity)
-        do i = 1, size(vix)
-            m = size(vix(i)%strike)
-            allocate(price(m))
-            call vix_prices(vix(i), price, good)
-            if (.not. good) return
-            do j = 1, m
-                e = (price(j) - vix(i)%price(j))/vix(i)%futures
-                ss(3) = ss(3) + e*e
-                res(off + j) = weights(3)*e
-            end do
-            deallocate(price)
-            counts(3) = counts(3) + m
-            off = off + m
+        do j = 1, size(vix_res)
+            e = vix_res(j)
+            ss(3) = ss(3) + e*e
+            res(off + j) = weights(3)*e
         end do
+        counts(3) = size(vix_res)
+        off = off + size(vix_res)
         where (counts > 0) block_rmse = sqrt(ss/max(counts, 1))
         ok = .true.
     contains
@@ -403,9 +459,9 @@ contains
             end if
         end subroutine futures_value
 
-        pure subroutine vix_prices(s, p, success)
+        pure subroutine vix_prices(s, p, fut_price, success)
             type(vix_option_slice), intent(in) :: s
-            real(dp), intent(out) :: p(:)
+            real(dp), intent(out) :: p(:), fut_price
             logical, intent(out) :: success
             type(heston_vix_option_result) :: ho(size(p))
             type(three_halves_vix_option_result) :: to(size(p))
@@ -414,10 +470,14 @@ contains
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
                 success = all(ho%status == qf_ok)
                 p = ho%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = ho(1)%futures
             else
                 call three_halves_vix_option_strip(s%side, tm, s%strike, s%maturity, s%rate, to)
                 success = all(to%status == qf_ok)
                 p = to%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = to(1)%futures
             end if
         end subroutine vix_prices
     end subroutine block_residuals

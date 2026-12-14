@@ -172,6 +172,10 @@ SPX options, VIX futures and VIX options together, with the same optimizer and
 residual blocks as the Heston fit. The `three_halves` mode of the
 `vix_joint_fit` CLI runs it.
 
+The fit moves v0, κ, θ and ε on a log scale. On short-dated quotes only κθ is
+well determined, and in log coordinates the κθ = const valley is a straight
+line the optimizer can follow.
+
 ## Not included
 
 - **Jumps (3/2 plus jumps, Baldeaux and Badran 2014).** With jumps, VIX² no
