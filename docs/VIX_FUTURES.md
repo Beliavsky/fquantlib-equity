@@ -158,6 +158,9 @@ documented failure of one-factor Heston to fit SPX and VIX jointly. For fitting
 market VIX smiles, see [VIX_OPTIONS.md](VIX_OPTIONS.md), which puts Heston
 dynamics on the VIX future itself.
 
+[VIX_JOINT.md](VIX_JOINT.md) fits these Heston prices to SPX and VIX markets
+together, and measures how far the smile slopes the wrong way.
+
 Not to be confused with `vix_option_heston` in `qf_vix_options`, which models
 the future, not SPX variance.
 

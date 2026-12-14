@@ -40,6 +40,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
 
+- [Joint SPX + VIX Heston calibration](VIX_JOINT.md) fits one Heston model to SPX options, VIX futures, and VIX options and reports the error each market pays.
+
 - [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.
 
 - [Smile-implied terminal distributions](SMILE_RND.md) adds QuantLib-derived quantile tables and explicit wing-coverage diagnostics.

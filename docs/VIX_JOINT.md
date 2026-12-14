@@ -1,0 +1,101 @@
+# Joint SPX + VIX Heston calibration
+
+`qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
+VIX options at the same time. It is a **diagnostic**: it shows how much a
+one-factor model has to give up in one market to fit the others. Heston cannot
+produce the upward-sloping VIX smile seen in the market (see
+[VIX_FUTURES.md](VIX_FUTURES.md)). On market data the VIX-option residuals stay
+large, and how large they stay is the benchmark a richer model has to beat.
+
+```sh
+fpm run --profile release vix_joint_fit < fixtures/vix_joint_skewed.txt
+```
+
+## Interface
+
+`fit_heston_spx_vix(spx, futures_maturity, futures_price, vix, start, lower,
+upper, weights [, max_iterations])` takes:
+
+- `spx(:)`: `heston_price_slice` from `qf_heston_calibration`, one expiry of
+  option premiums each.
+- `futures_maturity(:)` and `futures_price(:)`: quoted VIX futures.
+- `vix(:)`: `vix_option_slice`, holding maturity, rate, the quoted future,
+  sides, strikes and premiums.
+
+Residuals come in three blocks:
+
+| block | residual | pricer |
+|---|---|---|
+| SPX options | (model − market) / spot, times any per-row slice weight | `heston_cos_price_strip`, falling back to `heston_price_strip` |
+| VIX futures | (model − quote) / quote | `heston_vix_future` |
+| VIX options | (model − market) / quoted future of that expiry | `heston_vix_option` |
+
+`weights = [spx, futures, options]` multiplies each block. A zero weight leaves
+a market out of the fit, but it is still reported. The result holds:
+
+- the fitted model;
+- the weighted RMSE;
+- the unweighted RMSE of each block (`spx_rmse`, `futures_rmse`,
+  `options_rmse`);
+- the status, iterations, Jacobian rank and `at_bound`.
+
+`heston_spx_vix_residuals` evaluates all three blocks for any parameter set.
+
+The optimizer is the bounded Levenberg–Marquardt scheme used by
+`qf_heston_calibration`. Parameters are mapped to the unit box. Coordinates at
+an outward bound are frozen. The Jacobian uses central differences with step
+1e−5 on the unit box.
+
+The CLI runs two fits on the same data: SPX alone (weights 1, 0, 0) and the
+weights you supply. It prints both parameter sets and block errors, then every
+instrument's quote with both fitted values. For VIX options it also prints
+Black-76 implied volatilities: the quote's on the quoted future, and each
+model's on its own futures price.
+
+## Example: an upward VIX smile Heston cannot fit
+
+The fixture is a synthetic market:
+
+- **SPX** options at T = 0.1, 0.25 and 0.5, nine strikes each, and **VIX
+  futures** at 0.05, 0.13 and 0.21. Both come from Heston with v0 = 0.05,
+  κ = 2.5, θ = 0.045, σ = 0.7 and ρ = −0.7.
+- **VIX options** at 0.05 and 0.13 are instead Black-76 on the Heston future,
+  with volatility 0.9 + 0.8·ln(K/F). That smile rises with strike, as in the
+  market.
+
+| fit | v0 | κ | θ | σ | ρ | SPX rmse | futures rmse | VIX-option rmse |
+|---|---|---|---|---|---|---|---|---|
+| SPX only | 0.0500 | 2.50 | 0.0450 | 0.700 | −0.700 | 2e−13 | 3e−12 | 0.042 |
+| joint | 0.0518 | 4.71 | 0.0384 | 0.592 | −0.867 | 7.1e−4 | 5.2e−3 | 0.019 |
+
+Fitting SPX alone recovers the generating model exactly, and the VIX futures
+match too. The VIX options are off by 4.2% of the futures price. The joint fit
+halves that error but distorts SPX (7.1e−4 of spot) and the futures (0.5%). It
+still cannot match the VIX smile's *shape*. At T = 0.05 the implied
+volatilities are:
+
+| K / F | 0.85 | 1.00 | 1.15 | 1.30 | 1.50 |
+|---|---|---|---|---|---|
+| quote | 0.77 | 0.90 | 1.01 | 1.11 | 1.22 |
+| SPX-only Heston | 1.53 | 1.43 | 1.35 | 1.28 | 1.19 |
+| joint Heston | 1.13 | 1.07 | 1.01 | 0.96 | 0.91 |
+
+The joint fit gets the level right near the money, but the slope still has the
+wrong sign. Changing parameters cannot fix that, because ρ does not affect VIX
+prices under Heston.
+
+## Verification
+
+`test/test_vix_joint.f90` checks:
+
+- **Consistent market.** Residuals vanish at the true parameters. From the
+  start (0.03, 1.5, 0.06, 0.4, −0.4), the joint fit recovers all five to
+  1e−4 relative, with full Jacobian rank. It takes 6 iterations.
+- **Skewed market.** The SPX-only fit matches SPX and futures. The joint fit
+  lowers the VIX-option error but raises the SPX error, and the VIX-option
+  error stays above 1e−3.
+- **Input checks.** All-zero weights and mismatched futures arrays are
+  rejected.
+
+The test takes about 15 s, mostly in VIX option pricing inside the Jacobian
+(10 residual evaluations per iteration).
