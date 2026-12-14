@@ -145,6 +145,10 @@ noncentrality v₀e^{−κt}/c. The density is the Poisson mixture of chi-square
 series starts from its largest term, in log space, and runs outward by the
 term ratio μx/(2(j+1)(d/2+j)). That costs one exponential and two log-gamma
 calls per node, however many terms the series needs.
+The density is public as `noncentral_chi2_density(x, half_d, mu)`, which is
+pure and elemental. With half_d = 0 it gives the continuous part only, without
+the atom at zero. The 3/2 VIX pricer ([THREE_HALVES.md](THREE_HALVES.md)) uses
+it too.
 
 - Calls integrate over (x*, ∞) and puts over (0, x*), where
   x* = max(0, (k² − β)/α)/c. Both use tanh-sinh quadrature.
@@ -174,6 +178,9 @@ dynamics on the VIX future itself.
 
 [VIX_JOINT.md](VIX_JOINT.md) fits these Heston prices to SPX and VIX markets
 together, and measures how far the smile slopes the wrong way.
+
+The 3/2 model in [THREE_HALVES.md](THREE_HALVES.md) produces an upward VIX
+smile while still pricing SPX options.
 
 Not to be confused with `vix_option_heston` in `qf_vix_options`, which models
 the future, not SPX variance.

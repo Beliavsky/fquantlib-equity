@@ -6,7 +6,11 @@ program test_vix_joint
     use qf_vix_futures, only: heston_vix_future_result, heston_vix_future, heston_vix_option_result, &
         heston_vix_option
     use qf_vix_options, only: vix_option_black76
-    use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, heston_spx_vix_residuals
+    use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, heston_spx_vix_residuals, &
+        three_halves_joint_fit_result, fit_three_halves_spx_vix, three_halves_spx_vix_residuals
+    use qf_three_halves, only: three_halves_parameters, three_halves_result, three_halves_price_strip, &
+        three_halves_vix_future_result, three_halves_vix_future, three_halves_vix_option_result, &
+        three_halves_vix_option_strip
     implicit none
     real(dp), parameter :: s0 = 5000, r = 0.04_dp, q = 0.012_dp
     real(dp), parameter :: spx_t(3) = [0.1_dp, 0.25_dp, 0.5_dp], fut_t(3) = [0.05_dp, 0.13_dp, 0.21_dp]
@@ -92,4 +96,55 @@ program test_vix_joint
     if (bad%status /= qf_invalid) error stop 'all-zero weights'
     bad = fit_heston_spx_vix(spx, fut_t, fut_price(1:2), vix, start, lower, upper, [1.0_dp, 1.0_dp, 1.0_dp])
     if (bad%status /= qf_invalid) error stop 'futures size mismatch'
+    call three_halves_recovery()
+contains
+    ! A small market from one 3/2 parameter set: residuals vanish there, and the
+    ! joint fit recovers it from a perturbed start.
+    subroutine three_halves_recovery()
+        type(three_halves_parameters), parameter :: t32 = three_halves_parameters(0.05_dp, 15.0_dp, 0.06_dp, &
+            6.0_dp, -0.8_dp)
+        type(heston_price_slice) :: s32(2)
+        type(vix_option_slice) :: v32(1)
+        type(three_halves_result) :: p32(5)
+        type(three_halves_vix_future_result) :: f32
+        type(three_halves_vix_option_result) :: o32(4)
+        type(three_halves_joint_fit_result) :: fit
+        real(dp) :: ft(2), fp(2), r32(5*2 + 2 + 4), b32(3), mny5(5), vm4(4), est(5), tru(5)
+        integer :: k, calls
+
+        mny5 = [0.85_dp, 0.95_dp, 1.0_dp, 1.05_dp, 1.12_dp]
+        vm4 = [0.9_dp, 1.0_dp, 1.2_dp, 1.5_dp]
+        do k = 1, 2
+            s32(k)%spot = s0
+            s32(k)%maturity = merge(0.1_dp, 0.4_dp, k == 1)
+            s32(k)%rate = r
+            s32(k)%dividend_yield = q
+            s32(k)%strike = s0*exp((r - q)*s32(k)%maturity)*mny5
+            s32(k)%side = merge(qf_call, qf_put, mny5 >= 1)
+            call three_halves_price_strip(s32(k)%side, s0, s32(k)%strike, s32(k)%maturity, r, q, t32, p32, calls)
+            if (any(p32%status /= qf_ok)) error stop '3/2 SPX prices'
+            s32(k)%price = p32%price
+        end do
+        ft = [0.05_dp, 0.15_dp]
+        do k = 1, 2
+            f32 = three_halves_vix_future(t32, ft(k))
+            fp(k) = f32%price
+        end do
+        v32(1)%maturity = ft(1)
+        v32(1)%rate = r
+        v32(1)%futures = fp(1)
+        v32(1)%strike = fp(1)*vm4
+        v32(1)%side = merge(qf_call, qf_put, vm4 >= 1)
+        call three_halves_vix_option_strip(v32(1)%side, t32, v32(1)%strike, ft(1), r, o32)
+        v32(1)%price = o32%price
+        call three_halves_spx_vix_residuals(t32, s32, ft, fp, v32, [1.0_dp, 1.0_dp, 1.0_dp], r32, b32, ok)
+        if (.not. ok .or. maxval(b32) > 1.0e-9_dp) error stop '3/2 residuals at the truth'
+        fit = fit_three_halves_spx_vix(s32, ft, fp, v32, three_halves_parameters(0.045_dp, 13.0_dp, 0.055_dp, 5.4_dp, &
+            -0.72_dp), three_halves_parameters(0.001_dp, 0.1_dp, 0.001_dp, 0.5_dp, -0.99_dp), &
+            three_halves_parameters(1.0_dp, 100.0_dp, 1.0_dp, 30.0_dp, 0.5_dp), [1.0_dp, 1.0_dp, 1.0_dp])
+        est = [fit%model%v0, fit%model%kappa, fit%model%theta, fit%model%epsilon, fit%model%rho]
+        tru = [t32%v0, t32%kappa, t32%theta, t32%epsilon, t32%rho]
+        if (fit%status /= qf_ok .or. fit%rank /= 5) error stop '3/2 joint fit status'
+        if (maxval(abs(est/tru - 1)) > 1.0e-4_dp) error stop '3/2 joint recovery'
+    end subroutine three_halves_recovery
 end program test_vix_joint

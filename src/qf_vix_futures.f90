@@ -39,7 +39,7 @@ module qf_vix_futures
 
     public :: vix_forward_variance, vix_futures_replication
     public :: heston_vix_future, cir_expected_sqrt
-    public :: heston_vix_option, heston_vix_option_strip, cir_option_sqrt
+    public :: heston_vix_option, heston_vix_option_strip, cir_option_sqrt, noncentral_chi2_density
 contains
     ! Annualized forward variance between t1 and t2 from total variances.
     pure elemental function vix_forward_variance(t1, variance1, t2, variance2) result(v)
@@ -347,6 +347,54 @@ contains
         end do
     end subroutine heston_vix_option_strip
 
+    ! Density at x > 0 of the noncentral chi-square with 2 half_d degrees of
+    ! freedom and noncentrality 2 mu, as a Poisson(mu) mixture of chi-square
+    ! (2 half_d + 2j) densities. The series is summed outward from its largest
+    ! term by the ratio mu x / (2 (j+1) (half_d + j)), so it costs one exp and
+    ! two log-gamma calls however many terms it needs. With half_d = 0 the j = 0
+    ! term is an atom at zero of mass exp(-mu), which is excluded here.
+    pure elemental real(dp) function noncentral_chi2_density(x, half_d, mu) result(density)
+        real(dp), intent(in) :: x, half_d, mu
+        real(dp) :: lx, log_top, s, r, q
+        integer :: j, jtop, jmin
+
+        density = 0.0_dp
+        if (.not. (x > 0.0_dp) .or. half_d < 0.0_dp .or. mu < 0.0_dp) return
+        jmin = 0
+        if (half_d == 0.0_dp) jmin = 1
+        if (jmin == 1 .and. mu == 0.0_dp) return
+        lx = log(x)
+        if (mu > 0.0_dp) then
+            q = half_d - 1.0_dp
+            jtop = max(jmin, floor(0.5_dp*(-q + sqrt(q*q + 2.0_dp*mu*x))))
+            log_top = -mu + jtop*log(mu) - log_gamma(jtop + 1.0_dp)
+        else
+            jtop = 0
+            log_top = 0.0_dp
+        end if
+        log_top = log_top + (half_d + jtop - 1.0_dp)*lx - 0.5_dp*x - (half_d + jtop)*log(2.0_dp) &
+            - log_gamma(half_d + jtop)
+        if (log_top < -745.0_dp) return
+        s = 1.0_dp
+        if (mu > 0.0_dp) then
+            r = 1.0_dp
+            j = jtop
+            do
+                r = r*mu*x/(2.0_dp*(j + 1)*(half_d + j))
+                s = s + r
+                j = j + 1
+                if (r <= 1.0e-17_dp*s) exit
+            end do
+            r = 1.0_dp
+            do j = jtop - 1, jmin, -1
+                r = r*(2.0_dp*(j + 1)*(half_d + j))/(mu*x)
+                s = s + r
+                if (r <= 1.0e-17_dp*s) exit
+            end do
+        end if
+        density = exp(log_top)*s
+    end function noncentral_chi2_density
+
     ! E[(side)(sqrt(alpha v_t + beta) - k)^+] for the Heston CIR variance.
     ! v_t = c X, X noncentral chi-square with d = 4 kappa theta / sigma^2 degrees
     ! of freedom and noncentrality 2 mu, mu = v0 exp(-kappa t) / (2c); its density
@@ -361,7 +409,7 @@ contains
         real(dp), intent(out) :: value, estimated_error
         integer, intent(out) :: status
         real(dp) :: m, c, decay, mean_v, mu, half_d, xstar, scale, h, total, previous, p
-        integer :: level, i, imax, jmin
+        integer :: level, i, imax
 
         value = ieee_value(0.0_dp, ieee_quiet_nan)
         estimated_error = value
@@ -394,9 +442,6 @@ contains
             status = qf_no_convergence
             return
         end if
-        jmin = 0
-        if (half_d == 0.0_dp) jmin = 1
-
         xstar = max(0.0_dp, (k*k - beta)/alpha)/c
         value = 0.0_dp
         ! Atom at zero when kappa theta = 0: weight exp(-mu), payoff at x = 0.
@@ -468,49 +513,9 @@ contains
                 dxdu = dxdu*p*y**(p - 1.0_dp)
             end if
             if (x <= 0.0_dp .or. .not. ieee_is_finite(x*dxdu)) return
-            node = w*dxdu*max(side*(sqrt(alpha*c*x + beta) - k), 0.0_dp)*density(x)
+            node = w*dxdu*max(side*(sqrt(alpha*c*x + beta) - k), 0.0_dp)*noncentral_chi2_density(x, half_d, mu)
         end function node
 
-        ! Noncentral chi-square density: the Poisson-gamma series summed outward
-        ! from its largest term by the ratio mu x / (2 (j+1) (half_d + j)), so
-        ! only one exp per point.
-        pure real(dp) function density(x)
-            real(dp), intent(in) :: x
-            real(dp) :: lx, log_top, s, r, q
-            integer :: j, jtop
-
-            density = 0.0_dp
-            lx = log(x)
-            if (mu > 0.0_dp) then
-                q = half_d - 1.0_dp
-                jtop = max(jmin, floor(0.5_dp*(-q + sqrt(q*q + 2.0_dp*mu*x))))
-                log_top = -mu + jtop*log(mu) - log_gamma(jtop + 1.0_dp)
-            else
-                jtop = 0
-                log_top = 0.0_dp
-            end if
-            log_top = log_top + (half_d + jtop - 1.0_dp)*lx - 0.5_dp*x - (half_d + jtop)*log(2.0_dp) &
-                - log_gamma(half_d + jtop)
-            if (log_top < -745.0_dp) return
-            s = 1.0_dp
-            if (mu > 0.0_dp) then
-                r = 1.0_dp
-                j = jtop
-                do
-                    r = r*mu*x/(2.0_dp*(j + 1)*(half_d + j))
-                    s = s + r
-                    j = j + 1
-                    if (r <= 1.0e-17_dp*s) exit
-                end do
-                r = 1.0_dp
-                do j = jtop - 1, jmin, -1
-                    r = r*(2.0_dp*(j + 1)*(half_d + j))/(mu*x)
-                    s = s + r
-                    if (r <= 1.0e-17_dp*s) exit
-                end do
-            end if
-            density = exp(log_top)*s
-        end function density
     end subroutine cir_option_sqrt
 
     ! Kahan's accurate log(1+y) and exp(x)-1.
