@@ -36,6 +36,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX futures](VIX_FUTURES.md) price futures model-free from SPX forward variance and VIX options, with the Jensen upper bound, and under Heston by Laplace-transform quadrature.
 
+- [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
+
 - [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.
 
 - [Smile-implied terminal distributions](SMILE_RND.md) adds QuantLib-derived quantile tables and explicit wing-coverage diagnostics.

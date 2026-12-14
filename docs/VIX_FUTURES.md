@@ -117,6 +117,12 @@ evaluates it to about 1e−13.
 CLI against them. SciPy is reference-only. The FPM build has no Python
 dependency.
 
+## VIX options
+
+Under this Heston model the VIX smile slopes downward, and ρ has no effect.
+For fitting market VIX smiles, see [VIX_OPTIONS.md](VIX_OPTIONS.md), which
+puts Heston dynamics on the VIX future itself.
+
 ## Not included
 
 - **Sharp model-free bounds from both full SPX smiles.** These are the
