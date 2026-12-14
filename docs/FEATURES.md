@@ -36,6 +36,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX futures](VIX_FUTURES.md) price futures model-free from SPX forward variance and VIX options, with the Jensen upper bound, and under Heston by Laplace-transform quadrature; Heston VIX options give the SPX-consistent benchmark smile.
 
+- [VIX futures term structure](VIX_TERM_STRUCTURE.md) builds the VIX expiry calendar and a futures curve from SPX strips and VIX options, with replication, bound, and parity gaps per contract.
+
 - [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
 
 - [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.

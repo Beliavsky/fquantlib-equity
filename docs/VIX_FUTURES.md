@@ -125,6 +125,11 @@ evaluates it to about 1e−13.
 calls, and compares the CLI against them. SciPy is reference-only. The FPM build has no Python
 dependency.
 
+## Term structure
+
+[VIX_TERM_STRUCTURE.md](VIX_TERM_STRUCTURE.md) applies the replication across
+all listed contracts, with the VIX expiry calendar and minute-based times.
+
 ## VIX options under Heston
 
 `heston_vix_option(side, model, strike, maturity, rate [, horizon])` returns
