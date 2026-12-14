@@ -99,6 +99,11 @@ not rejected. Cboe's text disqualifies them only as ATM or K0 candidates.
   used for settlement, which uses opening trade prices over a Cboe-announced
   strike range.
 
+## VIX futures
+
+[VIX_FUTURES.md](VIX_FUTURES.md) uses these term variances to build the SPX forward
+variance for model-free VIX futures pricing, and adds a Heston benchmark.
+
 ## Relation to variance-swap replication
 
 [`qf_variance_swap`](VARIANCE_SWAP.md) values the same log contract, but with
