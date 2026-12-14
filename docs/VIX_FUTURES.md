@@ -141,7 +141,10 @@ term structure and VIX options. ρ does not enter VIX prices.
 `cir_option_sqrt` computes E[(±(√(αv_t + β) − k))⁺]. It writes v_t = cX,
 where X is noncentral chi-square with d = 4κθ/σ² degrees of freedom and
 noncentrality v₀e^{−κt}/c. The density is the Poisson mixture of chi-square
-(d + 2j) densities, summed in log space, so no Bessel functions are needed.
+(d + 2j) densities, so no Bessel functions are needed. At each node the
+series starts from its largest term, in log space, and runs outward by the
+term ratio μx/(2(j+1)(d/2+j)). That costs one exponential and two log-gamma
+calls per node, however many terms the series needs.
 
 - Calls integrate over (x*, ∞) and puts over (0, x*), where
   x* = max(0, (k² − β)/α)/c. Both use tanh-sinh quadrature.
@@ -149,6 +152,17 @@ noncentrality v₀e^{−κt}/c. The density is the Poisson mixture of chi-square
   start at 0, the substitution x = y^{2/d} removes this singularity exactly.
   Without it, the d = 0.22 test case failed to converge.
 - κθ = 0 adds an atom at zero.
+- The tanh-sinh levels are nested: each level halves the step and evaluates
+  only the new nodes. `heston_vix_future` uses the same nesting.
+
+`heston_vix_option_strip(side, model, strike, maturity, rate, out [, horizon])`
+prices one expiry's strikes, with sides mixed, and computes the futures price
+once. An invalid row (a bad side or strike) gets `qf_invalid` and leaves the
+other rows alone. Its prices are identical to `heston_vix_option`'s.
+
+At -O2, an option costs about 0.12 ms in a strip and 0.2 ms alone, down from
+about 1 ms before the series recurrence and the nesting. A futures price costs
+0.06–0.11 ms.
 
 **The smile slopes down.** With v0 = θ = 0.04, κ = 1.5, σ = 0.5 and
 T = 0.25 (`fixtures/vix_options_heston.txt`), the futures price is 17.73.

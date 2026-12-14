@@ -1,6 +1,6 @@
 ! Joint SPX + VIX calibration of one Heston model, as a diagnostic: the same
 ! parameters price SPX options (COS, Fourier fallback), VIX futures
-! (heston_vix_future) and VIX options (heston_vix_option). Residual blocks are
+! (heston_vix_future) and VIX options (heston_vix_option_strip). Residual blocks are
 ! weighted separately and reported separately, so one can see what fitting VIX
 ! costs on SPX and vice versa. A one-factor Heston model cannot produce an
 ! upward VIX smile, so on market data the VIX-option block will not fit.
@@ -12,7 +12,7 @@ module qf_vix_joint
     use qf_heston_calibration, only: heston_price_slice
     use qf_fit_linalg, only: solve, jacobian_rank
     use qf_vix_futures, only: heston_vix_future_result, heston_vix_future, heston_vix_option_result, &
-        heston_vix_option
+        heston_vix_option_strip
     implicit none
     private
     integer, parameter :: np = 5
@@ -122,8 +122,10 @@ contains
                 lambda = min(1.0e16_dp, lambda*8)
             end do
             if (.not. accepted) then
-                ! No descent step left: a minimum to working precision.
-                converged = maxval(abs(projected)) < 1.0e-6_dp*sqrt(max(2*cost*maxval(abs(normal)), tiny(1.0_dp)))
+                ! No descent step left: a minimum to working precision, or the fit is
+                ! down to the pricers' noise (COS at 1e-8 moves prices ~1e-11 of spot).
+                converged = maxval(abs(projected)) < 1.0e-6_dp*sqrt(max(2*cost*maxval(abs(normal)), tiny(1.0_dp))) &
+                    .or. sqrt(2*cost/n) < 1.0e-9_dp
                 exit
             end if
             out%iterations = out%iterations + 1
@@ -192,7 +194,7 @@ contains
         logical, intent(out) :: ok
         type(heston_result), allocatable :: values(:)
         type(heston_vix_future_result) :: fut
-        type(heston_vix_option_result) :: opt
+        type(heston_vix_option_result), allocatable :: opt(:)
         real(dp) :: ss(3), e
         integer :: i, j, m, off, counts(3), nf
         integer(int64) :: ne
@@ -206,8 +208,10 @@ contains
         do i = 1, size(spx)
             m = size(spx(i)%strike)
             allocate(values(m))
+            ! COS tolerance 1e-8: tighter requests can need ~50000 terms at strongly
+            ! negative rho and short maturity, while 1e-8 stays within ~3e-11 of spot.
             call heston_cos_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, spx(i)%rate, &
-                spx(i)%dividend_yield, model, values, ne, nf, 1.0e-10_dp)
+                spx(i)%dividend_yield, model, values, ne, nf, 1.0e-8_dp)
             if (any(values%status /= qf_ok)) call heston_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, &
                 spx(i)%maturity, spx(i)%rate, spx(i)%dividend_yield, model, values, ne, nf, 1.0e-11_dp)
             if (any(values%status /= qf_ok)) return
@@ -231,13 +235,15 @@ contains
         counts(2) = size(futures_maturity)
         off = off + size(futures_maturity)
         do i = 1, size(vix)
+            allocate(opt(size(vix(i)%strike)))
+            call heston_vix_option_strip(vix(i)%side, model, vix(i)%strike, vix(i)%maturity, vix(i)%rate, opt)
+            if (any(opt%status /= qf_ok)) return
             do j = 1, size(vix(i)%strike)
-                opt = heston_vix_option(vix(i)%side(j), model, vix(i)%strike(j), vix(i)%maturity, vix(i)%rate)
-                if (opt%status /= qf_ok) return
-                e = (opt%price - vix(i)%price(j))/vix(i)%futures
+                e = (opt(j)%price - vix(i)%price(j))/vix(i)%futures
                 ss(3) = ss(3) + e*e
                 res(off + j) = weights(3)*e
             end do
+            deallocate(opt)
             counts(3) = counts(3) + size(vix(i)%strike)
             off = off + size(vix(i)%strike)
         end do

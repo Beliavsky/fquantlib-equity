@@ -28,7 +28,7 @@ Residuals come in three blocks:
 |---|---|---|
 | SPX options | (model − market) / spot, times any per-row slice weight | `heston_cos_price_strip`, falling back to `heston_price_strip` |
 | VIX futures | (model − quote) / quote | `heston_vix_future` |
-| VIX options | (model − market) / quoted future of that expiry | `heston_vix_option` |
+| VIX options | (model − market) / quoted future of that expiry | `heston_vix_option_strip` |
 
 `weights = [spx, futures, options]` multiplies each block. A zero weight leaves
 a market out of the fit, but it is still reported. The result holds:
@@ -45,6 +45,13 @@ The optimizer is the bounded Levenberg–Marquardt scheme used by
 `qf_heston_calibration`. Parameters are mapped to the unit box. Coordinates at
 an outward bound are frozen. The Jacobian uses central differences with step
 1e−5 on the unit box.
+
+SPX COS pricing uses tolerance 1e−8. At strongly negative ρ and short
+maturities, the COS term count doesn't settle at 1e−9 or 1e−10 until about
+50,000 terms, which costs 0.2 s per slice. At 1e−8 it uses 450–800 terms and
+stays within 3e−11 of spot of the Fourier price. For the same reason, the fit
+also counts as converged when no step lowers the objective and the RMSE is
+below 1e−9, the pricers' noise level.
 
 The CLI runs two fits on the same data: SPX alone (weights 1, 0, 0) and the
 weights you supply. It prints both parameter sets and block errors, then every
@@ -65,10 +72,10 @@ The fixture is a synthetic market:
 
 | fit | v0 | κ | θ | σ | ρ | SPX rmse | futures rmse | VIX-option rmse |
 |---|---|---|---|---|---|---|---|---|
-| SPX only | 0.0500 | 2.50 | 0.0450 | 0.700 | −0.700 | 2e−13 | 3e−12 | 0.042 |
+| SPX only | 0.0500 | 2.50 | 0.0450 | 0.700 | −0.700 | 6e−11 | 7e−9 | 0.042 |
 | joint | 0.0518 | 4.71 | 0.0384 | 0.592 | −0.867 | 7.1e−4 | 5.2e−3 | 0.019 |
 
-Fitting SPX alone recovers the generating model exactly, and the VIX futures
+Fitting SPX alone recovers the generating model to about 1e−7, and the VIX futures
 match too. The VIX options are off by 4.2% of the futures price. The joint fit
 halves that error but distorts SPX (7.1e−4 of spot) and the futures (0.5%). It
 still cannot match the VIX smile's *shape*. At T = 0.05 the implied
@@ -97,5 +104,6 @@ prices under Heston.
 - **Input checks.** All-zero weights and mismatched futures arrays are
   rejected.
 
-The test takes about 15 s, mostly in VIX option pricing inside the Jacobian
-(10 residual evaluations per iteration).
+The test's three fits take about 2 s at -O2, with 10 residual evaluations per
+iteration for the central-difference Jacobian. They took about 14 s before the
+faster VIX option pricing and the COS tolerance change.

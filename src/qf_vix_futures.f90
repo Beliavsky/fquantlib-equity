@@ -39,7 +39,7 @@ module qf_vix_futures
 
     public :: vix_forward_variance, vix_futures_replication
     public :: heston_vix_future, cir_expected_sqrt
-    public :: heston_vix_option, cir_option_sqrt
+    public :: heston_vix_option, heston_vix_option_strip, cir_option_sqrt
 contains
     ! Annualized forward variance between t1 and t2 from total variances.
     pure elemental function vix_forward_variance(t1, variance1, t2, variance2) result(v)
@@ -160,7 +160,7 @@ contains
         real(dp), intent(in) :: maturity, alpha, beta
         real(dp), intent(out) :: value, mean_v, estimated_error
         integer, intent(out) :: status
-        real(dp) :: m, c, decay, ez, u0, h, total, previous, k, sh, ch, e, x, xc, w, f
+        real(dp) :: m, c, decay, ez, u0, h, total, previous
         integer :: level, j, jmax
 
         value = ieee_value(0.0_dp, ieee_quiet_nan)
@@ -194,37 +194,51 @@ contains
         end if
 
         ! Tanh-sinh on (0,1): x = 1/(1+exp(-pi sinh k)), 1-x = 1/(1+exp(pi sinh k)).
+        ! Nested levels: each halves h and adds only the odd multiples of h.
         u0 = 1.0_dp/sqrt(ez)
         h = 0.5_dp
-        previous = huge(1.0_dp)
+        jmax = ceiling(4.0_dp/h)
         total = 0.0_dp
-        do level = 1, 10
-            total = 0.0_dp
-            jmax = ceiling(4.0_dp/h)
-            do j = -jmax, jmax
-                k = j*h
-                sh = sinh(k)
-                ch = cosh(k)
-                e = exp(-pi*abs(sh))
-                if (sh >= 0.0_dp) then
-                    xc = e/(1.0_dp + e)
-                    x = 1.0_dp/(1.0_dp + e)
-                else
-                    x = e/(1.0_dp + e)
-                    xc = 1.0_dp/(1.0_dp + e)
-                end if
-                if (x <= 0.0_dp .or. xc <= 0.0_dp) cycle
-                w = h*pi*ch*x*xc            ! dx/dk
-                f = integrand(x, xc)
-                total = total + w*f
-            end do
-            if (level > 2 .and. abs(total - previous) <= 1.0e-13_dp*abs(total)) exit
+        do j = -jmax, jmax
+            total = total + weighted(j*h)
+        end do
+        total = h*total
+        previous = huge(1.0_dp)
+        do level = 2, 10
             previous = total
             h = 0.5_dp*h
+            jmax = ceiling(4.0_dp/h)
+            total = 0.0_dp
+            do j = -jmax, jmax
+                if (mod(j, 2) == 0) cycle
+                total = total + weighted(j*h)
+            end do
+            total = 0.5_dp*previous + h*total
+            if (level > 2 .and. abs(total - previous) <= 1.0e-13_dp*abs(total)) exit
         end do
         value = total/sqrt(pi)
         estimated_error = abs(total - previous)/sqrt(pi)
     contains
+        ! Integrand times dx/dk at tanh-sinh abscissa kk (without the factor h).
+        pure real(dp) function weighted(kk)
+            real(dp), intent(in) :: kk
+            real(dp) :: sh, ch, e, x, xc
+
+            weighted = 0.0_dp
+            sh = sinh(kk)
+            ch = cosh(kk)
+            e = exp(-pi*abs(sh))
+            if (sh >= 0.0_dp) then
+                xc = e/(1.0_dp + e)
+                x = 1.0_dp/(1.0_dp + e)
+            else
+                x = e/(1.0_dp + e)
+                xc = 1.0_dp/(1.0_dp + e)
+            end if
+            if (x <= 0.0_dp .or. xc <= 0.0_dp) return
+            weighted = pi*ch*x*xc*integrand(x, xc)
+        end function weighted
+
         ! (1 - L(u^2)) du/dx / u^2 with u = u0 x/(1-x): equals (1 - L)/(u0 x^2).
         pure real(dp) function integrand(x, xc)
             real(dp), intent(in) :: x, xc
@@ -296,6 +310,43 @@ contains
         out%estimated_error = 100.0_dp*exp(-rate*maturity)*err
     end function heston_vix_option
 
+    ! One expiry's VIX options under Heston (SPX model), mixed sides: the futures
+    ! price and the VIX_T^2 coefficients are computed once for the whole strip.
+    pure subroutine heston_vix_option_strip(side, model, strike, maturity, rate, out, horizon)
+        integer, intent(in) :: side(:)
+        type(heston_parameters), intent(in) :: model
+        real(dp), intent(in) :: strike(:), maturity, rate
+        type(heston_vix_option_result), intent(out) :: out(:)
+        real(dp), intent(in), optional :: horizon
+        type(heston_vix_future_result) :: fut
+        real(dp) :: tau, a, b, value, err, df, nan
+        integer :: i, status
+        logical :: ok
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = heston_vix_option_result(nan, nan, nan, qf_invalid)
+        if (size(side) /= size(strike) .or. size(out) /= size(strike)) return
+        if (.not. all(ieee_is_finite([rate, maturity]))) return
+        if (abs(rate*maturity) > 40.0_dp) return
+        tau = vix_term_30d
+        if (present(horizon)) tau = horizon
+        call vix_affine(model, tau, a, b, ok)
+        if (.not. ok) return
+        fut = heston_vix_future(model, maturity, tau)
+        if (fut%status /= qf_ok) return
+        df = exp(-rate*maturity)
+        do i = 1, size(strike)
+            if (side(i) /= qf_call .and. side(i) /= qf_put) cycle
+            if (.not. ieee_is_finite(strike(i)) .or. strike(i) <= 0.0_dp .or. strike(i) > 1.0e6_dp) cycle
+            out(i)%futures = fut%price
+            call cir_option_sqrt(side(i), model, maturity, a, b, strike(i)/100.0_dp, value, err, status)
+            out(i)%status = status
+            if (status /= qf_ok) cycle
+            out(i)%price = 100.0_dp*df*value
+            out(i)%estimated_error = 100.0_dp*df*err
+        end do
+    end subroutine heston_vix_option_strip
+
     ! E[(side)(sqrt(alpha v_t + beta) - k)^+] for the Heston CIR variance.
     ! v_t = c X, X noncentral chi-square with d = 4 kappa theta / sigma^2 degrees
     ! of freedom and noncentrality 2 mu, mu = v0 exp(-kappa t) / (2c); its density
@@ -309,10 +360,8 @@ contains
         real(dp), intent(in) :: maturity, alpha, beta, k
         real(dp), intent(out) :: value, estimated_error
         integer, intent(out) :: status
-        real(dp) :: m, c, decay, mean_v, mu, half_d, xstar, scale, h, total, previous, kk, sh, ch, e, u, uc, w, x, dxdu
-        real(dp) :: p, y
-        real(dp), allocatable :: log_w(:), log_g(:)
-        integer :: jlo, jhi, j, level, i, imax
+        real(dp) :: m, c, decay, mean_v, mu, half_d, xstar, scale, h, total, previous, p
+        integer :: level, i, imax, jmin
 
         value = ieee_value(0.0_dp, ieee_quiet_nan)
         estimated_error = value
@@ -341,28 +390,19 @@ contains
         half_d = 0.0_dp
         if (model%kappa > 0.0_dp .and. model%theta > 0.0_dp) half_d = 2.0_dp*model%kappa*model%theta/model%sigma**2
         mu = 0.5_dp*m/c
-        jlo = max(0, floor(mu - 15.0_dp*sqrt(mu) - 15.0_dp))
-        if (half_d == 0.0_dp) jlo = max(jlo, 1)
-        jhi = ceiling(mu + 15.0_dp*sqrt(mu) + 40.0_dp)
-        if (jhi - jlo > 200000) then
+        if (mu > 1.0e7_dp) then
             status = qf_no_convergence
             return
         end if
-        allocate(log_w(jlo:jhi), log_g(jlo:jhi))
-        do j = jlo, jhi
-            if (mu > 0.0_dp) then
-                log_w(j) = -mu + j*log(mu) - log_gamma(j + 1.0_dp)
-            else
-                log_w(j) = merge(0.0_dp, -huge(1.0_dp), j == 0)
-            end if
-            log_g(j) = log_gamma(half_d + j) + (half_d + j)*log(2.0_dp)
-        end do
+        jmin = 0
+        if (half_d == 0.0_dp) jmin = 1
 
         xstar = max(0.0_dp, (k*k - beta)/alpha)/c
         value = 0.0_dp
         ! Atom at zero when kappa theta = 0: weight exp(-mu), payoff at x = 0.
         if (half_d == 0.0_dp) value = exp(-mu)*max(side*(sqrt(beta) - k), 0.0_dp)
         if (side == qf_put .and. xstar == 0.0_dp) return
+        if (half_d == 0.0_dp .and. mu == 0.0_dp) return     ! all mass in the atom
         scale = sqrt(4.0_dp*half_d + 8.0_dp*mu) + 2.0_dp
         ! Near x = 0 the j = 0 density behaves like x^(half_d - 1). When the range
         ! starts at 0 and half_d < 1, integrate in y with x = y^p, p = 1/half_d,
@@ -370,67 +410,106 @@ contains
         p = 1.0_dp
         if (half_d > 0.0_dp .and. half_d < 1.0_dp .and. (side == qf_put .or. xstar == 0.0_dp)) p = 1.0_dp/half_d
 
+        ! Nested tanh-sinh: each level halves h and adds only the odd nodes.
         h = 0.5_dp
-        previous = huge(1.0_dp)
+        imax = ceiling(4.0_dp/h)
         total = 0.0_dp
-        do level = 1, 10
-            total = 0.0_dp
-            imax = ceiling(4.0_dp/h)
-            do i = -imax, imax
-                kk = i*h
-                sh = sinh(kk)
-                ch = cosh(kk)
-                e = exp(-pi*abs(sh))
-                if (sh >= 0.0_dp) then
-                    uc = e/(1.0_dp + e)
-                    u = 1.0_dp/(1.0_dp + e)
-                else
-                    u = e/(1.0_dp + e)
-                    uc = 1.0_dp/(1.0_dp + e)
-                end if
-                if (u <= 0.0_dp .or. uc <= 0.0_dp) cycle
-                w = h*pi*ch*u*uc
-                if (side == qf_call .and. xstar > 0.0_dp) then
-                    x = xstar + scale*u/uc
-                    dxdu = scale/(uc*uc)
-                else
-                    if (side == qf_call) then      ! y over (0, inf)
-                        y = scale**(1.0_dp/p)*u/uc
-                        dxdu = scale**(1.0_dp/p)/(uc*uc)
-                    else                           ! y over (0, xstar^(1/p))
-                        y = xstar**(1.0_dp/p)*u
-                        dxdu = xstar**(1.0_dp/p)
-                    end if
-                    x = y**p
-                    dxdu = dxdu*p*y**(p - 1.0_dp)
-                end if
-                if (x <= 0.0_dp .or. .not. ieee_is_finite(x*dxdu)) cycle
-                total = total + w*dxdu*max(side*(sqrt(alpha*c*x + beta) - k), 0.0_dp)*density(x)
-            end do
-            if (level > 2 .and. abs(total - previous) <= 1.0e-12_dp*abs(total)) exit
+        do i = -imax, imax
+            total = total + node(i*h)
+        end do
+        total = h*total
+        previous = huge(1.0_dp)
+        do level = 2, 10
             previous = total
             h = 0.5_dp*h
+            imax = ceiling(4.0_dp/h)
+            total = 0.0_dp
+            do i = -imax, imax              ! only the new, odd multiples of h
+                if (mod(i, 2) == 0) cycle
+                total = total + node(i*h)
+            end do
+            total = 0.5_dp*previous + h*total
+            if (abs(total - previous) <= 1.0e-12_dp*abs(total)) exit
         end do
         value = value + total
         estimated_error = abs(total - previous)
         if (level > 10) status = qf_no_convergence
     contains
-        ! Noncentral chi-square density as a Poisson mixture, summed in log space.
+        ! Weighted integrand at tanh-sinh abscissa kk (without the factor h).
+        pure real(dp) function node(kk)
+            real(dp), intent(in) :: kk
+            real(dp) :: sh, ch, e, u, uc, w, x, y, dxdu
+
+            node = 0.0_dp
+            sh = sinh(kk)
+            ch = cosh(kk)
+            e = exp(-pi*abs(sh))
+            if (sh >= 0.0_dp) then
+                uc = e/(1.0_dp + e)
+                u = 1.0_dp/(1.0_dp + e)
+            else
+                u = e/(1.0_dp + e)
+                uc = 1.0_dp/(1.0_dp + e)
+            end if
+            if (u <= 0.0_dp .or. uc <= 0.0_dp) return
+            w = pi*ch*u*uc
+            if (side == qf_call .and. xstar > 0.0_dp) then
+                x = xstar + scale*u/uc
+                dxdu = scale/(uc*uc)
+            else
+                if (side == qf_call) then      ! y over (0, inf)
+                    y = scale**(1.0_dp/p)*u/uc
+                    dxdu = scale**(1.0_dp/p)/(uc*uc)
+                else                           ! y over (0, xstar^(1/p))
+                    y = xstar**(1.0_dp/p)*u
+                    dxdu = xstar**(1.0_dp/p)
+                end if
+                x = y**p
+                dxdu = dxdu*p*y**(p - 1.0_dp)
+            end if
+            if (x <= 0.0_dp .or. .not. ieee_is_finite(x*dxdu)) return
+            node = w*dxdu*max(side*(sqrt(alpha*c*x + beta) - k), 0.0_dp)*density(x)
+        end function node
+
+        ! Noncentral chi-square density: the Poisson-gamma series summed outward
+        ! from its largest term by the ratio mu x / (2 (j+1) (half_d + j)), so
+        ! only one exp per point.
         pure real(dp) function density(x)
             real(dp), intent(in) :: x
-            real(dp) :: t(jlo:jhi), lx, top
-            integer :: jj
+            real(dp) :: lx, log_top, s, r, q
+            integer :: j, jtop
 
+            density = 0.0_dp
             lx = log(x)
-            do jj = jlo, jhi
-                t(jj) = log_w(jj) + (half_d + jj - 1.0_dp)*lx - 0.5_dp*x - log_g(jj)
-            end do
-            top = maxval(t)
-            if (top < -745.0_dp) then
-                density = 0.0_dp
+            if (mu > 0.0_dp) then
+                q = half_d - 1.0_dp
+                jtop = max(jmin, floor(0.5_dp*(-q + sqrt(q*q + 2.0_dp*mu*x))))
+                log_top = -mu + jtop*log(mu) - log_gamma(jtop + 1.0_dp)
             else
-                density = exp(top)*sum(exp(t - top))
+                jtop = 0
+                log_top = 0.0_dp
             end if
+            log_top = log_top + (half_d + jtop - 1.0_dp)*lx - 0.5_dp*x - (half_d + jtop)*log(2.0_dp) &
+                - log_gamma(half_d + jtop)
+            if (log_top < -745.0_dp) return
+            s = 1.0_dp
+            if (mu > 0.0_dp) then
+                r = 1.0_dp
+                j = jtop
+                do
+                    r = r*mu*x/(2.0_dp*(j + 1)*(half_d + j))
+                    s = s + r
+                    j = j + 1
+                    if (r <= 1.0e-17_dp*s) exit
+                end do
+                r = 1.0_dp
+                do j = jtop - 1, jmin, -1
+                    r = r*(2.0_dp*(j + 1)*(half_d + j))/(mu*x)
+                    s = s + r
+                    if (r <= 1.0e-17_dp*s) exit
+                end do
+            end if
+            density = exp(log_top)*s
         end function density
     end subroutine cir_option_sqrt
 

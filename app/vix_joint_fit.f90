@@ -16,7 +16,7 @@ program vix_joint_fit
     use qf_heston, only: heston_parameters, heston_result, heston_price
     use qf_heston_calibration, only: heston_price_slice
     use qf_vix_futures, only: heston_vix_future_result, heston_vix_future, heston_vix_option_result, &
-        heston_vix_option
+        heston_vix_option_strip
     use qf_vix_options, only: vix_option_implied_vol
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix
     implicit none
@@ -101,7 +101,7 @@ contains
     subroutine instruments()
         type(heston_result) :: h(2)
         type(heston_vix_future_result) :: hf(2)
-        type(heston_vix_option_result) :: ho(2)
+        type(heston_vix_option_result), allocatable :: ho(:,:)
         type(iv_result) :: iv(3)
         integer :: k
 
@@ -123,21 +123,23 @@ contains
                 hf%price
         end do
         do i = 1, size(vix)
+            allocate(ho(size(vix(i)%strike), 2))
+            do k = 1, 2
+                call heston_vix_option_strip(vix(i)%side, fits(k)%model, vix(i)%strike, vix(i)%maturity, &
+                    vix(i)%rate, ho(:,k))
+            end do
             do j = 1, size(vix(i)%strike)
-                do k = 1, 2
-                    ho(k) = heston_vix_option(vix(i)%side(j), fits(k)%model, vix(i)%strike(j), vix(i)%maturity, &
-                        vix(i)%rate)
-                end do
                 ! Implied vols on the quoted future for the quote, on each model's own future otherwise.
                 iv(1) = vix_option_implied_vol(vix(i)%side(j), vix(i)%futures, vix(i)%strike(j), vix(i)%maturity, &
                     vix(i)%rate, vix(i)%price(j))
                 do k = 1, 2
-                    iv(k+1) = vix_option_implied_vol(vix(i)%side(j), ho(k)%futures, vix(i)%strike(j), &
-                        vix(i)%maturity, vix(i)%rate, ho(k)%price)
+                    iv(k+1) = vix_option_implied_vol(vix(i)%side(j), ho(j,k)%futures, vix(i)%strike(j), &
+                        vix(i)%maturity, vix(i)%rate, ho(j,k)%price)
                 end do
                 write(output_unit, '(a,",",es15.7e3,",",i0,7(",",es15.7e3))') 'vix_option', vix(i)%maturity, &
-                    vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), ho%price, iv%vol
+                    vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), ho(j,:)%price, iv%vol
             end do
+            deallocate(ho)
         end do
     end subroutine instruments
 end program vix_joint_fit

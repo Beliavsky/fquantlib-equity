@@ -4,13 +4,14 @@ program test_vix_futures
     use qf_heston, only: heston_parameters
     use qf_vix, only: vix_term_30d
     use qf_vix_futures, only: vix_futures_result, heston_vix_future_result, vix_forward_variance, &
-        vix_futures_replication, heston_vix_future, cir_expected_sqrt, heston_vix_option_result, heston_vix_option
+        vix_futures_replication, heston_vix_future, cir_expected_sqrt, heston_vix_option_result, heston_vix_option, &
+        heston_vix_option_strip
     use qf_vix_options, only: vix_option_implied_vol
     implicit none
     type(vix_futures_result) :: r, r2
     type(heston_vix_future_result) :: h, h0
     type(heston_parameters) :: m
-    type(heston_vix_option_result) :: oc, op
+    type(heston_vix_option_result) :: oc, op, strip(5)
     real(dp) :: kv(5), ivs(5)
     real(dp), parameter :: f0 = 20, s = 0.9_dp, t = 0.1_dp, rate = 0.03_dp
     real(dp) :: k(237), c(237), p(237), d, fv, ex2, a, b, vbar, es, mean_v, err, ref(4)
@@ -111,6 +112,19 @@ program test_vix_futures
     if (abs(oc%price - max(oc%futures - 15, 0.0_dp)) > 1.0e-12_dp) error stop 'sigma = 0 intrinsic'
     oc = heston_vix_option(0, m, 15.0_dp, 0.1_dp, 0.0_dp)
     if (oc%status /= qf_invalid) error stop 'bad side'
+
+    ! The strip prices one expiry with the futures computed once: same results as
+    ! the per-option call, bad rows flagged without affecting the others.
+    m = heston_parameters(0.04_dp, 2.0_dp, 0.04_dp, 1.2_dp, -0.7_dp)
+    call heston_vix_option_strip([qf_put, qf_call, 0, qf_call, qf_put], m, [kv(1), kv(2), kv(3), -1.0_dp, kv(5)], &
+        0.1_dp, 0.03_dp, strip)
+    if (any(strip([1,2,5])%status /= qf_ok) .or. any(strip([3,4])%status /= qf_invalid)) error stop 'strip status'
+    oc = heston_vix_option(qf_put, m, kv(1), 0.1_dp, 0.03_dp)
+    op = heston_vix_option(qf_call, m, kv(2), 0.1_dp, 0.03_dp)
+    if (strip(1)%price /= oc%price .or. strip(2)%price /= op%price .or. strip(1)%futures /= oc%futures) &
+        error stop 'strip matches single options'
+    oc = heston_vix_option(qf_put, m, kv(5), 0.1_dp, 0.03_dp)
+    if (strip(5)%price /= oc%price) error stop 'strip put'
 contains
     subroutine check_option(model, maturity, strike, expected)
         type(heston_parameters), intent(in) :: model
