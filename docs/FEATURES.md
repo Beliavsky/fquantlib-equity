@@ -32,6 +32,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [Variance-swap replication](VARIANCE_SWAP.md) ports QuantLib’s log-contract option weights and compares strike spacing, wing coverage, and deterministic carry.
 
+- [VIX from option quotes](VIX.md) implements the Cboe single-term variance, zero-bid strike selection, and constant-maturity interpolation, and reproduces the white paper's worked example (13.93).
+
 - [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.
 
 - [Smile-implied terminal distributions](SMILE_RND.md) adds QuantLib-derived quantile tables and explicit wing-coverage diagnostics.

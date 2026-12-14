@@ -67,7 +67,8 @@ recovers the expectation of the normalized log contract. Its identification
 with continuous realized variance requires a strictly positive continuous
 underlying with deterministic carry and suitable integrability. This port
 does not adjust for jumps, discrete monitoring, seasoned or capped contracts,
-fixed cash dividends, or settlement conventions. It is not a VIX calculation.
+fixed cash dividends, or settlement conventions. For the Cboe calculation from
+bid/ask quotes, see [VIX from option quotes](VIX.md).
 
 ## Verification and sensitivity
 
