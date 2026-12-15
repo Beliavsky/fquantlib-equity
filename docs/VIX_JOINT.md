@@ -11,6 +11,11 @@ large, and how large they stay is the benchmark a richer model has to beat.
 fpm run --profile release vix_joint_fit < fixtures/vix_joint_skewed.txt
 ```
 
+Before fitting, [VIX_CONSISTENCY.md](VIX_CONSISTENCY.md) checks model-free whether
+the three markets agree. On the skewed example they do not: the VIX options
+imply 55% of the SPX-implied VIX variance at T = 0.05. That limits every fit
+below.
+
 ## Interface
 
 `fit_heston_spx_vix(spx, futures_maturity, futures_price, vix, start, lower,

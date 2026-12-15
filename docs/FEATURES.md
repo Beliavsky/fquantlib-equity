@@ -40,6 +40,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
 
+- [Model-free SPX / VIX consistency](VIX_CONSISTENCY.md) checks whether SPX options, a VIX future and VIX options agree before any fit: the Jensen bound, the convexity gap between the SPX-implied and the option-implied Var(VIX_T), parity, static arbitrage in the VIX strip, and VVIX by the Cboe method, for market quotes and for a fitted model.
+
 - [Joint SPX + VIX Heston calibration](VIX_JOINT.md) fits one Heston model to SPX options, VIX futures, and VIX options and reports the error each market pays.
 
 - [The 3/2 stochastic volatility model](THREE_HALVES.md) prices SPX options, VIX futures and VIX options with an upward VIX smile, and joins the joint SPX + VIX fit.
