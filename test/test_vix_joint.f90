@@ -8,12 +8,15 @@ program test_vix_joint
     use qf_vix_options, only: vix_option_black76
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, heston_spx_vix_residuals, &
         three_halves_joint_fit_result, fit_three_halves_spx_vix, three_halves_spx_vix_residuals, &
-        four_two_joint_fit_result, fit_four_two_spx_vix, four_two_spx_vix_residuals
+        four_two_joint_fit_result, fit_four_two_spx_vix, four_two_spx_vix_residuals, svvj_joint_fit_result, &
+        fit_svvj_spx_vix, svvj_spx_vix_residuals
     use qf_three_halves, only: three_halves_parameters, three_halves_result, three_halves_price_strip, &
         three_halves_vix_future_result, three_halves_vix_future, three_halves_vix_option_result, &
         three_halves_vix_option_strip
     use qf_four_two, only: four_two_parameters, four_two_result, four_two_price_strip, four_two_vix_future_result, &
         four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip
+    use qf_svvj, only: svvj_parameters, svvj_result, svvj_price_strip, svvj_vix_future_result, svvj_vix_future, &
+        svvj_vix_option_result, svvj_vix_option_strip
     implicit none
     real(dp), parameter :: s0 = 5000, r = 0.04_dp, q = 0.012_dp
     real(dp), parameter :: spx_t(3) = [0.1_dp, 0.25_dp, 0.5_dp], fut_t(3) = [0.05_dp, 0.13_dp, 0.21_dp]
@@ -101,7 +104,69 @@ program test_vix_joint
     if (bad%status /= qf_invalid) error stop 'futures size mismatch'
     call three_halves_recovery()
     call four_two_fit()
+    call svvj_fit()
 contains
+    ! A small SVVJ market: residuals vanish at the truth, and a fit from a
+    ! perturbed start returns to it. lambda and eta are tied together by
+    ! these 16 rows (the VIX futures fix lambda eta/kappa), so the test checks
+    ! the fit and the identified combination, not each parameter.
+    subroutine svvj_fit()
+        type(svvj_parameters), parameter :: tsv = svvj_parameters(0.04_dp, 3.0_dp, 0.03_dp, 0.5_dp, -0.7_dp, &
+            2.0_dp, 0.05_dp)
+        type(svvj_parameters), parameter :: losv = svvj_parameters(0.001_dp, 0.1_dp, 0.001_dp, 0.05_dp, -0.99_dp, &
+            0.01_dp, 0.001_dp)
+        type(svvj_parameters), parameter :: hisv = svvj_parameters(1.0_dp, 50.0_dp, 1.0_dp, 5.0_dp, 0.9_dp, &
+            50.0_dp, 1.0_dp)
+        type(heston_price_slice) :: ssv(2)
+        type(vix_option_slice) :: vsv(1)
+        type(svvj_result) :: psv(5)
+        type(svvj_vix_future_result) :: fsv
+        type(svvj_vix_option_result) :: osv(4)
+        type(svvj_joint_fit_result) :: fit
+        real(dp) :: ft(2), fp(2), rsv(5*2 + 2 + 4), bsv(3), mny5(5), vm4(4)
+        integer :: k, calls
+
+        mny5 = [0.85_dp, 0.95_dp, 1.0_dp, 1.05_dp, 1.12_dp]
+        vm4 = [0.9_dp, 1.0_dp, 1.2_dp, 1.5_dp]
+        do k = 1, 2
+            ssv(k)%spot = s0
+            ssv(k)%maturity = merge(0.1_dp, 0.4_dp, k == 1)
+            ssv(k)%rate = r
+            ssv(k)%dividend_yield = q
+            ssv(k)%strike = s0*exp((r - q)*ssv(k)%maturity)*mny5
+            ssv(k)%side = merge(qf_call, qf_put, mny5 >= 1)
+            call svvj_price_strip(ssv(k)%side, s0, ssv(k)%strike, ssv(k)%maturity, r, q, tsv, psv, calls)
+            if (any(psv%status /= qf_ok)) error stop 'SVVJ SPX prices'
+            ssv(k)%price = psv%price
+        end do
+        ft = [0.05_dp, 0.15_dp]
+        do k = 1, 2
+            fsv = svvj_vix_future(tsv, ft(k))
+            if (fsv%status /= qf_ok) error stop 'SVVJ future'
+            fp(k) = fsv%price
+        end do
+        vsv(1)%maturity = ft(1)
+        vsv(1)%rate = r
+        vsv(1)%futures = fp(1)
+        vsv(1)%strike = fp(1)*vm4
+        vsv(1)%side = merge(qf_call, qf_put, vm4 >= 1)
+        call svvj_vix_option_strip(vsv(1)%side, tsv, vsv(1)%strike, ft(1), r, osv)
+        if (any(osv%status /= qf_ok)) error stop 'SVVJ VIX options'
+        vsv(1)%price = osv%price
+        call svvj_spx_vix_residuals(tsv, ssv, ft, fp, vsv, [1.0_dp, 1.0_dp, 1.0_dp], rsv, bsv, ok)
+        if (.not. ok .or. maxval(bsv) > 1.0e-9_dp) error stop 'SVVJ residuals at the truth'
+        fit = fit_svvj_spx_vix(ssv, ft, fp, vsv, svvj_parameters(0.042_dp, 2.8_dp, 0.032_dp, 0.47_dp, -0.66_dp, &
+            1.7_dp, 0.056_dp), losv, hisv, [1.0_dp, 1.0_dp, 1.0_dp], 40)
+        if (fit%status == qf_invalid .or. fit%iterations < 1) error stop 'SVVJ joint fit ran'
+        if (.not. (fit%rmse < 1.0e-6_dp)) error stop 'SVVJ joint fit rmse'
+        ! The long-run mean variance theta + lambda eta/kappa is identified.
+        if (abs((fit%model%theta + fit%model%lambda*fit%model%eta/fit%model%kappa)/ &
+            (tsv%theta + tsv%lambda*tsv%eta/tsv%kappa) - 1) > 1.0e-3_dp) error stop 'SVVJ long-run variance'
+        fit = fit_svvj_spx_vix(ssv, ft, fp, vsv, svvj_parameters(0.04_dp, 3.0_dp, 0.03_dp, 0.5_dp, -0.7_dp, &
+            -1.0_dp, 0.05_dp), losv, hisv, [1.0_dp, 1.0_dp, 1.0_dp])
+        if (fit%status /= qf_invalid) error stop 'SVVJ invalid start'
+    end subroutine svvj_fit
+
     ! A small 4/2 market (VIX floor about 13 points): residuals vanish at the
     ! truth, a fit from 2% off returns to the pricers' noise, and a start that
     ! breaks Feller with b > 0 is rejected. Seven parameters on 16 rows are not

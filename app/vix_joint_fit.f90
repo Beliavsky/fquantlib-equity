@@ -1,5 +1,6 @@
 ! Joint SPX + VIX calibration diagnostic, Heston (default), 3/2 (argument
-! three_halves) or 4/2 (argument four_two). Input:
+! three_halves), 4/2 (argument four_two) or Heston with jumps in the variance
+! (argument svvj). Input:
 !   spx n           then per slice: spot maturity rate dividend_yield nstrikes,
 !                   rows: side(1 call, -1 put) strike premium
 !   vix_futures n   then n rows: maturity price
@@ -8,7 +9,8 @@
 !   start v0 kappa theta sigma rho      (3/2: epsilon in place of sigma;
 !   lower v0 kappa theta sigma rho       4/2: then a b, seven values, and
 !                                        any number of start lines: the fit
-!                                        keeps the best)
+!                                        keeps the best; svvj: then lambda
+!                                        eta, seven values)
 !   upper v0 kappa theta sigma rho
 !   weights spx futures options
 ! Fits SPX alone (weights 1 0 0) and with the given weights, then prints both
@@ -26,8 +28,11 @@ program vix_joint_fit
         three_halves_vix_option_strip
     use qf_four_two, only: four_two_parameters, four_two_result, four_two_price_strip, four_two_vix_future_result, &
         four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip
+    use qf_svvj, only: svvj_parameters, svvj_result, svvj_price_strip, svvj_vix_future_result, svvj_vix_future, &
+        svvj_vix_option_result, svvj_vix_option_strip
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, &
-        three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix
+        three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix, &
+        svvj_joint_fit_result, fit_svvj_spx_vix
     implicit none
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
@@ -36,9 +41,10 @@ program vix_joint_fit
     type(vix_joint_fit_result) :: hfit
     type(three_halves_joint_fit_result) :: tfit
     type(four_two_joint_fit_result) :: ffit
+    type(svvj_joint_fit_result) :: sfit
     integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
     character(len=2000) :: line
-    logical :: fit_bound(2), three_halves, four_two
+    logical :: fit_bound(2), three_halves, four_two, svvj
     real(dp) :: weights(3)
     character(len=16) :: word, mode
     integer :: n, m, i, j, io, k
@@ -73,11 +79,12 @@ program vix_joint_fit
     end do
     mode = 'heston'
     if (command_argument_count() >= 1) call get_command_argument(1, mode)
-    if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two') &
-        error stop 'usage: vix_joint_fit [heston|three_halves|four_two] < input'
+    if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj') &
+        error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj] < input'
     three_halves = mode == 'three_halves'
     four_two = mode == 'four_two'
-    npar = merge(7, 5, four_two)
+    svvj = mode == 'svvj'
+    npar = merge(7, 5, four_two .or. svvj)
     start = 0
     lower = 0
     upper = 0
@@ -116,6 +123,15 @@ program vix_joint_fit
             fit_status(k) = ffit%status
             fit_iterations(k) = ffit%iterations
             fit_bound(k) = ffit%at_bound
+        else if (svvj) then
+            sfit = fit_svvj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
+                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            fitted(:,k) = [sfit%model%v0, sfit%model%kappa, sfit%model%theta, sfit%model%sigma, sfit%model%rho, &
+                sfit%model%lambda, sfit%model%eta]
+            blocks(:,k) = [sfit%spx_rmse, sfit%futures_rmse, sfit%options_rmse]
+            fit_status(k) = sfit%status
+            fit_iterations(k) = sfit%iterations
+            fit_bound(k) = sfit%at_bound
         else if (three_halves) then
             tfit = fit_three_halves_spx_vix(spx, fut_t, fut_p, vix, th(start), th(lower), th(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
@@ -138,6 +154,9 @@ program vix_joint_fit
     if (four_two) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,a,b,spx_rmse,' &
             //'futures_rmse,options_rmse,start'
+    else if (svvj) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,lambda,eta,spx_rmse,' &
+            //'futures_rmse,options_rmse'
     else if (three_halves) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,epsilon,rho,spx_rmse,futures_rmse,' &
             //'options_rmse'
@@ -173,6 +192,12 @@ contains
         fp = four_two_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
     end function fp
 
+    pure type(svvj_parameters) function sp(x)
+        real(dp), intent(in) :: x(7)
+
+        sp = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+    end function sp
+
     pure type(heston_parameters) function hp(x)
         real(dp), intent(in) :: x(:)
 
@@ -202,12 +227,15 @@ contains
         type(heston_result), allocatable :: h(:)
         type(three_halves_result), allocatable :: t(:)
         type(four_two_result), allocatable :: f(:)
+        type(svvj_result), allocatable :: sv(:)
         type(heston_vix_future_result) :: hf
         type(three_halves_vix_future_result) :: tf
         type(four_two_vix_future_result) :: ff
+        type(svvj_vix_future_result) :: sf
         type(heston_vix_option_result), allocatable :: ho(:)
         type(three_halves_vix_option_result), allocatable :: to(:)
         type(four_two_vix_option_result), allocatable :: fo(:)
+        type(svvj_vix_option_result), allocatable :: so(:)
         real(dp), allocatable :: price(:,:), futures(:,:)
         real(dp) :: fprice(2)
         type(iv_result) :: iv(3)
@@ -215,12 +243,16 @@ contains
 
         do i = 1, size(spx)
             m = size(spx(i)%strike)
-            allocate(price(m, 2), h(m), t(m), f(m))
+            allocate(price(m, 2), h(m), t(m), f(m), sv(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, fp(fitted(:,kk)), f, calls)
                     price(:,kk) = f%price
+                else if (svvj) then
+                    call svvj_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
+                        spx(i)%rate, spx(i)%dividend_yield, sp(fitted(:,kk)), sv, calls)
+                    price(:,kk) = sv%price
                 else if (three_halves) then
                     call three_halves_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, th(fitted(:,kk)), t, calls)
@@ -235,13 +267,16 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,4(",",es15.7e3),",,,")') 'spx', spx(i)%maturity, &
                     spx(i)%side(j), spx(i)%strike(j), spx(i)%price(j), price(j,:)
             end do
-            deallocate(price, h, t, f)
+            deallocate(price, h, t, f, sv)
         end do
         do i = 1, size(fut_t)
             do kk = 1, 2
                 if (four_two) then
                     ff = four_two_vix_future(fp(fitted(:,kk)), fut_t(i))
                     fprice(kk) = ff%price
+                else if (svvj) then
+                    sf = svvj_vix_future(sp(fitted(:,kk)), fut_t(i))
+                    fprice(kk) = sf%price
                 else if (three_halves) then
                     tf = three_halves_vix_future(th(fitted(:,kk)), fut_t(i))
                     fprice(kk) = tf%price
@@ -255,13 +290,18 @@ contains
         end do
         do i = 1, size(vix)
             m = size(vix(i)%strike)
-            allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m))
+            allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m), so(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_vix_option_strip(vix(i)%side, fp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
                         vix(i)%rate, fo)
                     price(:,kk) = fo%price
                     futures(:,kk) = fo%futures
+                else if (svvj) then
+                    call svvj_vix_option_strip(vix(i)%side, sp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
+                        vix(i)%rate, so)
+                    price(:,kk) = so%price
+                    futures(:,kk) = so%futures
                 else if (three_halves) then
                     call three_halves_vix_option_strip(vix(i)%side, th(fitted(:,kk)), vix(i)%strike, &
                         vix(i)%maturity, vix(i)%rate, to)
@@ -285,7 +325,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,7(",",es15.7e3))') 'vix_option', vix(i)%maturity, &
                     vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), price(j,:), iv%vol
             end do
-            deallocate(price, futures, ho, to, fo)
+            deallocate(price, futures, ho, to, fo, so)
         end do
     end subroutine instruments
 end program vix_joint_fit

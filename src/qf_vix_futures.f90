@@ -401,20 +401,26 @@ contains
     ! is the Poisson(mu) mixture of chi-square(d + 2j) densities. Calls integrate
     ! over (x*, inf), puts over (0, x*), x* = max(0, (k^2 - beta)/alpha)/c, by
     ! tanh-sinh quadrature, which absorbs the x^(d/2 - 1) singularity when d < 2.
-    ! With kappa theta = 0 the j = 0 term is an atom at x = 0.
-    pure subroutine cir_option_sqrt(side, model, maturity, alpha, beta, k, value, estimated_error, status)
+    ! With kappa theta = 0 the j = 0 term is an atom at x = 0. tolerance
+    ! (relative, default 1e-12, with an absolute floor of 1e-15 of
+    ! max(k, sqrt(alpha E v + beta))) stops the refinement.
+    pure subroutine cir_option_sqrt(side, model, maturity, alpha, beta, k, value, estimated_error, status, tolerance)
         integer, intent(in) :: side
         type(heston_parameters), intent(in) :: model
         real(dp), intent(in) :: maturity, alpha, beta, k
         real(dp), intent(out) :: value, estimated_error
         integer, intent(out) :: status
-        real(dp) :: m, c, decay, mean_v, mu, half_d, xstar, scale, h, total, previous, p
+        real(dp), intent(in), optional :: tolerance
+        real(dp) :: m, c, decay, mean_v, mu, half_d, xstar, scale, h, total, previous, p, tol, floor_abs
         integer :: level, i, imax
 
         value = ieee_value(0.0_dp, ieee_quiet_nan)
         estimated_error = value
         status = qf_invalid
+        tol = 1.0e-12_dp
+        if (present(tolerance)) tol = tolerance
         if (side /= qf_call .and. side /= qf_put) return
+        if (.not. (tol >= 1.0e-14_dp .and. tol <= 1.0e-3_dp)) return
         if (.not. all(ieee_is_finite([model%v0, model%kappa, model%theta, model%sigma, maturity, alpha, beta, k]))) return
         if (model%v0 < 0.0_dp .or. model%kappa < 0.0_dp .or. model%theta < 0.0_dp .or. model%sigma < 0.0_dp) return
         if (maturity < 0.0_dp .or. maturity > 1.0e3_dp .or. alpha < 0.0_dp .or. beta < 0.0_dp .or. k < 0.0_dp) return
@@ -443,6 +449,9 @@ contains
             return
         end if
         xstar = max(0.0_dp, (k*k - beta)/alpha)/c
+        ! Absolute floor: a deep out-of-the-money value of ~1e-14 has no
+        ! relative accuracy left (x* comes from k^2 - beta).
+        floor_abs = 1.0e-15_dp*max(k, sqrt(alpha*mean_v + beta))
         value = 0.0_dp
         ! Atom at zero when kappa theta = 0: weight exp(-mu), payoff at x = 0.
         if (half_d == 0.0_dp) value = exp(-mu)*max(side*(sqrt(beta) - k), 0.0_dp)
@@ -474,7 +483,7 @@ contains
                 total = total + node(i*h)
             end do
             total = 0.5_dp*previous + h*total
-            if (abs(total - previous) <= 1.0e-12_dp*abs(total)) exit
+            if (abs(total - previous) <= max(tol*abs(total), floor_abs)) exit
         end do
         value = value + total
         estimated_error = abs(total - previous)

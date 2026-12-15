@@ -11,6 +11,10 @@
 !   4/2:    SPX by four_two_price_strip, VIX by four_two_vix_future and
 !           four_two_vix_option_strip (Grasselli 2017): vol a sqrt(v) + b/sqrt(v),
 !           Heston at b = 0 and 3/2 at a = 0, seven parameters.
+!   SVVJ:   Heston with exponential jumps in the variance (qf_svvj): SPX by
+!           svvj_price_strip, VIX by svvj_vix_future and svvj_vix_option_strip,
+!           seven parameters. Variance jumps lift the VIX call wing without a
+!           large sigma.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -26,9 +30,11 @@ module qf_vix_joint
         three_halves_vix_option_strip, three_halves_valid
     use qf_four_two, only: four_two_parameters, four_two_result, four_two_price_strip, four_two_vix_future_result, &
         four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip, four_two_valid
+    use qf_svvj, only: svvj_parameters, svvj_result, svvj_price_strip, svvj_vix_future_result, svvj_vix_future, &
+        svvj_vix_option_result, svvj_vix_option_strip, svvj_valid
     implicit none
     private
-    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3
+    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -63,9 +69,17 @@ module qf_vix_joint
         integer :: start_index = 0       ! 1 for start, 1 + k for more_starts(k)
     end type four_two_joint_fit_result
 
+    type, public :: svvj_joint_fit_result
+        type(svvj_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type svvj_joint_fit_result
+
     public :: fit_heston_spx_vix, heston_spx_vix_residuals
     public :: fit_three_halves_spx_vix, three_halves_spx_vix_residuals
     public :: fit_four_two_spx_vix, four_two_spx_vix_residuals
+    public :: fit_svvj_spx_vix, svvj_spx_vix_residuals
 contains
     ! weights = [spx, futures, options] multiply each block's residuals; a zero
     ! weight leaves that market out of the fit but it is still reported.
@@ -200,6 +214,43 @@ contains
         end function one_start
     end function fit_four_two_spx_vix
 
+    ! The same fit for Heston with jumps in the variance, seven parameters
+    ! (v0, kappa, theta, sigma, rho, lambda, eta). Bounds: v0, kappa, theta,
+    ! sigma positive, lambda and eta non-negative, |rho| < 1. No Feller face:
+    ! the model is valid on the whole box.
+    function fit_svvj_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(svvj_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations
+        type(svvj_joint_fit_result) :: out
+        real(dp) :: lo(7), hi(7), x(7), nan, blocks(3)
+        integer :: limit
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = svvj_joint_fit_result(svvj_parameters(nan, nan, nan, nan, nan, nan, nan), nan, nan, nan, nan, &
+            qf_invalid, 0, 0, 0, .false.)
+        lo = svvj_vector(lower)
+        hi = svvj_vector(upper)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (any(lo(1:4) <= 0) .or. lo(5) <= -1 .or. hi(5) >= 1 .or. lo(6) < 0 .or. lo(7) < 0) return
+        if (hi(1) > 100 .or. hi(2) > 1.0e4_dp .or. hi(3) > 100 .or. hi(4) > 100 .or. hi(6) > 1.0e3_dp .or. &
+            hi(7) > 100) return
+        if (.not. svvj_valid(start)) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(svvj_kind, spx, futures_maturity, futures_price, vix, svvj_vector(start), lo, hi, &
+            weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound)
+        if (out%status == qf_invalid) return
+        out%model = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_svvj_spx_vix
+
     ! Bounded Levenberg-Marquardt on the unit box x = (theta - lo)/(hi - lo),
     ! as in qf_heston_calibration: projected steps at the bounds, lambda x8 on a
     ! rejected trial and x0.25 on an accepted one, central-difference Jacobian.
@@ -239,10 +290,10 @@ contains
         ! The 3/2 fit moves v0, kappa, theta and epsilon on a log scale (when their
         ! lower bounds are positive): the data mostly fix kappa*theta, and that
         ! valley is a straight line in (ln kappa, ln theta). The 4/2 fit does the
-        ! same for its positive parameters, all but rho.
+        ! same for its positive parameters, all but rho, and so does SVVJ.
         logscale = .false.
         if (kind == three_halves_kind) logscale(1:4) = lo(1:4) > 0
-        if (kind == four_two_kind) then
+        if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
         end if
@@ -504,6 +555,19 @@ contains
             vix, weights, res, block_rmse, ok)
     end subroutine four_two_spx_vix_residuals
 
+    pure subroutine svvj_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, &
+            res, block_rmse, ok)
+        type(svvj_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+
+        call block_residuals(svvj_kind, svvj_vector(model), spx, futures_maturity, futures_price, vix, weights, &
+            res, block_rmse, ok)
+    end subroutine svvj_spx_vix_residuals
+
     ! A block with zero weight is left out of the fit: with skip_unweighted it is
     ! not priced at all (its RMSE is NaN), and otherwise a pricing failure in it
     ! makes only its RMSE NaN. Its rows of res are zero either way.
@@ -520,6 +584,7 @@ contains
         type(heston_parameters) :: hm
         type(three_halves_parameters) :: tm
         type(four_two_parameters) :: fm
+        type(svvj_parameters) :: sm
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
         integer :: i, j, m, off, counts(3)
@@ -537,6 +602,11 @@ contains
             if (size(theta) /= 7) return
             fm = four_two_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
             if (.not. four_two_valid(fm)) return
+        end if
+        if (kind == svvj_kind) then
+            if (size(theta) /= 7) return
+            sm = svvj_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
+            if (.not. svvj_valid(sm)) return
         end if
         need = .true.
         if (present(skip_unweighted)) then
@@ -573,7 +643,7 @@ contains
             off = off + m
             deallocate(price)
         end do
-        ! VIX options first: under 3/2 and 4/2 each option strip also returns its expiry's
+        ! VIX options first: under 3/2, 4/2 and SVVJ each option strip also returns its expiry's
         ! futures price, from the same VIX table, so a future on a quoted option
         ! expiry costs nothing extra. Residual rows keep their order.
         allocate(slice_future(size(vix)))
@@ -603,7 +673,7 @@ contains
                 cycle
             end if
             good = .false.
-            if (kind == three_halves_kind .or. kind == four_two_kind) then
+            if (kind /= heston_kind) then
                 do j = 1, size(vix)
                     if (vix(j)%maturity == futures_maturity(i) .and. ieee_is_finite(slice_future(j))) then
                         fut = slice_future(j)
@@ -642,6 +712,7 @@ contains
             type(heston_result) :: hv(size(p))
             type(three_halves_result) :: tv(size(p))
             type(four_two_result) :: fv(size(p))
+            type(svvj_result) :: sv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -658,11 +729,16 @@ contains
                     tv, calls, 1.0e-9_dp)
                 success = all(tv%status == qf_ok)
                 p = tv%price
-            else
+            else if (kind == four_two_kind) then
                 call four_two_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, fm, &
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else
+                call svvj_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, sm, &
+                    sv, calls, 1.0e-9_dp)
+                success = all(sv%status == qf_ok)
+                p = sv%price
             end if
         end subroutine spx_prices
 
@@ -673,6 +749,7 @@ contains
             type(heston_vix_future_result) :: hf
             type(three_halves_vix_future_result) :: tf
             type(four_two_vix_future_result) :: ff
+            type(svvj_vix_future_result) :: sf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -682,10 +759,14 @@ contains
                 tf = three_halves_vix_future(tm, t)
                 success = tf%status == qf_ok
                 value = tf%price
-            else
+            else if (kind == four_two_kind) then
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else
+                sf = svvj_vix_future(sm, t)
+                success = sf%status == qf_ok
+                value = sf%price
             end if
         end subroutine futures_value
 
@@ -696,6 +777,7 @@ contains
             type(heston_vix_option_result) :: ho(size(p))
             type(three_halves_vix_option_result) :: to(size(p))
             type(four_two_vix_option_result) :: fo(size(p))
+            type(svvj_vix_option_result) :: so(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -709,12 +791,18 @@ contains
                 p = to%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = to(1)%futures
-            else
+            else if (kind == four_two_kind) then
                 call four_two_vix_option_strip(s%side, fm, s%strike, s%maturity, s%rate, fo)
                 success = all(fo%status == qf_ok)
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else
+                call svvj_vix_option_strip(s%side, sm, s%strike, s%maturity, s%rate, so)
+                success = all(so%status == qf_ok)
+                p = so%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = so(1)%futures
             end if
         end subroutine vix_prices
     end subroutine block_residuals
@@ -766,6 +854,13 @@ contains
 
         x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%a, p%b]
     end function four_two_vector
+
+    pure function svvj_vector(p) result(x)
+        type(svvj_parameters), intent(in) :: p
+        real(dp) :: x(7)
+
+        x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta]
+    end function svvj_vector
 
     pure function three_halves_vector(p) result(x)
         type(three_halves_parameters), intent(in) :: p

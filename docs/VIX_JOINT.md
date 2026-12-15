@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston, 3/2 and 4/2
+# Joint SPX + VIX calibration: Heston, 3/2, 4/2 and SVVJ
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -243,12 +243,29 @@ Parameter lines take seven values. On the skewed market:
 | 3/2 | 1.8e−3 | 8.2e−3 | 0.0089 |
 | 4/2, Heston-basin start | 8.6e−4 | 6.6e−3 | 0.0186 |
 | 4/2, 3/2-basin start | 2.0e−3 | 9.2e−3 | 0.0066 |
+| SVVJ | 1.4e−3 | 2.2e−3 | 0.0050 |
 
 The two 4/2 starts end in different models. One is Heston with a vanishing
 3/2 term; the other is 3/2 with a small Heston term (a = 0.029). Neither keeps
 Heston's SPX fit and 3/2's VIX smile together. One ρ gives the two terms
 opposite leverage, and the generating Heston model breaks Feller, which the
 4/2 model with b > 0 can't. See [FOUR_TWO.md](FOUR_TWO.md).
+
+## Heston with jumps in the variance (SVVJ)
+
+`fit_svvj_spx_vix` fits (v0, κ, θ, σ, ρ, λ, η), Heston plus exponential jumps in
+v at rate λ with mean η (see [SVVJ.md](SVVJ.md)). `svvj_spx_vix_residuals`
+evaluates the three blocks. The pricers are `svvj_price_strip`,
+`svvj_vix_future` and `svvj_vix_option_strip`. All parameters except ρ move on
+a log scale. The model is valid on the whole box, so there is no Feller face.
+
+```sh
+fpm run --profile release --flag "-fopenmp" vix_joint_fit -- svvj < fixtures/vix_joint_skewed_svvj.txt
+```
+
+It gives the lowest VIX errors in the table above, futures and options both,
+and its smile slopes up at both expiries. The cost is SPX: 1.4e−3 of spot,
+with ρ at −0.99. Both CLI fits take 14 s with OpenMP.
 
 ## Verification
 
@@ -274,6 +291,10 @@ opposite leverage, and the generating Heston model breaks Feller, which the
   fit, not the parameters. A start that breaks Feller with b > 0 is rejected.
   With `more_starts` holding an invalid start and a valid one, the invalid one
   is skipped and the fit still reaches rmse < 1e−6.
+- **SVVJ fit.** The same layout from (0.04, 3, 0.03, 0.5, −0.7, 2, 0.05).
+  Residuals vanish there. From about 10% off, the fit reaches rmse < 1e−6 and
+  recovers the long-run variance θ + λη/κ to 1e−3. A start with λ < 0 is
+  rejected.
 
 The test's three Heston fits take about 1.5 s at -O2, with 10 residual evaluations
 per iteration for the central-difference Jacobian. They took about 14 s before
