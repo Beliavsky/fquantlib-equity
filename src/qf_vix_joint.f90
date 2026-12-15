@@ -16,6 +16,9 @@
 !           seven parameters. Variance jumps lift the VIX call wing without a
 !           large sigma. SVCJ adds correlated price jumps (mu_j, rho_j,
 !           delta_j), ten parameters.
+!   Schobel-Zhu: Ornstein-Uhlenbeck volatility (qf_schobel_zhu), five
+!           parameters (sigma0, kappa, theta, nu, rho): SPX by sz_price_strip,
+!           VIX by Gaussian quadrature (sz_vix_future, sz_vix_option_strip).
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -33,9 +36,11 @@ module qf_vix_joint
         four_two_vix_future, four_two_vix_option_result, four_two_vix_option_strip, four_two_valid
     use qf_svvj, only: svvj_parameters, svvj_result, svvj_price_strip, svvj_vix_future_result, svvj_vix_future, &
         svvj_vix_option_result, svvj_vix_option_strip, svvj_valid
+    use qf_schobel_zhu, only: sz_parameters, sz_result, sz_price_strip, sz_vix_result, sz_vix_future, &
+        sz_vix_option_strip, sz_valid
     implicit none
     private
-    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4
+    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -91,6 +96,14 @@ module qf_vix_joint
     public :: fit_three_halves_spx_vix, three_halves_spx_vix_residuals
     public :: fit_four_two_spx_vix, four_two_spx_vix_residuals
     public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals, fit_svcj_staged
+    public :: fit_sz_spx_vix, sz_spx_vix_residuals
+
+    type, public :: sz_joint_fit_result
+        type(sz_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type sz_joint_fit_result
 contains
     ! weights = [spx, futures, options] multiply each block's residuals; a zero
     ! weight leaves that market out of the fit but it is still reported.
@@ -158,6 +171,39 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_three_halves_spx_vix
+
+    ! Schobel-Zhu, five parameters (sigma0, kappa, theta, nu, rho). kappa and
+    ! nu must have positive lower bounds; sigma0 and theta move on a log scale
+    ! when their lower bounds are positive, kappa and nu always do.
+    function fit_sz_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(sz_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations
+        type(sz_joint_fit_result) :: out
+        real(dp) :: lo(5), hi(5), x(5), nan, blocks(3)
+        integer :: limit
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = sz_joint_fit_result(sz_parameters(nan, nan, nan, nan, nan), nan, nan, nan, nan, qf_invalid, 0, 0, 0, &
+            .false.)
+        lo = sz_vector(lower)
+        hi = sz_vector(upper)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (lo(2) <= 0 .or. lo(4) <= 0 .or. lo(5) < -1 .or. hi(5) > 1 .or. any(hi < lo)) return
+        if (.not. (sz_valid(lower) .and. sz_valid(upper) .and. sz_valid(start))) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(sz_kind, spx, futures_maturity, futures_price, vix, sz_vector(start), lo, hi, weights, limit, &
+            x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, out%at_bound)
+        if (out%status == qf_invalid) return
+        out%model = sz_parameters(x(1), x(2), x(3), x(4), x(5))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_sz_spx_vix
 
     ! The same fit for the 4/2 model, seven parameters (v0, kappa, theta,
     ! sigma, rho, a, b). Bounds: v0, kappa, theta, sigma positive, a, b
@@ -429,7 +475,7 @@ contains
         ! valley is a straight line in (ln kappa, ln theta). The 4/2 fit does the
         ! same for its positive parameters, all but rho, and so does SVVJ.
         logscale = .false.
-        if (kind == three_halves_kind) logscale(1:4) = lo(1:4) > 0
+        if (kind == three_halves_kind .or. kind == sz_kind) logscale(1:4) = lo(1:4) > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -680,6 +726,19 @@ contains
             vix, weights, res, block_rmse, ok)
     end subroutine three_halves_spx_vix_residuals
 
+    pure subroutine sz_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok)
+        type(sz_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+
+        call block_residuals(sz_kind, sz_vector(model), spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok)
+    end subroutine sz_spx_vix_residuals
+
     pure subroutine four_two_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, &
             res, block_rmse, ok)
         type(four_two_parameters), intent(in) :: model
@@ -723,6 +782,7 @@ contains
         type(three_halves_parameters) :: tm
         type(four_two_parameters) :: fm
         type(svvj_parameters) :: sm
+        type(sz_parameters) :: zm
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
         integer :: i, j, m, off, counts(3)
@@ -740,6 +800,10 @@ contains
             if (size(theta) /= 7) return
             fm = four_two_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
             if (.not. four_two_valid(fm)) return
+        end if
+        if (kind == sz_kind) then
+            zm = sz_parameters(theta(1), theta(2), theta(3), theta(4), theta(5))
+            if (.not. sz_valid(zm)) return
         end if
         if (kind == svvj_kind) then
             ! Seven values for SVVJ, ten for SVCJ.
@@ -858,6 +922,7 @@ contains
             type(three_halves_result) :: tv(size(p))
             type(four_two_result) :: fv(size(p))
             type(svvj_result) :: sv(size(p))
+            type(sz_result) :: zv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -879,6 +944,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == sz_kind) then
+                call sz_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, zm, zv, calls, &
+                    1.0e-9_dp)
+                success = all(zv%status == qf_ok)
+                p = zv%price
             else
                 call svvj_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, sm, &
                     sv, calls, 1.0e-9_dp)
@@ -895,6 +965,7 @@ contains
             type(three_halves_vix_future_result) :: tf
             type(four_two_vix_future_result) :: ff
             type(svvj_vix_future_result) :: sf
+            type(sz_vix_result) :: zf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -908,6 +979,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == sz_kind) then
+                zf = sz_vix_future(zm, t)
+                success = zf%status == qf_ok
+                value = zf%future
             else
                 sf = svvj_vix_future(sm, t)
                 success = sf%status == qf_ok
@@ -923,6 +998,7 @@ contains
             type(three_halves_vix_option_result) :: to(size(p))
             type(four_two_vix_option_result) :: fo(size(p))
             type(svvj_vix_option_result) :: so(size(p))
+            type(sz_vix_result) :: zo(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -942,6 +1018,12 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == sz_kind) then
+                call sz_vix_option_strip(s%side, zm, s%strike, s%maturity, s%rate, zo)
+                success = all(zo%status == qf_ok)
+                p = zo%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = zo(1)%future
             else
                 call svvj_vix_option_strip(s%side, sm, s%strike, s%maturity, s%rate, so)
                 success = all(so%status == qf_ok)
@@ -1013,6 +1095,13 @@ contains
 
         x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta, p%mu_j, p%rho_j, p%delta_j]
     end function svcj_vector
+
+    pure function sz_vector(p) result(x)
+        type(sz_parameters), intent(in) :: p
+        real(dp) :: x(5)
+
+        x = [p%sigma0, p%kappa, p%theta, p%nu, p%rho]
+    end function sz_vector
 
     pure function three_halves_vector(p) result(x)
         type(three_halves_parameters), intent(in) :: p

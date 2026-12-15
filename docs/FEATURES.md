@@ -50,6 +50,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [The 4/2 stochastic volatility model](FOUR_TWO.md) (Grasselli) combines the Heston and 3/2 terms, prices SPX options, VIX futures and VIX options with a VIX floor, and joins the joint SPX + VIX fit.
 - [Heston with jumps in the variance](SVVJ.md) (SVVJ) prices SPX options by a closed-form characteristic function, and VIX futures and options from the exact law of v_T: a noncentral chi-square plus an independent jump part with a Kummer-function density. In the joint SPX + VIX fit its VIX smile slopes up. Correlated price jumps (SVCJ) extend it, with Bates as a special case.
+- [Schöbel–Zhu (Stein–Stein)](SCHOBEL_ZHU.md) prices SPX options by a characteristic function with Ornstein–Uhlenbeck volatility, and VIX futures and options exactly as one-dimensional Gaussian integrals (VIX² is quadratic in the Gaussian σ_T), and joins the joint SPX + VIX fit.
+- [Standalone VIX models](VIX_STANDALONE.md) price VIX futures and options from VIX itself: Grünbichler–Longstaff (square-root VIX, noncentral χ²) and log-OU with exponential upward jumps (Lewis formula).
 
 - [Square-root collocating local volatility](SQRT_CLV.md) adds the QuantLib mapping, European repricing, and a matched Normal CLV comparison.
 

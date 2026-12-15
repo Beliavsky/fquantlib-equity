@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ and SVCJ
+# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ, SVCJ and Schöbel–Zhu
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -250,6 +250,7 @@ Parameter lines take seven values. On the skewed market:
 | 4/2, 3/2-basin start | 2.0e−3 | 9.2e−3 | 0.0066 |
 | SVVJ | 1.4e−3 | 2.2e−3 | 0.0050 |
 | SVCJ, staged | 9.5e−4 | 1.5e−3 | 0.0043 |
+| Schöbel–Zhu | 7.2e−4 | 6.9e−3 | 0.0199 |
 
 The two 4/2 starts end in different models. One is Heston with a vanishing
 3/2 term; the other is 3/2 with a small Heston term (a = 0.029). Neither keeps
@@ -280,6 +281,15 @@ then SVVJ, then SVCJ, each from the one before, with several price-jump starts
 in the last stage. From the same generic start, it improves all three blocks
 over SVVJ, and ρ comes off its bound. The CLI's svcj mode uses it. See
 [SVVJ.md](SVVJ.md).
+
+## Schöbel–Zhu
+
+`fit_sz_spx_vix` fits (σ0, κ, θ, ν, ρ), with volatility itself an
+Ornstein–Uhlenbeck process (CLI mode `schobel_zhu`, fixture
+`vix_joint_skewed_sz.txt`). VIX prices are exact Gaussian integrals. Its VIX
+smile slopes down, as Heston's does, and on the skewed market it fits no
+better than Heston. See [SCHOBEL_ZHU.md](SCHOBEL_ZHU.md); its recovery test is
+in `test/test_vix_models.f90`.
 
 ## Verification
 
