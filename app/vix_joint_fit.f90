@@ -1,6 +1,7 @@
 ! Joint SPX + VIX calibration diagnostic, Heston (default), 3/2 (argument
-! three_halves), 4/2 (argument four_two) or Heston with jumps in the variance
-! (argument svvj). Input:
+! three_halves), 4/2 (argument four_two), Heston with jumps in the variance
+! (argument svvj) or with correlated jumps in variance and price (argument
+! svcj). Input:
 !   spx n           then per slice: spot maturity rate dividend_yield nstrikes,
 !                   rows: side(1 call, -1 put) strike premium
 !   vix_futures n   then n rows: maturity price
@@ -10,7 +11,8 @@
 !   lower v0 kappa theta sigma rho       4/2: then a b, seven values, and
 !                                        any number of start lines: the fit
 !                                        keeps the best; svvj: then lambda
-!                                        eta, seven values)
+!                                        eta, seven values; svcj: then also
+!                                        mu_j rho_j delta_j, ten values)
 !   upper v0 kappa theta sigma rho
 !   weights spx futures options
 ! Fits SPX alone (weights 1 0 0) and with the given weights, then prints both
@@ -32,19 +34,19 @@ program vix_joint_fit
         svvj_vix_option_result, svvj_vix_option_strip
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, &
         three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix, &
-        svvj_joint_fit_result, fit_svvj_spx_vix
+        svvj_joint_fit_result, fit_svvj_spx_vix, fit_svcj_spx_vix
     implicit none
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
     real(dp), allocatable :: fut_t(:), fut_p(:)
-    real(dp) :: start(7), lower(7), upper(7), fitted(7,2), blocks(3,2), starts(7,20)
+    real(dp) :: start(10), lower(10), upper(10), fitted(10,2), blocks(3,2), starts(10,20)
     type(vix_joint_fit_result) :: hfit
     type(three_halves_joint_fit_result) :: tfit
     type(four_two_joint_fit_result) :: ffit
     type(svvj_joint_fit_result) :: sfit
     integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
     character(len=2000) :: line
-    logical :: fit_bound(2), three_halves, four_two, svvj
+    logical :: fit_bound(2), three_halves, four_two, svvj, svcj
     real(dp) :: weights(3)
     character(len=16) :: word, mode
     integer :: n, m, i, j, io, k
@@ -79,12 +81,14 @@ program vix_joint_fit
     end do
     mode = 'heston'
     if (command_argument_count() >= 1) call get_command_argument(1, mode)
-    if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj') &
-        error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj] < input'
+    if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj' .and. &
+        mode /= 'svcj') error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj|svcj] < input'
     three_halves = mode == 'three_halves'
     four_two = mode == 'four_two'
-    svvj = mode == 'svvj'
+    svcj = mode == 'svcj'
+    svvj = mode == 'svvj' .or. svcj          ! svcj uses the svvj pricers
     npar = merge(7, 5, four_two .or. svvj)
+    if (svcj) npar = 10
     start = 0
     lower = 0
     upper = 0
@@ -117,17 +121,22 @@ program vix_joint_fit
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), &
                 more_starts=[(fp(starts(:,i)), i = 2, nstart)])
             fit_start(k) = ffit%start_index
-            fitted(:,k) = [ffit%model%v0, ffit%model%kappa, ffit%model%theta, ffit%model%sigma, ffit%model%rho, &
+            fitted(1:7,k) = [ffit%model%v0, ffit%model%kappa, ffit%model%theta, ffit%model%sigma, ffit%model%rho, &
                 ffit%model%a, ffit%model%b]
             blocks(:,k) = [ffit%spx_rmse, ffit%futures_rmse, ffit%options_rmse]
             fit_status(k) = ffit%status
             fit_iterations(k) = ffit%iterations
             fit_bound(k) = ffit%at_bound
         else if (svvj) then
-            sfit = fit_svvj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
-                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            if (svcj) then
+                sfit = fit_svcj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
+                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            else
+                sfit = fit_svvj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
+                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            end if
             fitted(:,k) = [sfit%model%v0, sfit%model%kappa, sfit%model%theta, sfit%model%sigma, sfit%model%rho, &
-                sfit%model%lambda, sfit%model%eta]
+                sfit%model%lambda, sfit%model%eta, sfit%model%mu_j, sfit%model%rho_j, sfit%model%delta_j]
             blocks(:,k) = [sfit%spx_rmse, sfit%futures_rmse, sfit%options_rmse]
             fit_status(k) = sfit%status
             fit_iterations(k) = sfit%iterations
@@ -154,6 +163,9 @@ program vix_joint_fit
     if (four_two) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,a,b,spx_rmse,' &
             //'futures_rmse,options_rmse,start'
+    else if (svcj) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,lambda,eta,mu_j,rho_j,' &
+            //'delta_j,spx_rmse,futures_rmse,options_rmse'
     else if (svvj) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,lambda,eta,spx_rmse,' &
             //'futures_rmse,options_rmse'
@@ -187,15 +199,15 @@ contains
     end subroutine model_line
 
     pure type(four_two_parameters) function fp(x)
-        real(dp), intent(in) :: x(7)
+        real(dp), intent(in) :: x(:)
 
         fp = four_two_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
     end function fp
 
     pure type(svvj_parameters) function sp(x)
-        real(dp), intent(in) :: x(7)
+        real(dp), intent(in) :: x(10)
 
-        sp = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+        sp = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
     end function sp
 
     pure type(heston_parameters) function hp(x)
@@ -218,7 +230,7 @@ contains
             write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3),",",i0)') name, fit_status(kk), &
                 fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk), fit_start(kk)
         else
-            write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3))') name, fit_status(kk), &
+            write(output_unit, '(a,",",i0,",",i0,",",l1,*(",",es15.7e3))') name, fit_status(kk), &
                 fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
         end if
     end subroutine summary

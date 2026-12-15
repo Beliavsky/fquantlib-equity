@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston, 3/2, 4/2 and SVVJ
+# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ and SVCJ
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -244,6 +244,7 @@ Parameter lines take seven values. On the skewed market:
 | 4/2, Heston-basin start | 8.6e−4 | 6.6e−3 | 0.0186 |
 | 4/2, 3/2-basin start | 2.0e−3 | 9.2e−3 | 0.0066 |
 | SVVJ | 1.4e−3 | 2.2e−3 | 0.0050 |
+| SVCJ, from the SVVJ fit | 9.5e−4 | 1.5e−3 | 0.0043 |
 
 The two 4/2 starts end in different models. One is Heston with a vanishing
 3/2 term; the other is 3/2 with a small Heston term (a = 0.029). Neither keeps
@@ -266,6 +267,12 @@ fpm run --profile release --flag "-fopenmp" vix_joint_fit -- svvj < fixtures/vix
 It gives the lowest VIX errors in the table above, futures and options both,
 and its smile slopes up at both expiries. The cost is SPX: 1.4e−3 of spot,
 with ρ at −0.99. Both CLI fits take 14 s with OpenMP.
+
+`fit_svcj_spx_vix` adds correlated price jumps (μ_J, ρ_J, δ_J), ten parameters
+(CLI mode `svcj`, fixture `vix_joint_skewed_svcj.txt`). Started from the SVVJ
+solution, it improves all three blocks and ρ comes off its bound. From a
+generic start it stalls in a worse minimum, so fit SVVJ first. See
+[SVVJ.md](SVVJ.md).
 
 ## Verification
 

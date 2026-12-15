@@ -1,4 +1,4 @@
-# Heston with jumps in the variance (SVVJ)
+# Heston with jumps in the variance (SVVJ) and correlated jumps (SVCJ)
 
 `qf_svvj` adds compound-Poisson jumps to the Heston variance:
 
@@ -8,7 +8,13 @@
 J jumps at rate λ, with exponential sizes of mean η. The variance only jumps up,
 so its long-run mean is θ' = θ + λη/κ. With λ = 0 the model is Heston. This is
 the variance-jump part of the SVCJ model of Duffie, Pan and Singleton (2000),
-which Sepp (2008) used to price VIX options. Price jumps are not included.
+which Sepp (2008) used to price VIX options.
+
+**SVCJ.** Three more fields of `svvj_parameters` add correlated price jumps.
+Each variance jump Z comes with a log-price jump J ~ N(μ_J + ρ_J Z, δ_J²),
+compensated in the drift. All three default to 0, which is SVVJ, so
+`svvj_parameters(v0, κ, θ, σ, ρ, λ, η)` still works. With η = 0 the model is
+Bates (Heston with Merton jumps). The same routines price both models.
 
 Why it matters for VIX: under Heston, VIX options see only the CIR law of v,
 whose right tail is too thin for the upward VIX smile seen in the market (see
@@ -19,8 +25,8 @@ without raising σ, which would distort SPX options.
 
 | routine | what it does |
 |---|---|
-| `svvj_parameters(v0, kappa, theta, sigma, rho, lambda, eta)` | the model |
-| `svvj_valid(model)` | v0, κ, θ, σ > 0, \|ρ\| ≤ 1, λ, η ≥ 0 (no Feller condition) |
+| `svvj_parameters(v0, kappa, theta, sigma, rho, lambda, eta [, mu_j, rho_j, delta_j])` | the model |
+| `svvj_valid(model)` | v0, κ, θ, σ > 0, \|ρ\| ≤ 1, λ, η ≥ 0 (no Feller condition); \|μ_J\| ≤ 1, 0 ≤ δ_J ≤ 1, \|ρ_J\| ≤ 10, ηρ_J < 1 |
 | `svvj_heston(model)` | the diffusion part as `heston_parameters` |
 | `svvj_cf(u, model, T, value, status)` | E[exp(iu ln(S_T/F_T))], Im u ∈ [−1, 0] |
 | `svvj_price`, `svvj_price_strip` | SPX European options, Lewis formula |
@@ -42,6 +48,14 @@ The identity 1 + z = (1 − ηB_T)(1 − g y_T)/(1 − g) picks L's branch.
 Re B ≤ 0 on the strip, so 1 − ηB_T stays in the right half-plane. Heston's
 (1 − g y)/(1 − g) is the usual "little trap" form. For |z| < 0.5, L uses
 log1p directly.
+
+**Price jumps.** The integrand becomes a/(1 − η(r + B(s))) − 1, with
+a = exp(iuμ_J − u²δ_J²/2) and r = iuρ_J. That is (a/(1 − ηr)) times the SVVJ
+integrand with the complex η' = η/(1 − ηr), so the closed form above applies.
+The compensator −iuλm̄T is added, with m̄ = E[e^J] − 1 =
+e^(μ_J + δ_J²/2)/(1 − ηρ_J) − 1, which needs ηρ_J < 1. For the branch,
+1 − η'B_T = (1 − η(r + B_T))/(1 − ηr), and both factors lie in the right
+half-plane, so their principal logs are continuous.
 
 `svvj_price_strip` uses the 4/2 model's Lewis strip (exp-sinh quadrature, puts
 by parity), with the CF replaced.
@@ -78,7 +92,11 @@ there.
 E[v_s | v_T] = θ' + (v_T − θ') e^(−κ(s−T)), so VIX_T² = α v_T + β, as under
 Heston with θ' in place of θ:
 
-    α = (1 − e^(−κτ))/(κτ),     β = θ'(1 − α).
+    α = (1 − e^(−κτ))/(κτ),     β = θ'(1 − α) + 2λ E[e^J − 1 − J].
+
+VIX² is the log contract, and price jumps add the last term:
+2λ(m̄ − μ_J − ρ_J η). They don't change the law of v_T, so they shift β and
+nothing else.
 
 **Futures.** E√Z = π^(−1/2) ∫₀^∞ (1 − E e^(−u²Z))/u² du, by tanh-sinh, as in
 `cir_expected_sqrt`. The Laplace transform of Z multiplies the CIR transform
@@ -161,9 +179,52 @@ jumps' size more than their frequency.
 second. The CLI's two fits, 30 iterations in all, take 14 s with OpenMP on
 8 cores, against 82 s for 3/2 and minutes for 4/2.
 
-**Limits.** ρ ends at −0.99. With only variance jumps, the SPX skew has to come
-from the diffusion. Correlated price jumps (SVCJ) would relieve that, at the
-cost of two or three more parameters.
+With only variance jumps, ρ ends at −0.99: the whole SPX skew has to come from
+the diffusion.
+
+### SVCJ
+
+`fit_svcj_spx_vix` fits all ten parameters (v0, κ, θ, σ, ρ, λ, η, μ_J, ρ_J,
+δ_J). δ_J is on a log scale, and μ_J and ρ_J are linear. Trial points with
+ηρ_J ≥ 1 are rejected. `svvj_spx_vix_residuals` prices any of the models.
+
+```sh
+fpm run --profile release --flag "-fopenmp" vix_joint_fit -- svcj < fixtures/vix_joint_skewed_svcj.txt
+```
+
+**Start from the SVVJ fit.** The fixture starts from the SVVJ joint solution,
+with small price jumps. From a generic start (the generating Heston model with
+λ = 1, η = 0.05, μ_J = −0.05, ρ_J = −0.5, δ_J = 0.05), the fit stopped with
+status 6 after 16 iterations, at VIX-option rmse 0.0106. That is worse than
+SVVJ, a model SVCJ contains.
+
+From the SVVJ solution it ends with status 5 after 52 iterations, and improves
+all three blocks:
+
+| model, joint fit | SPX rmse | futures rmse | VIX-option rmse |
+|---|---|---|---|
+| SVVJ | 1.4e−3 | 2.2e−3 | 0.0050 |
+| **SVCJ** | 9.5e−4 | 1.5e−3 | **0.0043** |
+
+Status 5 means rank deficient: θ and δ_J are at their lower bounds. The fitted
+parameters are v0 = 0.0396, κ = 4.92, θ = 0.001\*, σ = 0.427, ρ = −0.53,
+λ = 0.81, η = 0.19, μ_J = −0.145, ρ_J = 0.16 and δ_J = 0.001\*. Price jumps of
+about −13% now carry part of the skew, and ρ comes off its bound. θ' = 0.033
+comes almost entirely from the jumps. VIX implied volatilities:
+
+| T | K / F | 0.85 | 1.00 | 1.15 | 1.30 | 1.50 |
+|---|---|---|---|---|---|---|
+| 0.05 | quote | 0.77 | 0.90 | 1.01 | 1.11 | 1.22 |
+| 0.05 | joint SVCJ | 0.80 | 0.87 | 1.01 | 1.21 | 1.45 |
+| 0.13 | quote | 0.77 | 0.90 | 1.01 | 1.11 | 1.22 |
+| 0.13 | joint SVCJ | 0.81 | 0.89 | 0.98 | 1.08 | 1.19 |
+
+The SPX-only fit can't identify the jumps (the SPX quotes come from pure
+Heston), so it runs its 100 iterations and ends with status 6, with SPX rmse
+1e−7. Most of the 2.8 minutes the CLI takes with OpenMP go to that fit.
+
+**Limits.** Ten parameters on 40 quotes are not all identified, and the fit
+depends on its start. On market data, fit SVVJ first and start SVCJ from it.
 
 ## Verification
 
@@ -190,8 +251,21 @@ cost of two or three more parameters.
   strike 8 to 80. Its SPX strip prices, with parity to 1e−9 of spot. A
   negative η is invalid.
 
+SVCJ checks (μ_J = −0.05, ρ_J = −1.5, δ_J = 0.07 on the same model):
+
+- **CF.** Against mpmath at the same 10 points, to 1e−12 relative. Also
+  φ(−i) = 1.
+- **Log contract.** E[VIX²] at maturity 0 equals (2/τ)E[−ln(S_τ/F_τ)] from
+  the CF's derivative at 0 (central differences), to 1e−8. This checks the
+  β shift.
+- **Bates limit.** η = 0, ρ_J = 0 matches `bates_price_strip` to 1e−7.
+- **Validity.** ηρ_J ≥ 1 is invalid.
+
 `test/test_vix_joint.f90` adds an SVVJ market with the same layout as the 4/2
 one: two SPX expiries of five strikes, two futures and four VIX options, from
 (0.04, 3, 0.03, 0.5, −0.7, 2, 0.05). Residuals vanish there. From a start about
 10% off, the fit reaches rmse < 1e−6, and θ + λη/κ to 1e−3. A start with λ < 0
-is rejected.
+is rejected. An SVCJ market of the same layout (truth with ρ = −0.5,
+μ_J = −0.04, ρ_J = −1, δ_J = 0.05) gives zero residuals. Fifteen iterations
+from about 10% off lower the rmse by more than 100 times, and a start with
+ρ_J = 25 is rejected.

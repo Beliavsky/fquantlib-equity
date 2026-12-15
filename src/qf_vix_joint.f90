@@ -14,7 +14,8 @@
 !   SVVJ:   Heston with exponential jumps in the variance (qf_svvj): SPX by
 !           svvj_price_strip, VIX by svvj_vix_future and svvj_vix_option_strip,
 !           seven parameters. Variance jumps lift the VIX call wing without a
-!           large sigma.
+!           large sigma. SVCJ adds correlated price jumps (mu_j, rho_j,
+!           delta_j), ten parameters.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -79,7 +80,7 @@ module qf_vix_joint
     public :: fit_heston_spx_vix, heston_spx_vix_residuals
     public :: fit_three_halves_spx_vix, three_halves_spx_vix_residuals
     public :: fit_four_two_spx_vix, four_two_spx_vix_residuals
-    public :: fit_svvj_spx_vix, svvj_spx_vix_residuals
+    public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals
 contains
     ! weights = [spx, futures, options] multiply each block's residuals; a zero
     ! weight leaves that market out of the fit but it is still reported.
@@ -214,10 +215,48 @@ contains
         end function one_start
     end function fit_four_two_spx_vix
 
+    ! The same fit for SVCJ, ten parameters: the seven of SVVJ, then mu_j,
+    ! rho_j and delta_j. Bounds as for SVVJ, plus |mu_j| <= 1, |rho_j| <= 10,
+    ! 0 <= delta_j <= 1; trial points with eta rho_j >= 1 are rejected.
+    function fit_svcj_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(svvj_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations
+        type(svvj_joint_fit_result) :: out
+        real(dp) :: lo(10), hi(10), x(10), nan, blocks(3)
+        integer :: limit
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = svvj_joint_fit_result(svvj_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), nan, nan, &
+            nan, nan, qf_invalid, 0, 0, 0, .false.)
+        lo = svcj_vector(lower)
+        hi = svcj_vector(upper)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (any(lo(1:4) <= 0) .or. lo(5) <= -1 .or. hi(5) >= 1 .or. lo(6) < 0 .or. lo(7) < 0) return
+        if (hi(1) > 100 .or. hi(2) > 1.0e4_dp .or. hi(3) > 100 .or. hi(4) > 100 .or. hi(6) > 1.0e3_dp .or. &
+            hi(7) > 100) return
+        if (lo(8) < -1 .or. hi(8) > 1 .or. lo(9) < -10 .or. hi(9) > 10 .or. lo(10) < 0 .or. hi(10) > 1) return
+        if (.not. svvj_valid(start)) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(svvj_kind, spx, futures_maturity, futures_price, vix, svcj_vector(start), lo, hi, &
+            weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound)
+        if (out%status == qf_invalid) return
+        out%model = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_svcj_spx_vix
+
     ! The same fit for Heston with jumps in the variance, seven parameters
     ! (v0, kappa, theta, sigma, rho, lambda, eta). Bounds: v0, kappa, theta,
     ! sigma positive, lambda and eta non-negative, |rho| < 1. No Feller face:
-    ! the model is valid on the whole box.
+    ! the model is valid on the whole box. Price jumps are zero (the price-jump
+    ! fields of start, lower and upper are ignored); fit_svcj_spx_vix fits them.
     function fit_svvj_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
             max_iterations) result(out)
         type(heston_price_slice), intent(in) :: spx(:)
@@ -297,6 +336,7 @@ contains
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
         end if
+        if (kind == svvj_kind .and. np == 10) logscale(10) = lo(10) > 0     ! SVCJ delta_j
         where (logscale)
             base = log(lo)
             width = log(hi) - log(lo)
@@ -564,7 +604,7 @@ contains
         real(dp), intent(out) :: res(:), block_rmse(3)
         logical, intent(out) :: ok
 
-        call block_residuals(svvj_kind, svvj_vector(model), spx, futures_maturity, futures_price, vix, weights, &
+        call block_residuals(svvj_kind, svcj_vector(model), spx, futures_maturity, futures_price, vix, weights, &
             res, block_rmse, ok)
     end subroutine svvj_spx_vix_residuals
 
@@ -604,8 +644,15 @@ contains
             if (.not. four_two_valid(fm)) return
         end if
         if (kind == svvj_kind) then
-            if (size(theta) /= 7) return
-            sm = svvj_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
+            ! Seven values for SVVJ, ten for SVCJ.
+            if (size(theta) == 7) then
+                sm = svvj_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
+            else if (size(theta) == 10) then
+                sm = svvj_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7), &
+                    theta(8), theta(9), theta(10))
+            else
+                return
+            end if
             if (.not. svvj_valid(sm)) return
         end if
         need = .true.
@@ -861,6 +908,13 @@ contains
 
         x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta]
     end function svvj_vector
+
+    pure function svcj_vector(p) result(x)
+        type(svvj_parameters), intent(in) :: p
+        real(dp) :: x(10)
+
+        x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta, p%mu_j, p%rho_j, p%delta_j]
+    end function svcj_vector
 
     pure function three_halves_vector(p) result(x)
         type(three_halves_parameters), intent(in) :: p

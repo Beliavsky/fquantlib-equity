@@ -6,15 +6,25 @@
 ! v jumps up only, so the long-run mean is theta + lambda eta/kappa and the
 ! VIX can spike without a large sigma. lambda = 0 is Heston.
 !
+! SVCJ (correlated jumps). With mu_j, rho_j or delta_j nonzero, every variance
+! jump Z comes with a log-price jump N(mu_j + rho_j Z, delta_j^2), compensated
+! in the drift. All three default to 0 (SVVJ). eta = 0 with price jumps is
+! Bates (Heston with Merton jumps).
+!
 ! SPX options. The model is affine: ln phi = A + B v0 + lambda int_0^T
 ! [1/(1 - eta B(s)) - 1] ds with Heston's A and B. With B(s) = c0 (1 - y)/(1 - g y),
 ! y = exp(-d s), the jump integral is
 !   (eta c0/p) [T - (1 - y_T)/d L(z)],   p = 1 - eta c0,  q = g - eta c0,
 !   z = q (1 - y_T)/(1 - g),  L(z) = ln(1 + z)/z,
 ! and 1 + z = (1 - eta B_T)(1 - g y_T)/(1 - g), which gives L's branch.
+! With price jumps the integrand is a/(1 - eta (r + B)) - 1, a = exp(i u mu_j -
+! u^2 delta_j^2/2), r = i u rho_j: the same integral with the complex
+! eta' = eta/(1 - eta r), times a/(1 - eta r), minus i u lambda mbar T for the
+! compensator mbar = E[exp(J)] - 1 = exp(mu_j + delta_j^2/2)/(1 - eta rho_j) - 1.
 !
 ! VIX. E[v_s | v_T] = theta' + (v_T - theta') exp(-kappa (s - T)), theta' = theta
 ! + lambda eta/kappa, so VIX_T^2 = alpha v_T + beta as under Heston with theta'.
+! Price jumps add 2 lambda E[exp(J) - 1 - J] to beta (the log contract).
 ! v_T = X + Y in law, X the jump-free Heston variance (noncentral chi-square)
 ! and Y independent: by the branching property of CIR each jump starts a
 ! zero-drift CIR of its own. Its Laplace transform is
@@ -40,6 +50,9 @@ module qf_svvj
         real(dp) :: v0, kappa, theta, sigma, rho
         real(dp) :: lambda               ! jump rate, per year
         real(dp) :: eta                  ! mean jump in variance
+        real(dp) :: mu_j = 0             ! SVCJ: log-price jump N(mu_j + rho_j Z, delta_j^2)
+        real(dp) :: rho_j = 0            ! given the variance jump Z
+        real(dp) :: delta_j = 0
     end type svvj_parameters
 
     type, public :: svvj_result
@@ -77,17 +90,20 @@ module qf_svvj
     public :: svvj_vix_future, svvj_vix_option, svvj_vix_option_strip
 contains
     ! v0, kappa, theta, sigma > 0, |rho| <= 1, lambda, eta >= 0. No Feller
-    ! condition: v reaches 0 below it and the pricers handle that.
+    ! condition: v reaches 0 below it and the pricers handle that. Price jumps:
+    ! |mu_j| <= 1, 0 <= delta_j <= 1, |rho_j| <= 10 and eta rho_j < 1 (so
+    ! E[exp(J)] is finite).
     pure elemental logical function svvj_valid(model) result(ok)
         type(svvj_parameters), intent(in) :: model
 
         ok = all(ieee_is_finite([model%v0, model%kappa, model%theta, model%sigma, model%rho, model%lambda, &
-            model%eta]))
+            model%eta, model%mu_j, model%rho_j, model%delta_j]))
         if (.not. ok) return
         ok = model%v0 > 0 .and. model%v0 <= 100 .and. model%kappa > 0 .and. model%kappa <= 1.0e4_dp .and. &
             model%theta > 0 .and. model%theta <= 100 .and. model%sigma > 0 .and. model%sigma <= 100 .and. &
             abs(model%rho) <= 1 .and. model%lambda >= 0 .and. model%lambda <= 1.0e3_dp .and. &
-            model%eta >= 0 .and. model%eta <= 100
+            model%eta >= 0 .and. model%eta <= 100 .and. abs(model%mu_j) <= 1 .and. model%delta_j >= 0 .and. &
+            model%delta_j <= 1 .and. abs(model%rho_j) <= 10 .and. model%eta*model%rho_j < 1
     end function svvj_valid
 
     ! The diffusion part as Heston parameters.
@@ -104,8 +120,8 @@ contains
         real(dp), intent(in) :: maturity
         complex(dp), intent(out) :: value
         integer, intent(out) :: status
-        complex(dp) :: xi, d, g, y, c0, bt, one_y, ratio, lg, jump, p, q, z, el, wv
-        real(dp) :: t, s2
+        complex(dp) :: xi, d, g, y, c0, bt, one_y, ratio, lg, jump, p, q, z, el, wv, jr, den, ae, ee, vint
+        real(dp) :: t, s2, mbar
 
         value = cmplx(ieee_value(0.0_dp, ieee_quiet_nan), 0.0_dp, dp)
         status = qf_invalid
@@ -138,22 +154,34 @@ contains
         bt = c0*d*one_y/(1 - g*y)                    ! B(T)
         lg = log(1 - g*y) - log(1 - g)
         value = model%kappa*model%theta/s2*((xi - d)*t - 2*lg) + bt*model%v0
-        if (model%lambda > 0 .and. model%eta > 0) then
-            p = 1 - model%eta*c0
-            q = g - model%eta*c0
-            z = q*d*one_y/(1 - g)
-            if (abs(z) < 0.5_dp) then
-                wv = 1 + z
-                if (wv == (1.0_dp, 0.0_dp)) then
-                    el = 1
+        if (model%lambda > 0) then
+            ! lambda int_0^T [a/(1 - eta (r + B(s))) - 1] ds - i u lambda mbar T
+            jr = ci*u*model%rho_j
+            den = 1 - model%eta*jr
+            ae = exp(ci*u*model%mu_j - 0.5_dp*u*u*model%delta_j**2)
+            vint = 0                             ! int [1/(1 - eta' B) - 1] ds
+            if (model%eta > 0) then
+                ee = model%eta/den
+                p = 1 - ee*c0
+                q = g - ee*c0
+                z = q*d*one_y/(1 - g)
+                if (abs(z) < 0.5_dp) then
+                    wv = 1 + z
+                    if (wv == (1.0_dp, 0.0_dp)) then
+                        el = 1
+                    else
+                        el = log(wv)/(wv - 1)
+                    end if
                 else
-                    el = log(wv)/(wv - 1)
+                    ! 1 - eta' B_T = (1 - eta (r + B_T))/(1 - eta r), both factors
+                    ! in the right half-plane, so the principal logs are continuous.
+                    ratio = log(1 - model%eta*(jr + bt)) - log(den) + lg
+                    el = ratio/z
                 end if
-            else
-                ratio = log(1 - model%eta*bt) + lg
-                el = ratio/z
+                vint = ee*c0/p*(t - one_y*el)
             end if
-            jump = model%lambda*model%eta*c0/p*(t - one_y*el)
+            mbar = jump_compensator(model)
+            jump = model%lambda*(ae/den*(t + vint) - t) - ci*u*model%lambda*mbar*t
             value = value + jump
         end if
         value = exp(value)
@@ -227,7 +255,9 @@ contains
         where (use) logk = log(fwd/strike)
         scale = 0
         where (use) scale = sqrt(fwd*strike)/pi
-        uscale = 1/sqrt(maturity*max(model%v0, model%theta + model%lambda*model%eta/model%kappa, 1.0e-6_dp))
+        uscale = 1/sqrt(maturity*max(model%v0, model%theta + model%lambda*model%eta/model%kappa + &
+            model%lambda*((model%mu_j + model%rho_j*model%eta)**2 + (model%rho_j*model%eta)**2 + &
+            model%delta_j**2), 1.0e-6_dp))
         cut = 1.0e-3_dp*tol
 
         tlo = -4
@@ -449,7 +479,16 @@ contains
             alpha = -expm1_(-x)/x
         end if
         beta = (model%theta + model%lambda*model%eta/model%kappa)*(1 - alpha)
+        ! Price jumps: the log contract picks up 2 lambda E[exp(J) - 1 - J].
+        beta = beta + 2*model%lambda*(jump_compensator(model) - model%mu_j - model%rho_j*model%eta)
     end subroutine vix_affine
+
+    ! E[exp(J)] - 1 = exp(mu_j + delta_j^2/2)/(1 - eta rho_j) - 1.
+    pure real(dp) function jump_compensator(model) result(mbar)
+        type(svvj_parameters), intent(in) :: model
+
+        mbar = expm1_(model%mu_j + 0.5_dp*model%delta_j**2 - log1p_(-model%eta*model%rho_j))
+    end function jump_compensator
 
     ! E[VIX_T] = 100 E sqrt(Z), Z = alpha v_T + beta, from
     ! E sqrt(Z) = pi^(-1/2) int_0^inf (1 - E exp(-u^2 Z))/u^2 du, by tanh-sinh

@@ -1,6 +1,6 @@
 program test_svvj
     use qf_equity, only: dp, qf_call, qf_put, qf_ok, qf_invalid
-    use qf_heston, only: heston_parameters, heston_result, heston_price_strip
+    use qf_heston, only: heston_parameters, heston_result, heston_price_strip, bates_jumps, bates_price_strip
     use qf_vix_futures, only: heston_vix_future_result, heston_vix_future, heston_vix_option_result, &
         heston_vix_option_strip
     use qf_svvj, only: svvj_parameters, svvj_result, svvj_vix_future_result, svvj_vix_option_result, svvj_valid, &
@@ -19,6 +19,7 @@ program test_svvj
     call jump_law_checks()
     call monte_carlo()
     call parity_and_inputs()
+    call svcj_checks()
     print '(a,es10.3)', 'test_svvj passed, worst relative error ', worst
 contains
     subroutine check(name, got, want, tol)
@@ -225,4 +226,79 @@ contains
         call svvj_vix_option_strip([qf_call], m, [20.0_dp], 0.1_dp, 0.0_dp, c(1:1))
         if (c(1)%status /= qf_invalid) error stop 'invalid model'
     end subroutine parity_and_inputs
+    ! Correlated price jumps (SVCJ): the CF against mpmath, Bates at eta = 0,
+    ! and the VIX^2 shift against the log contract from the CF itself.
+    subroutine svcj_checks()
+        type(svvj_parameters) :: m
+        real(dp), parameter :: ur(5) = [0.01_dp, 3.0_dp, 40.0_dp, 1.0_dp, 7.0_dp], ui(5) = [-0.5_dp, -0.5_dp, &
+            -0.5_dp, -1.0_dp, -0.2_dp]
+        complex(dp), parameter :: ref05(5) = [(0.99410657424975998_dp, 5.6842684412796786e-6_dp), &
+            (0.81803166390133372_dp, 0.046278493941143042_dp), (-6.0410571788737334e-5_dp, 0.0082381715344681663_dp), &
+            (0.97959982769676137_dp, 0.023862290208620102_dp), (0.39333919811824611_dp, 0.18262996450340034_dp)]
+        complex(dp), parameter :: ref2(5) = [(0.97523136138066467_dp, 3.2735080589315299e-5_dp), &
+            (0.43602227403043909_dp, 0.13438362639759345_dp), (-5.1188906480967066e-7_dp, 6.6965484572857999e-7_dp), &
+            (0.91707171676299379_dp, 0.095375418012648231_dp), (-0.020460075374148767_dp, 0.050179347890559658_dp)]
+        real(dp), parameter :: k(5) = [4000.0_dp, 4600.0_dp, 5000.0_dp, 5400.0_dp, 6000.0_dp]
+        integer, parameter :: side(5) = [qf_put, qf_put, qf_call, qf_call, qf_call]
+        type(svvj_result) :: sv(5)
+        type(heston_result) :: bv(5)
+        type(svvj_vix_future_result) :: f
+        complex(dp) :: phi, up, dn
+        real(dp) :: tau, h, elog
+        integer :: i, st, calls, nf
+        integer(int64) :: ne
+
+        m = m1
+        m%mu_j = -0.05_dp
+        m%rho_j = -1.5_dp
+        m%delta_j = 0.07_dp
+        do i = 1, 5
+            call svvj_cf(cmplx(ur(i), ui(i), dp), m, 0.5_dp, phi, st)
+            if (st /= qf_ok .or. abs(phi - ref05(i)) > 1.0e-12_dp*abs(ref05(i))) then
+                print *, i, phi, ref05(i)
+                error stop 'SVCJ cf T = 0.5'
+            end if
+            call svvj_cf(cmplx(ur(i), ui(i), dp), m, 2.0_dp, phi, st)
+            if (st /= qf_ok .or. abs(phi - ref2(i)) > 1.0e-12_dp*abs(ref2(i))) then
+                print *, i, phi, ref2(i)
+                error stop 'SVCJ cf T = 2'
+            end if
+        end do
+        call svvj_cf((0.0_dp, -1.0_dp), m, 2.0_dp, phi, st)
+        if (abs(phi - 1) > 1.0e-14_dp) error stop 'SVCJ phi(-i) = 1'
+
+        ! VIX_0^2 = (2/tau) E[-ln(S_tau/F_tau)], E ln = -i phi'(0) by central
+        ! differences, against the shifted beta at maturity 0.
+        tau = 30.0_dp/365
+        h = 1.0e-5_dp
+        call svvj_cf(cmplx(h, 0.0_dp, dp), m, tau, up, st)
+        call svvj_cf(cmplx(-h, 0.0_dp, dp), m, tau, dn, st)
+        elog = aimag(up - dn)/(2*h)
+        f = svvj_vix_future(m, 0.0_dp)
+        call check('SVCJ VIX^2 vs log contract', f%expected_square, -2/tau*elog*1.0e4_dp, 1.0e-8_dp)
+        m%lambda = 0.0_dp
+        f = svvj_vix_future(m, 0.0_dp)
+        if (abs(f%expected_square - 1.0e4_dp*(-2/tau*elog)) < 1) error stop 'price jumps move VIX^2'
+
+        ! eta = 0, rho_j = 0: Heston with Merton jumps (Bates).
+        m = m1
+        m%eta = 0
+        m%mu_j = -0.1_dp
+        m%delta_j = 0.15_dp
+        call svvj_price_strip(side, 5000.0_dp, k, 0.5_dp, 0.04_dp, 0.01_dp, m, sv, calls, 1.0e-12_dp)
+        call bates_price_strip(side, 5000.0_dp, k, 0.5_dp, 0.04_dp, 0.01_dp, svvj_heston(m), &
+            bates_jumps(m%lambda, m%mu_j, m%delta_j), bv, ne, nf, 1.0e-12_dp)
+        if (any(sv%status /= qf_ok) .or. any(bv%status /= qf_ok)) error stop 'Bates limit status'
+        if (maxval(abs(sv%price - bv%price)) > 1.0e-7_dp) then
+            print *, sv%price - bv%price
+            error stop 'Bates limit'
+        end if
+
+        m = m1
+        m%eta = 0.2_dp
+        m%rho_j = 5
+        if (svvj_valid(m)) error stop 'eta rho_j >= 1'
+        m%rho_j = 4.9_dp
+        if (.not. svvj_valid(m)) error stop 'eta rho_j < 1'
+    end subroutine svcj_checks
 end program test_svvj
