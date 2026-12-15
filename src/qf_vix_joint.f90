@@ -77,10 +77,20 @@ module qf_vix_joint
         logical :: at_bound
     end type svvj_joint_fit_result
 
+    ! Heston -> SVVJ -> SVCJ, each stage started from the one before.
+    ! svcj is the best of the SVCJ starts, svcj_start says which (1 for the
+    ! price jumps of start, 1 + k for price_jump_starts(:,k)).
+    type, public :: svcj_staged_result
+        type(vix_joint_fit_result) :: heston
+        type(svvj_joint_fit_result) :: svvj, svcj
+        integer :: svcj_start = 0
+        integer :: evaluations = 0       ! all stages
+    end type svcj_staged_result
+
     public :: fit_heston_spx_vix, heston_spx_vix_residuals
     public :: fit_three_halves_spx_vix, three_halves_spx_vix_residuals
     public :: fit_four_two_spx_vix, four_two_spx_vix_residuals
-    public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals
+    public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals, fit_svcj_staged
 contains
     ! weights = [spx, futures, options] multiply each block's residuals; a zero
     ! weight leaves that market out of the fit but it is still reported.
@@ -251,6 +261,94 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_svcj_spx_vix
+
+    ! Staged SVCJ fit. Ten parameters fitted at once depend on the start: on the
+    ! skewed fixture a generic start stalls at twice the VIX-option error of
+    ! SVVJ, a model SVCJ contains. So fit Heston from start's diffusion part,
+    ! then SVVJ from that fit with start's lambda and eta, then SVCJ from the
+    ! SVVJ fit with start's price jumps and with each column (mu_j, rho_j,
+    ! delta_j) of price_jump_starts, keeping the best. Starts are clipped into
+    ! the bounds; price-jump starts that break eta rho_j < 1 are skipped. A
+    ! stage that fails (status invalid) ends the chain, and later stages stay
+    ! invalid.
+    function fit_svcj_staged(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, price_jump_starts) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(svvj_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations
+        real(dp), intent(in), optional :: price_jump_starts(:,:)
+        type(svcj_staged_result) :: out
+        type(svvj_joint_fit_result) :: trial
+        type(svvj_parameters) :: p
+        real(dp) :: lo(10), hi(10), nan, jumps(3)
+        integer :: limit, k, nextra
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out%heston = vix_joint_fit_result(heston_parameters(nan, nan, nan, nan, nan), nan, nan, nan, nan, &
+            qf_invalid, 0, 0, 0, .false.)
+        out%svvj = svvj_joint_fit_result(svvj_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), nan, &
+            nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        out%svcj = out%svvj
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        nextra = 0
+        if (present(price_jump_starts)) then
+            if (size(price_jump_starts, 1) /= 3) return
+            nextra = size(price_jump_starts, 2)
+        end if
+        lo = svcj_vector(lower)
+        hi = svcj_vector(upper)
+        if (.not. svvj_valid(start)) return
+
+        out%heston = fit_heston_spx_vix(spx, futures_maturity, futures_price, vix, &
+            heston_parameters(start%v0, start%kappa, start%theta, start%sigma, start%rho), &
+            heston_parameters(lo(1), lo(2), lo(3), lo(4), lo(5)), heston_parameters(hi(1), hi(2), hi(3), hi(4), &
+            hi(5)), weights, limit)
+        out%evaluations = out%heston%evaluations
+        if (out%heston%status == qf_invalid) return
+
+        p = start
+        p%v0 = out%heston%model%v0
+        p%kappa = out%heston%model%kappa
+        p%theta = out%heston%model%theta
+        p%sigma = out%heston%model%sigma
+        p%rho = out%heston%model%rho
+        p = clip(p)
+        out%svvj = fit_svvj_spx_vix(spx, futures_maturity, futures_price, vix, p, lower, upper, weights, limit)
+        out%evaluations = out%evaluations + out%svvj%evaluations
+        if (out%svvj%status == qf_invalid) return
+
+        do k = 0, nextra
+            if (k == 0) then
+                jumps = [start%mu_j, start%rho_j, start%delta_j]
+            else
+                jumps = price_jump_starts(:,k)
+            end if
+            p = out%svvj%model
+            p%mu_j = jumps(1)
+            p%rho_j = jumps(2)
+            p%delta_j = jumps(3)
+            p = clip(p)
+            if (.not. svvj_valid(p)) cycle
+            trial = fit_svcj_spx_vix(spx, futures_maturity, futures_price, vix, p, lower, upper, weights, limit)
+            out%evaluations = out%evaluations + trial%evaluations
+            if (trial%status == qf_invalid) cycle
+            if (out%svcj%status == qf_invalid .or. trial%rmse < out%svcj%rmse) then
+                out%svcj = trial
+                out%svcj_start = k + 1
+            end if
+        end do
+    contains
+        pure type(svvj_parameters) function clip(q) result(c)
+            type(svvj_parameters), intent(in) :: q
+            real(dp) :: x(10)
+
+            x = min(hi, max(lo, svcj_vector(q)))
+            c = svvj_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
+        end function clip
+    end function fit_svcj_staged
 
     ! The same fit for Heston with jumps in the variance, seven parameters
     ! (v0, kappa, theta, sigma, rho, lambda, eta). Bounds: v0, kappa, theta,

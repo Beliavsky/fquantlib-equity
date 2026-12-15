@@ -12,7 +12,10 @@
 !                                        any number of start lines: the fit
 !                                        keeps the best; svvj: then lambda
 !                                        eta, seven values; svcj: then also
-!                                        mu_j rho_j delta_j, ten values)
+!                                        mu_j rho_j delta_j, ten values, fitted
+!                                        in stages Heston -> SVVJ -> SVCJ;
+!                                        further start lines add price-jump
+!                                        starts, from their last three values)
 !   upper v0 kappa theta sigma rho
 !   weights spx futures options
 ! Fits SPX alone (weights 1 0 0) and with the given weights, then prints both
@@ -34,7 +37,7 @@ program vix_joint_fit
         svvj_vix_option_result, svvj_vix_option_strip
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, &
         three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix, &
-        svvj_joint_fit_result, fit_svvj_spx_vix, fit_svcj_spx_vix
+        svvj_joint_fit_result, fit_svvj_spx_vix, svcj_staged_result, fit_svcj_staged
     implicit none
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
@@ -44,6 +47,7 @@ program vix_joint_fit
     type(three_halves_joint_fit_result) :: tfit
     type(four_two_joint_fit_result) :: ffit
     type(svvj_joint_fit_result) :: sfit
+    type(svcj_staged_result) :: staged(2)
     integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
     character(len=2000) :: line
     logical :: fit_bound(2), three_halves, four_two, svvj, svcj
@@ -106,7 +110,7 @@ program vix_joint_fit
         if (io /= 0) error stop 'expected: start v0 kappa theta sigma rho [a b]'
     end do
     if (nstart == 0) error stop 'expected: start v0 kappa theta sigma rho [a b]'
-    if (nstart > 1 .and. .not. four_two) error stop 'several start lines: four_two mode only'
+    if (nstart > 1 .and. .not. (four_two .or. svcj)) error stop 'several start lines: four_two and svcj modes only'
     start = starts(:,1)
     read(line, *, iostat=io) word, lower(1:npar)
     if (io /= 0 .or. word /= 'lower') error stop 'expected: lower v0 kappa theta sigma rho [a b]'
@@ -129,8 +133,10 @@ program vix_joint_fit
             fit_bound(k) = ffit%at_bound
         else if (svvj) then
             if (svcj) then
-                sfit = fit_svcj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
-                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+                staged(k) = fit_svcj_staged(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
+                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), price_jump_starts=starts(8:10,2:nstart))
+                sfit = staged(k)%svcj
+                fit_start(k) = staged(k)%svcj_start
             else
                 sfit = fit_svvj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
                     merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
@@ -165,7 +171,7 @@ program vix_joint_fit
             //'futures_rmse,options_rmse,start'
     else if (svcj) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,lambda,eta,mu_j,rho_j,' &
-            //'delta_j,spx_rmse,futures_rmse,options_rmse'
+            //'delta_j,spx_rmse,futures_rmse,options_rmse,start'
     else if (svvj) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,lambda,eta,spx_rmse,' &
             //'futures_rmse,options_rmse'
@@ -175,6 +181,11 @@ program vix_joint_fit
     else
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,spx_rmse,futures_rmse,' &
             //'options_rmse'
+    end if
+    if (svcj) then
+        do k = 1, 2
+            call stage_rows(trim(merge('spx_only', 'joint   ', k == 1)), staged(k))
+        end do
     end if
     call summary('spx_only', 1)
     call summary('joint', 2)
@@ -226,14 +237,31 @@ contains
         character(*), intent(in) :: name
         integer, intent(in) :: kk
 
-        if (four_two) then
-            write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3),",",i0)') name, fit_status(kk), &
-                fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk), fit_start(kk)
+        if (four_two .or. svcj) then
+            write(output_unit, '(a,",",i0,",",i0,",",l1,*(",",es15.7e3,:))', advance='no') name, fit_status(kk), &
+                fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
+            write(output_unit, '(",",i0)') fit_start(kk)
         else
             write(output_unit, '(a,",",i0,",",i0,",",l1,*(",",es15.7e3))') name, fit_status(kk), &
                 fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
         end if
     end subroutine summary
+
+    ! The Heston and SVVJ stages of a staged SVCJ fit, in the SVCJ columns.
+    subroutine stage_rows(name, st)
+        character(*), intent(in) :: name
+        type(svcj_staged_result), intent(in) :: st
+        character(len=*), parameter :: fmt = '(a,",",i0,",",i0,",",l1,13(",",es15.7e3),",")'
+
+        write(output_unit, fmt) name//'_heston', st%heston%status, st%heston%iterations, st%heston%at_bound, &
+            st%heston%model%v0, st%heston%model%kappa, st%heston%model%theta, st%heston%model%sigma, &
+            st%heston%model%rho, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, st%heston%spx_rmse, &
+            st%heston%futures_rmse, st%heston%options_rmse
+        write(output_unit, fmt) name//'_svvj', st%svvj%status, st%svvj%iterations, st%svvj%at_bound, &
+            st%svvj%model%v0, st%svvj%model%kappa, st%svvj%model%theta, st%svvj%model%sigma, st%svvj%model%rho, &
+            st%svvj%model%lambda, st%svvj%model%eta, 0.0_dp, 0.0_dp, 0.0_dp, st%svvj%spx_rmse, &
+            st%svvj%futures_rmse, st%svvj%options_rmse
+    end subroutine stage_rows
 
     subroutine instruments()
         type(heston_result), allocatable :: h(:)

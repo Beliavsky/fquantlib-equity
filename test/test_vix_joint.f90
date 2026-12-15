@@ -9,7 +9,7 @@ program test_vix_joint
     use qf_vix_joint, only: vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, heston_spx_vix_residuals, &
         three_halves_joint_fit_result, fit_three_halves_spx_vix, three_halves_spx_vix_residuals, &
         four_two_joint_fit_result, fit_four_two_spx_vix, four_two_spx_vix_residuals, svvj_joint_fit_result, &
-        fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals
+        fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals, svcj_staged_result, fit_svcj_staged
     use qf_three_halves, only: three_halves_parameters, three_halves_result, three_halves_price_strip, &
         three_halves_vix_future_result, three_halves_vix_future, three_halves_vix_option_result, &
         three_halves_vix_option_strip
@@ -128,6 +128,7 @@ contains
         type(svvj_vix_future_result) :: fsv
         type(svvj_vix_option_result) :: osv(4)
         type(svvj_joint_fit_result) :: fit
+        type(svcj_staged_result) :: staged
         real(dp) :: ft(2), fp(2), rsv(5*2 + 2 + 4), bsv(3), mny5(5), vm4(4), rmse0
         integer :: k, calls
 
@@ -172,6 +173,21 @@ contains
             st%rho_j = 25
             fit = fit_svcj_spx_vix(ssv, ft, fp, vsv, st, losv, hisv, [1.0_dp, 1.0_dp, 1.0_dp])
             if (fit%status /= qf_invalid) error stop 'SVCJ invalid start'
+            ! Staged from a generic start: Heston, then SVVJ, then SVCJ from
+            ! start's price jumps and two more.
+            staged = fit_svcj_staged(ssv, ft, fp, vsv, svvj_parameters(0.05_dp, 2.0_dp, 0.04_dp, 0.6_dp, -0.6_dp, &
+                1.0_dp, 0.05_dp, -0.02_dp, -0.5_dp, 0.03_dp), losv, hisv, [1.0_dp, 1.0_dp, 1.0_dp], 15, &
+                reshape([-0.05_dp, 5.0_dp, 0.05_dp, -0.03_dp, -1.0_dp, 0.04_dp], [3, 2]))
+            if (any([staged%heston%status, staged%svvj%status, staged%svcj%status] == qf_invalid)) &
+                error stop 'staged SVCJ ran'
+            if (staged%svcj_start < 1 .or. staged%svcj_start > 3) error stop 'staged SVCJ start index'
+            if (.not. (staged%svvj%rmse <= staged%heston%rmse .and. staged%svcj%rmse <= staged%svvj%rmse)) &
+                error stop 'staged SVCJ improves by stage'
+            ! 15 iterations a stage from this generic start reach about 6e-4
+            ! (Heston 9.3e-4, SVVJ 6.9e-4): progress, not convergence.
+            if (.not. (staged%svcj%rmse < 0.8_dp*staged%heston%rmse)) error stop 'staged SVCJ progress'
+            if (staged%evaluations < staged%heston%evaluations + staged%svvj%evaluations + &
+                staged%svcj%evaluations) error stop 'staged SVCJ evaluations'
             return
         end if
         fit = fit_svvj_spx_vix(ssv, ft, fp, vsv, st, losv, hisv, [1.0_dp, 1.0_dp, 1.0_dp], 40)

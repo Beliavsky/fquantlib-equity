@@ -192,21 +192,40 @@ the diffusion.
 fpm run --profile release --flag "-fopenmp" vix_joint_fit -- svcj < fixtures/vix_joint_skewed_svcj.txt
 ```
 
-**Start from the SVVJ fit.** The fixture starts from the SVVJ joint solution,
-with small price jumps. From a generic start (the generating Heston model with
-λ = 1, η = 0.05, μ_J = −0.05, ρ_J = −0.5, δ_J = 0.05), the fit stopped with
-status 6 after 16 iterations, at VIX-option rmse 0.0106. That is worse than
-SVVJ, a model SVCJ contains.
+**Staged fit.** Ten parameters fitted at once depend on the start. From a
+generic start (the generating Heston model with λ = 1, η = 0.05, μ_J = −0.05,
+ρ_J = −0.5, δ_J = 0.05), `fit_svcj_spx_vix` stopped with status 6 after 16
+iterations, at VIX-option rmse 0.0106. That is worse than SVVJ, a model SVCJ
+contains.
 
-From the SVVJ solution it ends with status 5 after 52 iterations, and improves
-all three blocks:
+`fit_svcj_staged(spx, futures_maturity, futures_price, vix, start, lower,
+upper, weights [, max_iterations, price_jump_starts])` chains three fits:
 
-| model, joint fit | SPX rmse | futures rmse | VIX-option rmse |
-|---|---|---|---|
-| SVVJ | 1.4e−3 | 2.2e−3 | 0.0050 |
-| **SVCJ** | 9.5e−4 | 1.5e−3 | **0.0043** |
+1. Heston, from start's diffusion part.
+2. SVVJ, from the Heston fit with start's λ and η.
+3. SVCJ, from the SVVJ fit with start's price jumps, and again with each column
+   (μ_J, ρ_J, δ_J) of `price_jump_starts(3, :)`. The best is kept.
 
-Status 5 means rank deficient: θ and δ_J are at their lower bounds. The fitted
+Starts are clipped into the bounds. Price-jump starts with ηρ_J ≥ 1 are
+skipped. The `svcj_staged_result` holds all three stages (`heston`, `svvj`,
+`svcj`), `svcj_start` (1 for start's price jumps, 1 + k for column k) and the
+total `evaluations`. A stage that fails leaves the later ones invalid.
+
+In `svcj` mode the CLI runs the staged fit. Extra `start` lines add price-jump
+starts; only their last three values are read. It prints `_heston` and `_svvj`
+rows for each fit before the final SVCJ rows, which end with `start`.
+
+The fixture has the generic start above, plus a second price-jump start
+(−0.01, −0.1, 0.01). The joint fit's three stages:
+
+| stage | status | iterations | SPX rmse | futures rmse | VIX-option rmse |
+|---|---|---|---|---|---|
+| Heston | 0 | 9 | 7.1e−4 | 5.2e−3 | 0.0193 |
+| SVVJ | 0 | 12 | 1.4e−3 | 2.2e−3 | 0.0050 |
+| **SVCJ** (start 1) | 5 | 83 | 9.5e−4 | 1.5e−3 | **0.0043** |
+
+That is the same minimum a hand-picked start from the SVVJ solution reached,
+and SVCJ improves all three blocks over SVVJ. Status 5 means rank deficient: θ and δ_J are at their lower bounds. The fitted
 parameters are v0 = 0.0396, κ = 4.92, θ = 0.001\*, σ = 0.427, ρ = −0.53,
 λ = 0.81, η = 0.19, μ_J = −0.145, ρ_J = 0.16 and δ_J = 0.001\*. Price jumps of
 about −13% now carry part of the skew, and ρ comes off its bound. θ' = 0.033
@@ -219,12 +238,18 @@ comes almost entirely from the jumps. VIX implied volatilities:
 | 0.13 | quote | 0.77 | 0.90 | 1.01 | 1.11 | 1.22 |
 | 0.13 | joint SVCJ | 0.81 | 0.89 | 0.98 | 1.08 | 1.19 |
 
-The SPX-only fit can't identify the jumps (the SPX quotes come from pure
-Heston), so it runs its 100 iterations and ends with status 6, with SPX rmse
-1e−7. Most of the 2.8 minutes the CLI takes with OpenMP go to that fit.
+**SPX only.** These SPX quotes come from pure Heston, so they can't identify
+the jumps. Fitted directly from the generic start, the SPX-only SVCJ fit ran
+its 100 iterations and ended with status 6. Staged, it starts at the Heston
+optimum and stops after 13 iterations, with SPX rmse 1.6e−11 and status 5.
 
-**Limits.** Ten parameters on 40 quotes are not all identified, and the fit
-depends on its start. On market data, fit SVVJ first and start SVCJ from it.
+The whole CLI run (two staged fits, the joint one with two SVCJ starts) takes
+about 5 minutes with OpenMP on 8 cores. Most of that is the 83-iteration SVCJ
+stage.
+
+**Limits.** Ten parameters on 40 quotes are not all identified: θ and δ_J end
+at their bounds. Staging makes the fit independent of a hand-picked start, but
+it can still miss a better basin that no start leads to.
 
 ## Verification
 
@@ -268,4 +293,8 @@ one: two SPX expiries of five strikes, two futures and four VIX options, from
 is rejected. An SVCJ market of the same layout (truth with ρ = −0.5,
 μ_J = −0.04, ρ_J = −1, δ_J = 0.05) gives zero residuals. Fifteen iterations
 from about 10% off lower the rmse by more than 100 times, and a start with
-ρ_J = 25 is rejected.
+ρ_J = 25 is rejected. A staged fit from a generic start, with two extra
+price-jump starts and 15 iterations per stage, runs all three stages. Each
+stage improves on the one before: rmse 9.3e−4 (Heston), 6.9e−4 (SVVJ) and
+6.0e−4 (SVCJ). The test asks for SVCJ below 0.8 of Heston, and checks
+`svcj_start` and the evaluation count.
