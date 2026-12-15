@@ -60,6 +60,7 @@ module qf_vix_joint
         real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
         integer :: status, iterations, rank, evaluations
         logical :: at_bound
+        integer :: start_index = 0       ! 1 for start, 1 + k for more_starts(k)
     end type four_two_joint_fit_result
 
     public :: fit_heston_spx_vix, heston_spx_vix_residuals
@@ -135,23 +136,28 @@ contains
 
     ! The same fit for the 4/2 model, seven parameters (v0, kappa, theta,
     ! sigma, rho, a, b). Bounds: v0, kappa, theta, sigma positive, a, b
-    ! non-negative, |rho| < 1. Parameter sets that four_two_valid rejects (with
-    ! b > 0: 2 kappa theta <= sigma^2, or the martingale condition) fail as
-    ! trial steps. The start must be valid.
+    ! non-negative, |rho| < 1. sigma is capped by the Feller and martingale
+    ! conditions (a face of the unit box, see fit_core). The start must be
+    ! valid. more_starts adds starting points (invalid ones are skipped); the
+    ! fit with the lowest weighted RMSE is returned, and start_index says which.
+    ! One rho gives the Heston and 3/2 terms opposite leverage, so a Heston-like
+    ! start (rho < 0) and a 3/2-like one (four_two_from_three_halves, rho > 0)
+    ! can end in different basins.
     function fit_four_two_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, &
-            weights, max_iterations) result(out)
+            weights, max_iterations, more_starts) result(out)
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
         type(vix_option_slice), intent(in) :: vix(:)
         type(four_two_parameters), intent(in) :: start, lower, upper
         integer, intent(in), optional :: max_iterations
-        type(four_two_joint_fit_result) :: out
+        type(four_two_parameters), intent(in), optional :: more_starts(:)
+        type(four_two_joint_fit_result) :: out, trial
         real(dp) :: lo(7), hi(7), x(7), nan, blocks(3)
-        integer :: limit
+        integer :: limit, k
 
         nan = ieee_value(0.0_dp, ieee_quiet_nan)
         out = four_two_joint_fit_result(four_two_parameters(nan, nan, nan, nan, nan, nan, nan), nan, nan, nan, &
-            nan, qf_invalid, 0, 0, 0, .false.)
+            nan, qf_invalid, 0, 0, 0, .false., 0)
         lo = four_two_vector(lower)
         hi = four_two_vector(upper)
         if (.not. all(ieee_is_finite([lo, hi]))) return
@@ -160,14 +166,38 @@ contains
         if (.not. four_two_valid(start)) return
         limit = 100
         if (present(max_iterations)) limit = max_iterations
-        call fit_core(four_two_kind, spx, futures_maturity, futures_price, vix, four_two_vector(start), &
-            lo, hi, weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
-            out%at_bound)
+        out = one_start(start, 1)
         if (out%status == qf_invalid) return
-        out%model = four_two_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
-        out%spx_rmse = blocks(1)
-        out%futures_rmse = blocks(2)
-        out%options_rmse = blocks(3)
+        if (.not. present(more_starts)) return
+        do k = 1, size(more_starts)
+            if (.not. four_two_valid(more_starts(k))) cycle
+            trial = one_start(more_starts(k), k + 1)
+            if (trial%status == qf_invalid) cycle
+            trial%evaluations = trial%evaluations + out%evaluations
+            if (trial%rmse < out%rmse .or. .not. ieee_is_finite(out%rmse)) then
+                out = trial
+            else
+                out%evaluations = trial%evaluations
+            end if
+        end do
+    contains
+        function one_start(p, index) result(res)
+            type(four_two_parameters), intent(in) :: p
+            integer, intent(in) :: index
+            type(four_two_joint_fit_result) :: res
+
+            res = four_two_joint_fit_result(four_two_parameters(nan, nan, nan, nan, nan, nan, nan), nan, nan, nan, &
+                nan, qf_invalid, 0, 0, 0, .false., index)
+            if (any(four_two_vector(p) < lo) .or. any(four_two_vector(p) > hi)) return
+            call fit_core(four_two_kind, spx, futures_maturity, futures_price, vix, four_two_vector(p), &
+                lo, hi, weights, limit, x, res%rmse, blocks, res%status, res%iterations, res%rank, res%evaluations, &
+                res%at_bound)
+            if (res%status == qf_invalid) return
+            res%model = four_two_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+            res%spx_rmse = blocks(1)
+            res%futures_rmse = blocks(2)
+            res%options_rmse = blocks(3)
+        end function one_start
     end function fit_four_two_spx_vix
 
     ! Bounded Levenberg-Marquardt on the unit box x = (theta - lo)/(hi - lo),
@@ -186,8 +216,9 @@ contains
             projected(size(start)), delta(size(start))
         real(dp) :: a(size(start),size(start)), normal(size(start),size(start)), cost, trial_cost, lambda
         real(dp), allocatable :: r(:), rnew(:), jac(:,:)
+        real(dp) :: history(0:limit)
         integer :: n, i, j, trial, np
-        logical :: ok, accepted, converged, logscale(size(start))
+        logical :: ok, accepted, converged, logscale(size(start)), feller, last_valid
 
         np = size(start)
         xfit = ieee_value(0.0_dp, ieee_quiet_nan)
@@ -224,6 +255,13 @@ contains
             width = hi - lo
             x = (start - lo)/width
         end where
+        ! 4/2 with b > 0 needs 2 kappa theta > sigma^2 (Feller) and
+        ! 2(kappa theta + rho sigma b) > sigma^2 (martingale; the stricter one
+        ! when rho < 0). sigma's unit coordinate spans [lo, min(hi, cap)], with
+        ! cap the largest sigma meeting both, so the boundary is the face
+        ! x(4) = 1 rather than a cliff of invalid trial points.
+        feller = kind == four_two_kind
+        if (feller) x(4) = sigma_unit(start(4), sigma_cap(start))
         x = min(1.0_dp, max(0.0_dp, x))
         allocate(r(n), rnew(n), jac(n, np))
 
@@ -231,6 +269,7 @@ contains
         call residuals(param(x), r, blocks, ok, evaluations)
         if (.not. ok) return
         cost = 0.5_dp*dot_product(r, r)
+        history(0) = cost
         lambda = 1.0e-3_dp
         converged = .false.
         do i = 1, limit
@@ -249,6 +288,7 @@ contains
                 exit
             end if
             accepted = .false.
+            last_valid = .false.
             do trial = 1, 16
                 a = normal
                 delta = -gradient
@@ -263,8 +303,10 @@ contains
                 call solve(a, delta, ok)
                 if (ok) then
                     z = min(1.0_dp, max(0.0_dp, x + delta))
+                    last_valid = .false.
                     if (any(z /= x)) then
                         call residuals(param(z), rnew, blocks, ok, evaluations)
+                        last_valid = ok
                         if (ok) then
                             trial_cost = 0.5_dp*dot_product(rnew, rnew)
                             if (trial_cost < cost) then
@@ -278,19 +320,32 @@ contains
             end do
             if (.not. accepted) then
                 ! No descent step left: a minimum to working precision, or the fit is
-                ! down to the pricers' noise (prices move by ~1e-11 of spot).
+                ! down to the pricers' noise (prices move by ~1e-11 of spot). When
+                ! even a step damped by lambda >= 1e10 prices fine but does not
+                ! lower the cost, the gradient is noise. (A trial that fails to
+                ! price is no evidence of a minimum.)
                 converged = maxval(abs(projected)) < 1.0e-6_dp*sqrt(max(2*cost*maxval(abs(normal)), tiny(1.0_dp))) &
-                    .or. sqrt(2*cost/n) < 1.0e-9_dp
+                    .or. sqrt(2*cost/n) < 1.0e-9_dp .or. (lambda >= 1.0e10_dp .and. last_valid)
                 exit
             end if
             iterations = iterations + 1
             x = z
             r = rnew
             cost = trial_cost
+            history(iterations) = cost
             lambda = max(1.0e-12_dp, lambda*0.25_dp)
+            ! Stagnation: five accepted steps that together lower the cost by less
+            ! than 1e-5 of itself (the RMSE by 5e-6) count as convergence. The
+            ! pricers' noise keeps the gradient test from firing at such points.
+            if (iterations >= 5) then
+                if (history(iterations - 5) - cost <= 1.0e-5_dp*cost) then
+                    converged = .true.
+                    exit
+                end if
+            end if
         end do
         xfit = param(x)
-        call residuals(xfit, r, blocks, ok, evaluations)
+        call residuals(xfit, r, blocks, ok, evaluations, report=.true.)
         rmse = sqrt(2*cost/n)
         at_bound = any(x <= 1.0e-8_dp .or. x >= 1 - 1.0e-8_dp)
         call jacobian(x, r, jac, ok, evaluations)
@@ -303,24 +358,61 @@ contains
         ! Unit-box coordinates to model parameters; bounds map exactly.
         pure function param(u) result(theta)
             real(dp), intent(in) :: u(:)
-            real(dp) :: theta(size(u))
+            real(dp) :: theta(size(u)), cap
 
             where (logscale)
                 theta = min(hi, max(lo, exp(base + width*u)))
             elsewhere
                 theta = base + width*u
             end where
+            if (feller) then
+                cap = sigma_cap(theta)
+                if (cap <= lo(4)) then
+                    theta(4) = lo(4)             ! no valid sigma: the model is rejected
+                else if (logscale(4)) then
+                    theta(4) = min(cap, exp(log(lo(4)) + u(4)*(log(cap) - log(lo(4)))))
+                else
+                    theta(4) = lo(4) + u(4)*(cap - lo(4))
+                end if
+            end if
         end function param
 
-        pure subroutine residuals(theta, res, block_rmse, success, calls)
+        ! Largest valid sigma given kappa, theta, rho and b (theta(2), (3), (5), (7)).
+        pure real(dp) function sigma_cap(p) result(cap)
+            real(dp), intent(in) :: p(:)
+            real(dp) :: kt, rb
+
+            kt = p(2)*p(3)
+            rb = p(5)*p(7)
+            cap = min(hi(4), (1 - 1.0e-9_dp)*min(sqrt(2*kt), rb + sqrt(rb*rb + 2*kt)))
+        end function sigma_cap
+
+        pure real(dp) function sigma_unit(sigma, cap) result(u)
+            real(dp), intent(in) :: sigma, cap
+
+            u = 1
+            if (cap <= lo(4)) return
+            if (logscale(4)) then
+                u = (log(sigma) - log(lo(4)))/(log(cap) - log(lo(4)))
+            else
+                u = (sigma - lo(4))/(cap - lo(4))
+            end if
+        end function sigma_unit
+
+        ! Fitting evaluations skip zero-weight blocks; the final report prices them.
+        pure subroutine residuals(theta, res, block_rmse, success, calls, report)
             real(dp), intent(in) :: theta(:)
             real(dp), intent(out) :: res(:), block_rmse(3)
             logical, intent(out) :: success
             integer, intent(inout) :: calls
+            logical, intent(in), optional :: report
+            logical :: skip
 
             calls = calls + 1
+            skip = .true.
+            if (present(report)) skip = .not. report
             call block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
-                block_rmse, success)
+                block_rmse, success, skip)
         end subroutine residuals
 
         ! Central differences on the unit box (one-sided at a bound or at the edge
@@ -412,8 +504,11 @@ contains
             vix, weights, res, block_rmse, ok)
     end subroutine four_two_spx_vix_residuals
 
+    ! A block with zero weight is left out of the fit: with skip_unweighted it is
+    ! not priced at all (its RMSE is NaN), and otherwise a pricing failure in it
+    ! makes only its RMSE NaN. Its rows of res are zero either way.
     pure subroutine block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
-            block_rmse, ok)
+            block_rmse, ok, skip_unweighted)
         integer, intent(in) :: kind
         real(dp), intent(in) :: theta(:)
         type(heston_price_slice), intent(in) :: spx(:)
@@ -421,13 +516,14 @@ contains
         type(vix_option_slice), intent(in) :: vix(:)
         real(dp), intent(out) :: res(:), block_rmse(3)
         logical, intent(out) :: ok
+        logical, intent(in), optional :: skip_unweighted
         type(heston_parameters) :: hm
         type(three_halves_parameters) :: tm
         type(four_two_parameters) :: fm
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
         integer :: i, j, m, off, counts(3)
-        logical :: good
+        logical :: good, need(3), failed(3)
 
         ok = .false.
         res = ieee_value(0.0_dp, ieee_quiet_nan)
@@ -442,14 +538,31 @@ contains
             fm = four_two_parameters(theta(1), theta(2), theta(3), theta(4), theta(5), theta(6), theta(7))
             if (.not. four_two_valid(fm)) return
         end if
+        need = .true.
+        if (present(skip_unweighted)) then
+            if (skip_unweighted) need = weights /= 0
+        end if
+        failed = .not. need
         ss = 0
         counts = 0
         off = 0
         do i = 1, size(spx)
             m = size(spx(i)%strike)
+            if (failed(1)) then
+                res(off+1:off+m) = 0
+                off = off + m
+                cycle
+            end if
             allocate(price(m))
             call spx_prices(spx(i), price, good)
-            if (.not. good) return
+            if (.not. good) then
+                if (weights(1) /= 0) return
+                failed(1) = .true.
+                res(off+1:off+m) = 0
+                off = off + m
+                deallocate(price)
+                cycle
+            end if
             do j = 1, m
                 e = (price(j) - spx(i)%price(j))/spx(i)%spot
                 if (allocated(spx(i)%weight)) e = e*spx(i)%weight(j)
@@ -466,17 +579,29 @@ contains
         allocate(slice_future(size(vix)))
         slice_future = ieee_value(0.0_dp, ieee_quiet_nan)
         allocate(vix_res(sum([(size(vix(i)%strike), i = 1, size(vix))])))
+        vix_res = 0
         j = 0
         do i = 1, size(vix)
             m = size(vix(i)%strike)
-            allocate(price(m))
-            call vix_prices(vix(i), price, slice_future(i), good)
-            if (.not. good) return
-            vix_res(j+1:j+m) = (price - vix(i)%price)/vix(i)%futures
-            deallocate(price)
+            if (.not. failed(3)) then
+                allocate(price(m))
+                call vix_prices(vix(i), price, slice_future(i), good)
+                if (good) then
+                    vix_res(j+1:j+m) = (price - vix(i)%price)/vix(i)%futures
+                else
+                    if (weights(3) /= 0) return
+                    failed(3) = .true.
+                    slice_future = ieee_value(0.0_dp, ieee_quiet_nan)
+                end if
+                deallocate(price)
+            end if
             j = j + m
         end do
         do i = 1, size(futures_maturity)
+            if (failed(2)) then
+                res(off + i) = 0
+                cycle
+            end if
             good = .false.
             if (kind == three_halves_kind .or. kind == four_two_kind) then
                 do j = 1, size(vix)
@@ -488,7 +613,12 @@ contains
                 end do
             end if
             if (.not. good) call futures_value(futures_maturity(i), fut, good)
-            if (.not. good) return
+            if (.not. good) then
+                if (weights(2) /= 0) return
+                failed(2) = .true.
+                res(off + i) = 0
+                cycle
+            end if
             e = (fut - futures_price(i))/futures_price(i)
             ss(2) = ss(2) + e*e
             res(off + i) = weights(2)*e
@@ -502,7 +632,7 @@ contains
         end do
         counts(3) = size(vix_res)
         off = off + size(vix_res)
-        where (counts > 0) block_rmse = sqrt(ss/max(counts, 1))
+        where (counts > 0 .and. .not. failed) block_rmse = sqrt(ss/max(counts, 1))
         ok = .true.
     contains
         pure subroutine spx_prices(s, p, success)

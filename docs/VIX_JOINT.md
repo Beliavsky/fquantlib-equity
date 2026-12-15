@@ -46,11 +46,9 @@ The optimizer is the bounded Levenberg–Marquardt scheme used by
 an outward bound are frozen. The Jacobian uses central differences with step
 1e−5 on the unit box.
 
-**Validity edges.** When a difference point leaves the valid set, that
-coordinate uses a one-sided difference from the centre. This happens with the
-3/2 martingale condition, and with the 4/2 Feller and martingale conditions,
-which cut through the box. Before this fallback, one invalid point ended the
-fit.
+**Validity edges.** When a difference point leaves the valid set, or fails
+to price, that coordinate uses a one-sided difference from the centre. Before
+this fallback, one such point ended the fit.
 
 **Parallel Jacobian (opt-in).** The Jacobian's ten residual evaluations (14 for 4/2) are
 independent, and every pricer is `pure`. Built with OpenMP, they run in
@@ -70,9 +68,27 @@ the first build takes as long as a full build. Only the joint fit uses it;
 `test_vix_joint` and `test_three_halves` pass in that build. The rest of the
 suite hasn't been run with it.
 
-SPX COS pricing uses tolerance 1e−9, as in `qf_heston_calibration`. The fit
-also counts as converged when no step lowers the objective and the RMSE is
-below 1e−9, the pricers' noise level.
+SPX COS pricing uses tolerance 1e−9, as in `qf_heston_calibration`.
+
+**Stopping.** The fit converges when one of these holds:
+
+- the projected gradient is below 1e−7 of its scale;
+- no step lowers the objective, and either the RMSE is below 1e−9 (the
+  pricers' noise level) or a step damped by λ ≥ 1e10 still prices but doesn't
+  help;
+- five accepted steps together lower the cost by less than 1e−5 of itself.
+
+The pricers' noise (about 1e−9 of spot, divided by a difference step of 1e−5)
+puts a floor under the gradient that the first test can't get past on real
+fits. The 4/2 fit used to spend 20 iterations moving the RMSE in its fifth
+digit and then stop with status 6. A rejected trial that fails to price is
+never taken as evidence of a minimum.
+
+**Zero weights.** A block with weight 0 is not priced while fitting, so the
+SPX-only fit doesn't price VIX at all. The final report prices every block,
+and a pricing failure in a zero-weight block only makes its RMSE NaN. Before
+this change, a VIX option that failed to converge rejected every trial of the
+4/2 SPX-only fit.
 
 The CLI runs two fits on the same data: SPX alone (weights 1, 0, 0) and the
 weights you supply. It prints both parameter sets and block errors, then every
@@ -179,7 +195,7 @@ down, or θ up, until one of them reaches its bound.
 In linear coordinates that valley is a hyperbola, κ = const/θ. With θ ≤ 10
 the SPX-only fit was still crawling along it after 40 iterations, with the RMSE
 changing in the fifth digit. On a log scale the valley is a straight line, and
-the same fit converges in 22 iterations; the joint fit takes 12. On market data,
+the same fit converges in 22 iterations; the joint fit takes 11. On market data,
 treat κ and θ as one number, κθ, unless long-dated quotes pin down the
 quadratic term.
 
@@ -202,23 +218,37 @@ The pricers are:
 All parameters except ρ move on a log scale when their lower bounds are
 positive.
 
+**The σ face.** With b > 0 the model needs 2κθ > σ² (Feller) and
+2(κθ + ρσb) > σ² (martingale), and the second is stricter when ρ < 0. σ's unit
+coordinate spans [σ_lo, min(σ_hi, cap)], where
+cap = min(√(2κθ), ρb + √(ρ²b² + 2κθ)), less a relative 1e−9. So that boundary
+is a face of the box that projected steps can follow, not a cliff of rejected
+trials. At the face, `at_bound` is set.
+
+**Multi-start.** `more_starts(:)` adds starting points. Invalid ones are
+skipped, the lowest weighted RMSE wins, and `start_index` reports which start
+that was. `four_two_from_three_halves(model, b [, a])` in `qf_four_two` turns
+a 3/2 fit into a 3/2-basin start. The CLI accepts several `start` lines in
+four_two mode, and its summary rows end with the winning start.
+
 ```sh
 fpm run --profile release --flag "-fopenmp" vix_joint_fit -- four_two < fixtures/vix_joint_skewed_four_two.txt
 ```
 
 Parameter lines take seven values. On the skewed market:
 
-| model, fit | SPX rmse | futures rmse | VIX-option rmse |
+| model, joint fit | SPX rmse | futures rmse | VIX-option rmse |
 |---|---|---|---|
-| Heston, joint | 7.1e−4 | 5.2e−3 | 0.0193 |
-| 3/2, joint | 1.8e−3 | 8.2e−3 | 0.0089 |
-| 4/2, joint | 2.0e−3 | 9.2e−3 | 0.0066 |
+| Heston | 7.1e−4 | 5.2e−3 | 0.0193 |
+| 3/2 | 1.8e−3 | 8.2e−3 | 0.0089 |
+| 4/2, Heston-basin start | 8.6e−4 | 6.6e−3 | 0.0186 |
+| 4/2, 3/2-basin start | 2.0e−3 | 9.2e−3 | 0.0066 |
 
-The 4/2 fit has the lowest VIX-option error, but it is a 3/2 fit with a small
-Heston term (a = 0.029). It does not keep Heston's SPX fit. One ρ gives the
-two terms opposite leverage, and the generating Heston model breaks Feller,
-which the 4/2 model with b > 0 can't. See [FOUR_TWO.md](FOUR_TWO.md), which also
-explains why the start must be in the 3/2 basin.
+The two 4/2 starts end in different models. One is Heston with a vanishing
+3/2 term; the other is 3/2 with a small Heston term (a = 0.029). Neither keeps
+Heston's SPX fit and 3/2's VIX smile together. One ρ gives the two terms
+opposite leverage, and the generating Heston model breaks Feller, which the
+4/2 model with b > 0 can't. See [FOUR_TWO.md](FOUR_TWO.md).
 
 ## Verification
 
@@ -242,6 +272,8 @@ explains why the start must be in the 3/2 basin.
   0.05, 0.4, −0.6, 0.9, 0.005). Residuals vanish there. From 2% off, the fit
   reaches rmse 6e−15 in 8 iterations, at rank 6 of 7, so the test checks the
   fit, not the parameters. A start that breaks Feller with b > 0 is rejected.
+  With `more_starts` holding an invalid start and a valid one, the invalid one
+  is skipped and the fit still reaches rmse < 1e−6.
 
 The test's three Heston fits take about 1.5 s at -O2, with 10 residual evaluations
 per iteration for the central-difference Jacobian. They took about 14 s before

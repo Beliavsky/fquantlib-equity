@@ -28,7 +28,7 @@ module qf_four_two
     use qf_heston, only: heston_parameters
     use qf_vix_futures, only: noncentral_chi2_density, heston_vix_future_result, heston_vix_future, &
         heston_vix_option_result, heston_vix_option_strip
-    use qf_three_halves, only: kummer_integral, complex_log_gamma, chi2_reciprocal_integral
+    use qf_three_halves, only: kummer_integral, complex_log_gamma, chi2_reciprocal_integral, three_halves_parameters
     implicit none
     private
     real(dp), parameter :: pi = acos(-1.0_dp)
@@ -67,7 +67,7 @@ module qf_four_two
 
     public :: four_two_valid, four_two_cf, four_two_price, four_two_price_strip
     public :: four_two_expected_variance, four_two_vix_squared, four_two_vix_future
-    public :: four_two_vix_option, four_two_vix_option_strip
+    public :: four_two_vix_option, four_two_vix_option_strip, four_two_from_three_halves
 contains
     ! v0, kappa, theta, sigma > 0, |rho| <= 1, a, b >= 0, a + b > 0. With b > 0,
     ! also 2 kappa theta > sigma^2 (v stays positive and E[1/v] is finite) and
@@ -222,6 +222,8 @@ contains
             end where
             return
         end if
+        ! Inputs are valid from here on: a failed CF evaluation is no convergence.
+        where (use) out%status = qf_no_convergence
         allocate(logk(n), total(n), previous(n), scale(n))
         logk = 0
         where (use) logk = log(fwd/strike)
@@ -241,10 +243,17 @@ contains
             call weight_bound(thi, bound1, evaluations, failed)
             if (failed) return
             if (bound1 < cut) then
+                ! The confirming probe lies far out, where |phi| has underflowed
+                ! and the Kummer integral can fail (u ~ 3e4 near the Feller
+                ! boundary). With the tail already below cut, a failure there
+                ! counts as negligible.
                 call weight_bound(thi + 0.5_dp, bound2, evaluations, failed)
+                if (failed) then
+                    failed = .false.
+                    exit
+                end if
                 if (bound2 < cut) exit
             end if
-            if (failed) return
         end do
         if (failed) return
 
@@ -492,10 +501,10 @@ contains
     ! infinite when VIX never climbs back), found by bisection. Puts integrate
     ! over (z1, z2), calls over (0, z1) and (z2, inf). All searches stay inside
     ! the VIX table's range (the law of z, mean -/+ 12 standard deviations,
-    ! clipped at 1e-4 of the mean). A crossing beyond it is not located: the put
-    ! then runs to 0 or infinity on that side and the call's piece starts at the
-    ! edge. The payoffs are max(., 0), so the kink left inside the domain sits
-    ! where the law has almost no mass.
+    ! clipped below where ~1e-16 of the mass is left). A crossing beyond it is
+    ! not located: the put then runs to 0 or infinity on that side and the
+    ! call's piece starts at the edge. The payoffs are max(., 0), so the kink
+    ! left inside the domain sits where the law has almost no mass.
     pure subroutine four_two_vix_option_strip(side, model, strike, maturity, rate, out, horizon)
         integer, intent(in) :: side(:)
         type(four_two_parameters), intent(in) :: model
@@ -734,7 +743,10 @@ contains
                 tot = 0.5_dp*prev + hh*tot
                 bad = .not. ieee_is_finite(tot)
                 if (bad) exit
-                if (lev >= 3 .and. abs(tot - prev) <= 1.0e-12_dp*max(abs(tot), 1.0e-6_dp*fut%price)) then
+                ! Absolute floor 1e-14 of the future: a crossing below the table's
+                ! range leaves the payoff's kink inside the piece (0, z_lo), worth
+                ! ~1e-9 points, where tanh-sinh converges only algebraically.
+                if (lev >= 3 .and. abs(tot - prev) <= 1.0e-12_dp*max(abs(tot), 1.0e-2_dp*fut%price)) then
                     st = qf_ok
                     exit
                 end if
@@ -747,7 +759,7 @@ contains
         pure real(dp) function pnode(kk2, kk, sd, za, zb)
             real(dp), intent(in) :: kk2, kk, za, zb
             integer, intent(in) :: sd
-            real(dp) :: s, lo2, hi2, wt, zz, dz, g
+            real(dp) :: s, lo2, hi2, wt, zz, dz, g, sc
 
             pnode = 0
             s = 0.5_dp*pi*sinh(kk2)
@@ -757,8 +769,14 @@ contains
             if (wt <= 0) return
             if (zb >= huge(1.0_dp)) then
                 if (hi2 <= 0) return
-                zz = za + mean*lo2/hi2
-                dz = mean/(hi2*hi2)
+                ! Length scale of (za, inf): the mean when za is below it; past it,
+                ! the tail's decay length var/(za - mean), at least 2 (the chi-square
+                ! tail is ~exp(-z/2)). With the mean as scale, a crossing far in the
+                ! tail left all the mass in a layer the nodes did not resolve.
+                sc = mean
+                if (za > mean) sc = max(2.0_dp, min(mean, (4*half_d + 8*mu)/(za - mean)))
+                zz = za + sc*lo2/hi2
+                dz = sc/(hi2*hi2)
             else
                 zz = za + (zb - za)*lo2
                 dz = zb - za
@@ -771,6 +789,22 @@ contains
     end subroutine four_two_vix_option_strip
 
     ! Heston parameters for the variance a^2 v (b = 0).
+    ! The 4/2 model whose b^2/v part is the given 3/2 model (exact when a = 0):
+    ! v0 = b^2/v0', kappa = kappa' theta', theta = b^2 (kappa' + eps^2)/(kappa' theta'),
+    ! sigma = eps b, rho = -rho'. A start for the 4/2 fit in the 3/2 basin, where
+    ! rho > 0 gives the 3/2 term negative leverage.
+    pure elemental type(four_two_parameters) function four_two_from_three_halves(model, b, a) result(m)
+        type(three_halves_parameters), intent(in) :: model
+        real(dp), intent(in) :: b
+        real(dp), intent(in), optional :: a
+        real(dp) :: aa
+
+        aa = 0
+        if (present(a)) aa = a
+        m = four_two_parameters(b**2/model%v0, model%kappa*model%theta, &
+            b**2*(model%kappa + model%epsilon**2)/(model%kappa*model%theta), model%epsilon*b, -model%rho, aa, b)
+    end function four_two_from_three_halves
+
     pure type(heston_parameters) function heston_equivalent(model) result(h)
         type(four_two_parameters), intent(in) :: model
 
@@ -888,7 +922,10 @@ contains
         table%tau = tau
         mean = 2*half_d + 2*mu
         sd = sqrt(4*half_d + 16*mu)
-        zlo = max(1.0e-4_dp*mean, mean - 12*sd)
+        ! Near z = 0 the law has P(z < eps mean) ~ eps^half_d. Near the Feller
+        ! boundary half_d -> 1 and 1e-4 of the mean leaves ~1e-4 of the mass
+        ! below the table; exp(-37/half_d) leaves ~1e-16.
+        zlo = max(min(1.0e-4_dp, exp(-37/half_d))*mean, mean - 12*sd)
         zhi = mean + 12*sd + 40
         table%xa = log(c*zlo)
         table%xb = log(c*zhi)

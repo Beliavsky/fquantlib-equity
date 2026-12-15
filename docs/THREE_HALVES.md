@@ -79,7 +79,8 @@ set still agrees with mpmath to 4.7e−14):
 
 - **End stretching.** When Re a < 0 or Re c < 1, the integrand is singular at
   t = 0 or t = 1, like t^a or (1 − t)^{c−1}. The tanh-sinh map is then raised
-  to the power q = 1/(Re a + 1) or 1/Re c (at most 50), which makes the
+  to the power q = 1/(Re a + 1) or 1/Re c (at most 1e4; the cap was 50 until
+  4/2 fits near the Feller boundary needed c ≈ 0.004), which makes the
   singularity integrable to full accuracy. The logs of t, 1 − t and the
   Jacobian enter the exponent directly, because t^q can underflow when the
   integrand does not. With c = 0.037 that once returned NaN.
@@ -101,6 +102,12 @@ uses exp-sinh, u = U e^{(π/2) sinh t} with U = 1/√(T max(v₀, θ)). The step
 halves until every strike changes by less than `tolerance` (default 1e−9) of
 the larger of forward and strike. A nine-strike strip takes about 20 ms with
 181 evaluations of φ. `three_halves_price` is the elemental single-option form.
+
+The truncation point t_max is the first step where the integrand bound drops
+below 1e−3·tolerance, confirmed half a step further out. If φ fails at that
+confirming probe, where it has underflowed anyway, the tail counts as
+negligible. A φ failure inside the range gives `qf_no_convergence`.
+`qf_invalid` is reserved for bad inputs.
 
 ## VIX
 

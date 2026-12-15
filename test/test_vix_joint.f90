@@ -155,9 +155,17 @@ contains
             -0.612_dp, 0.918_dp, 0.0049_dp), lo42, hi42, [1.0_dp, 1.0_dp, 1.0_dp], 20)
         if (fit%status == qf_invalid .or. fit%iterations < 1) error stop '4/2 joint fit ran'
         if (.not. (fit%rmse < 1.0e-6_dp)) error stop '4/2 joint fit rmse'
+        if (fit%start_index /= 1) error stop '4/2 start index'
         fit = fit_four_two_spx_vix(s42, ft, fp, v42, four_two_parameters(0.04_dp, 3.0_dp, 0.05_dp, 0.6_dp, &
             -0.6_dp, 0.9_dp, 0.005_dp), lo42, hi42, [1.0_dp, 1.0_dp, 1.0_dp])
         if (fit%status /= qf_invalid) error stop '4/2 start breaking Feller'
+        ! Multi-start: an invalid extra start is skipped, and the best fit is kept.
+        fit = fit_four_two_spx_vix(s42, ft, fp, v42, four_two_parameters(0.0408_dp, 2.94_dp, 0.051_dp, 0.392_dp, &
+            -0.612_dp, 0.918_dp, 0.0049_dp), lo42, hi42, [1.0_dp, 1.0_dp, 1.0_dp], 20, &
+            [four_two_parameters(0.04_dp, 3.0_dp, 0.05_dp, 0.6_dp, -0.6_dp, 0.9_dp, 0.005_dp), &
+            four_two_parameters(0.039_dp, 3.05_dp, 0.0495_dp, 0.405_dp, -0.59_dp, 0.89_dp, 0.0051_dp)])
+        if (fit%status == qf_invalid .or. fit%start_index == 2) error stop '4/2 multi-start'
+        if (.not. (fit%rmse < 1.0e-6_dp)) error stop '4/2 multi-start rmse'
     end subroutine four_two_fit
 
     ! A small market from one 3/2 parameter set: residuals vanish there, and the

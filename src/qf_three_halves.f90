@@ -175,8 +175,8 @@ contains
 
         q1 = 1
         q2 = 1
-        if (real(a) < 0) q1 = min(50.0_dp, 1/(real(a) + 1))
-        if (real(c) < 1) q2 = min(50.0_dp, 1/real(c))
+        if (real(a) < 0) q1 = min(1.0e4_dp, 1/(real(a) + 1))
+        if (real(c) < 1) q2 = min(1.0e4_dp, 1/real(c))
         h = 0.5_dp
         imax = ceiling(4/h)
         total = 0
@@ -357,6 +357,8 @@ contains
             end where
             return
         end if
+        ! Inputs are valid from here on: a failed CF evaluation is no convergence.
+        where (use) out%status = qf_no_convergence
         allocate(logk(n), total(n), previous(n), scale(n))
         logk = 0
         where (use) logk = log(fwd/strike)
@@ -376,10 +378,15 @@ contains
             call weight_bound(thi, bound1, evaluations, failed)
             if (failed) return
             if (bound1 < cut) then
+                ! A failure at the confirming probe, far out where |phi| has
+                ! underflowed, counts as negligible: the tail is already below cut.
                 call weight_bound(thi + 0.5_dp, bound2, evaluations, failed)
+                if (failed) then
+                    failed = .false.
+                    exit
+                end if
                 if (bound2 < cut) exit
             end if
-            if (failed) return
         end do
         if (failed) return
 

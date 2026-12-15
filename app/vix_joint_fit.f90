@@ -6,7 +6,9 @@
 !   vix_options n   then per slice: maturity rate futures nstrikes,
 !                   rows: side strike premium
 !   start v0 kappa theta sigma rho      (3/2: epsilon in place of sigma;
-!   lower v0 kappa theta sigma rho       4/2: then a b, seven values)
+!   lower v0 kappa theta sigma rho       4/2: then a b, seven values, and
+!                                        any number of start lines: the fit
+!                                        keeps the best)
 !   upper v0 kappa theta sigma rho
 !   weights spx futures options
 ! Fits SPX alone (weights 1 0 0) and with the given weights, then prints both
@@ -30,11 +32,12 @@ program vix_joint_fit
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
     real(dp), allocatable :: fut_t(:), fut_p(:)
-    real(dp) :: start(7), lower(7), upper(7), fitted(7,2), blocks(3,2)
+    real(dp) :: start(7), lower(7), upper(7), fitted(7,2), blocks(3,2), starts(7,20)
     type(vix_joint_fit_result) :: hfit
     type(three_halves_joint_fit_result) :: tfit
     type(four_two_joint_fit_result) :: ffit
-    integer :: fit_status(2), fit_iterations(2), npar
+    integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
+    character(len=2000) :: line
     logical :: fit_bound(2), three_halves, four_two
     real(dp) :: weights(3)
     character(len=16) :: word, mode
@@ -79,16 +82,34 @@ program vix_joint_fit
     lower = 0
     upper = 0
     fitted = 0
-    call model_line('start', start)
-    call model_line('lower', lower)
+    nstart = 0
+    starts = 0
+    do
+        read(input_unit, '(a)', iostat=io) line
+        if (io /= 0) error stop 'expected: start v0 kappa theta sigma rho [a b]'
+        read(line, *, iostat=io) word
+        if (word /= 'start') exit
+        nstart = nstart + 1
+        if (nstart > size(starts, 2)) error stop 'at most 20 start lines'
+        read(line, *, iostat=io) word, starts(1:npar,nstart)
+        if (io /= 0) error stop 'expected: start v0 kappa theta sigma rho [a b]'
+    end do
+    if (nstart == 0) error stop 'expected: start v0 kappa theta sigma rho [a b]'
+    if (nstart > 1 .and. .not. four_two) error stop 'several start lines: four_two mode only'
+    start = starts(:,1)
+    read(line, *, iostat=io) word, lower(1:npar)
+    if (io /= 0 .or. word /= 'lower') error stop 'expected: lower v0 kappa theta sigma rho [a b]'
     call model_line('upper', upper)
     read(input_unit, *, iostat=io) word, weights
     if (io /= 0 .or. word /= 'weights') error stop 'expected: weights spx futures options'
 
+    fit_start = 1
     do k = 1, 2
         if (four_two) then
             ffit = fit_four_two_spx_vix(spx, fut_t, fut_p, vix, fp(start), fp(lower), fp(upper), &
-                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), &
+                more_starts=[(fp(starts(:,i)), i = 2, nstart)])
+            fit_start(k) = ffit%start_index
             fitted(:,k) = [ffit%model%v0, ffit%model%kappa, ffit%model%theta, ffit%model%sigma, ffit%model%rho, &
                 ffit%model%a, ffit%model%b]
             blocks(:,k) = [ffit%spx_rmse, ffit%futures_rmse, ffit%options_rmse]
@@ -116,7 +137,7 @@ program vix_joint_fit
 
     if (four_two) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,sigma,rho,a,b,spx_rmse,' &
-            //'futures_rmse,options_rmse'
+            //'futures_rmse,options_rmse,start'
     else if (three_halves) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,epsilon,rho,spx_rmse,futures_rmse,' &
             //'options_rmse'
@@ -168,8 +189,13 @@ contains
         character(*), intent(in) :: name
         integer, intent(in) :: kk
 
-        write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3))') name, fit_status(kk), fit_iterations(kk), &
-            fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
+        if (four_two) then
+            write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3),",",i0)') name, fit_status(kk), &
+                fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk), fit_start(kk)
+        else
+            write(output_unit, '(a,",",i0,",",i0,",",l1,10(",",es15.7e3))') name, fit_status(kk), &
+                fit_iterations(kk), fit_bound(kk), fitted(1:npar,kk), blocks(:,kk)
+        end if
     end subroutine summary
 
     subroutine instruments()

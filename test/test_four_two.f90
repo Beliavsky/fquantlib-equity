@@ -7,7 +7,7 @@ program test_four_two
         three_halves_vix_option_result, three_halves_vix_option_strip
     use qf_four_two, only: four_two_parameters, four_two_result, four_two_valid, four_two_cf, four_two_price, &
         four_two_price_strip, four_two_vix_squared, four_two_vix_future_result, four_two_vix_future, &
-        four_two_vix_option_result, four_two_vix_option_strip, four_two_vix_option
+        four_two_vix_option_result, four_two_vix_option_strip, four_two_vix_option, four_two_from_three_halves
     implicit none
     ! Model A: VIX floor 2 sqrt(a b) = 40 points, above every listed strike.
     type(four_two_parameters), parameter :: ma = four_two_parameters(0.04_dp, 2.0_dp, 0.05_dp, 0.25_dp, -0.7_dp, &
@@ -65,12 +65,24 @@ program test_four_two
         0.7380740992734272_dp, (0.0_dp, -1.0_dp), (1.0_dp, 0.0_dp))
     call four_two_cf((0.0_dp, -1.0_dp), ma, 2.0_dp, phi, err, status)
     if (status /= qf_ok .or. abs(phi - 1) > 1.0e-13_dp) error stop 'martingale'
+    ! sigma 1e-3 below the martingale cap rho b + sqrt((rho b)^2 + 2 kappa theta), where
+    ! c ~ 0.004 needs an end stretch q ~ 250 (capped at 50 before).
+    m = four_two_parameters(8.54221e-2_dp, 3.00441_dp, 6.81996e-2_dp, 0.6375784172498544_dp, -0.99_dp, &
+        7.40862e-1_dp, 1.96147e-3_dp)
+    call check_cf(m, 0.25_dp, (0.01_dp, -0.5_dp), (0.9984817135729104_dp, -2.904118456722997e-07_dp))
+    call check_cf(m, 0.25_dp, (3.0_dp, -0.5_dp), (0.9489709305060678_dp, 0.005598943160987083_dp))
+    call check_cf(m, 0.25_dp, (40.0_dp, -0.5_dp), (-0.07933501436823509_dp, -0.03884712242096276_dp))
+    call four_two_price_strip(sides, 5000.0_dp, [4500.0_dp, 5000.0_dp, 5500.0_dp], 0.5_dp, 0.04_dp, 0.012_dp, m, spx, ev)
+    if (any(spx%status /= qf_ok)) error stop 'SPX strip near the martingale cap'
 
     ! a = 0 is the 3/2 model for 1/v: v0' = b^2/v0, kappa' = (kappa theta - sigma^2)/b^2,
     ! theta' = kappa/kappa', epsilon = sigma/b, rho' = -rho.
     m = four_two_parameters(25.0_dp, 4.0_dp, 20.0_dp, 3.0_dp, -0.6_dp, 0.0_dp, 1.0_dp)
     tm = three_halves_parameters(1/m%v0, (m%kappa*m%theta - m%sigma**2), m%kappa/(m%kappa*m%theta - m%sigma**2), &
         m%sigma, -m%rho)
+    m = four_two_from_three_halves(tm, 1.0_dp)
+    if (maxval(abs([m%v0, m%kappa, m%theta, m%sigma, m%rho, m%a, m%b] - [25.0_dp, 4.0_dp, 20.0_dp, 3.0_dp, &
+        -0.6_dp, 0.0_dp, 1.0_dp])) > 1.0e-12_dp) error stop 'from three halves'
     call four_two_cf((7.0_dp, -0.5_dp), m, 0.5_dp, phi, err, status)
     call three_halves_cf((7.0_dp, -0.5_dp), tm, 0.5_dp, psi, err2, status2)
     if (status /= qf_ok .or. status2 /= qf_ok .or. abs(phi - psi) > 1.0e-13_dp) error stop 'a = 0 CF'
@@ -135,6 +147,16 @@ program test_four_two
     if (maxval(abs(calls%price - puts%price - df*(fut%price - vk))) > 1.0e-10_dp) error stop 'VIX parity'
     one = four_two_vix_option(qf_put, ml, 22.0_dp, 0.2_dp, 0.03_dp)
     if (one%status /= qf_ok .or. abs(one%price - puts(4)%price) > 1.0e-12_dp) error stop 'scalar VIX option'
+
+    ! Near Feller (sigma^2/(2 kappa theta) = 0.95, shape 2 kappa theta/sigma^2 ~ 1): the law
+    ! of v_T has mass near 0, so the VIX table must reach far below 1e-4 of the mean.
+    m = four_two_parameters(8.54221e-2_dp, 3.00441_dp, 6.81996e-2_dp, 0.0_dp, -0.99_dp, 7.40862e-1_dp, 1.96147e-3_dp)
+    m%sigma = sqrt(0.95_dp*2*m%kappa*m%theta)
+    call four_two_vix_option_strip([(qf_call, i = 1, 6)], m, vk + 2, 0.13_dp, 0.04_dp, calls)
+    call four_two_vix_option_strip([(qf_put, i = 1, 6)], m, vk + 2, 0.13_dp, 0.04_dp, puts)
+    if (any(calls%status /= qf_ok) .or. any(puts%status /= qf_ok)) error stop 'near-Feller VIX status'
+    if (maxval(abs(calls%price - puts%price - exp(-0.04_dp*0.13_dp)*(calls%futures - vk - 2))) > 1.0e-12_dp) &
+        error stop 'near-Feller VIX parity'
 
     ! a = 0 VIX futures and options match 3/2.
     m = four_two_parameters(25.0_dp, 4.0_dp, 20.0_dp, 3.0_dp, -0.6_dp, 0.0_dp, 1.0_dp)

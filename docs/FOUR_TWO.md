@@ -96,7 +96,10 @@ crossed twice.
 chi-square law of v_T, with v_T = c_T χ'²(2κθ/σ², v0 e^{−κT}/c_T). It uses
 tanh-sinh in z = v_T/c_T. VIX(v) comes from a Chebyshev table of ln VIX² in
 ln v, accurate to 1e−12 and built once per expiry. The table spans the law's
-mean ± 12 standard deviations, floored at 10⁻⁴ of the mean. E[VIX_T²] comes
+mean ± 12 standard deviations. Its lower end is at least ε·mean, with
+ε = min(10⁻⁴, e^{−37/half_d}). Near z = 0, P(z < ε·mean) ≈ ε^{half_d}. Near
+the Feller boundary half_d → 1, so a floor of 10⁻⁴ left about 10⁻⁴ of the mass
+below the table, and put pieces failed to converge. E[VIX_T²] comes
 from the tower property, without the table. One future takes about 15–25 ms.
 b = 0 calls the Heston VIX future.
 
@@ -115,7 +118,7 @@ from the same table:
    uses tanh-sinh.
 
 A six-strike strip takes about 40 ms, including its future. Calls and puts
-satisfy parity to 1e−13. Restricting the crossing search to the table's range
+satisfy parity to 1e−13, also at Feller ratio σ²/(2κθ) = 0.99. Restricting the crossing search to the table's range
 took the strip from about 90 ms to about 40 ms. Before that change, it also
 fixed a 1e−9 parity error that came from bisecting far out in the tail.
 
@@ -141,6 +144,10 @@ fixed a 1e−9 parity error that came from bisecting far out in the tail.
   calls and puts at K = 10 to 45, match SciPy to 1e−9. The SciPy reference
   uses `ncx2` with crossings found by brentq. The measured differences are
   about 1e−15.
+- **Near the boundaries.** The CF at σ 1e−3 below the martingale cap matches
+  mpmath, and a strip there converges. VIX options at Feller ratio 0.95 have
+  status 0 and satisfy parity to 1e−12. `four_two_from_three_halves` inverts
+  the a = 0 mapping.
 - **Input checks.** An invalid model, a negative maturity and a negative VIX
   strike are rejected.
 
@@ -166,31 +173,35 @@ come from a Heston model, and the VIX options carry an upward smile.
 **The sign of ρ.** Total volatility is a√v + b/√v. It rises with v only where
 av > b, so one ρ gives the two terms opposite leverage. In the a = 0 limit ρ
 maps to −ρ, as in the table above, so a 3/2 fit with ρ = −0.99 is a 4/2 model
-with ρ = +0.99. That puts two basins far apart:
+with ρ = +0.99. That gives two basins far apart:
 
-- **Heston basin.** Starting at (0.03, 1.5, 0.06, 0.4, −0.4, 1, 0.02), the fit
-  stalls. The SPX-only fit reaches an SPX rmse of only 3.6e−3 of spot, ten
-  times worse than 3/2. The generating Heston model breaks Feller
-  (2κθ = 0.225 < σ² = 0.49). That ratio does not change with a, so no 4/2 model
-  with b > 0 can come near it, and b = 0 can't be reached from inside.
-- **3/2 basin.** The fixture starts from the 3/2 SPX-only fit, mapped with
-  b = 0.2: (0.866, 1.62, 2.57, 2.04, 0.95, 0.01, 0.2).
+- **Heston basin.** Start (0.03, 1.5, 0.06, 0.4, −0.4, 1, 0.02). The
+  generating Heston model breaks Feller (2κθ = 0.225 < σ² = 0.49), and the 4/2
+  model with b > 0 can't, so the fit presses σ against the cap set by the
+  Feller and martingale conditions.
+- **3/2 basin.** The fixture's start, `four_two_from_three_halves` applied to
+  the 3/2 SPX-only fit with b = 0.2: (0.866, 1.62, 2.57, 2.04, 0.95, 0.01, 0.2).
 
 | model, fit | SPX rmse | futures rmse | VIX-option rmse |
 |---|---|---|---|
 | Heston, joint | 7.1e−4 | 5.2e−3 | 0.0193 |
 | 3/2, joint | 1.8e−3 | 8.2e−3 | 0.0089 |
-| 4/2, SPX only | 3.2e−4 | 0.091 | 0.0300 |
-| 4/2, joint | 2.0e−3 | 9.2e−3 | 0.0066 |
+| 4/2 Heston basin, SPX only | 4.9e−4 | 0.107 | 0.0220 |
+| 4/2 Heston basin, joint | 8.6e−4 | 6.6e−3 | 0.0186 |
+| 4/2 3/2 basin, SPX only | 3.2e−4 | 0.091 | 0.0300 |
+| 4/2 3/2 basin, joint | 2.0e−3 | 9.2e−3 | **0.0066** |
 
-The joint 4/2 fit is (v0, κ, θ, σ, ρ, a, b) = (0.118, 0.05\*, 10.0\*, 0.761,
-0.733, 0.0286, 0.0680), where \* marks a bound. It stops with status 6 after
-50 iterations: no trial step lowers the objective. As with 3/2, only κθ = 0.50
-is identified, and κ and θ run to their bounds. The SPX-only fit ends rank
-deficient (status 5), with a = 0.004, which is 3/2 to working precision.
+The two joint fits make the trade-off clear. The Heston-basin fit is Heston
+with a vanishing 3/2 term (b = 1.6e−4, ρ = −0.85, σ = 1.09): about Heston's SPX
+and VIX errors. The 3/2-basin fit, (v0, κ, θ, σ, ρ, a, b) = (0.118, 0.05\*,
+10.0\*, 0.761, 0.733, 0.0286, 0.0680) with \* at a bound, is 3/2 with a small
+Heston term. It has the lowest VIX-option error of all, at three times
+Heston's SPX error. As with 3/2, only κθ = 0.50 is identified there, and κ and
+θ run to their bounds. Every fit ends with status 5: converged, with a
+rank-deficient Jacobian.
 
-The small Heston term buys a 26% lower VIX-option error than 3/2 and a steeper
-smile, for slightly worse SPX:
+The 3/2-basin fit's small Heston term buys a 26% lower VIX-option error than
+3/2 and a steeper smile:
 
 | T | K / F | 0.85 | 1.00 | 1.15 | 1.30 | 1.50 |
 |---|---|---|---|---|---|---|
@@ -201,13 +212,44 @@ smile, for slightly worse SPX:
 | 0.13 | joint 4/2 | 0.80 | 0.89 | 0.96 | 1.01 | 1.07 |
 | 0.13 | joint 3/2 | 0.83 | 0.89 | 0.93 | 0.97 | 1.01 |
 
-It does not keep Heston's SPX fit and add 3/2's VIX smile on these data. The
-Heston term would need the opposite ρ and the opposite side of the Feller
-boundary. On market data, where Heston fits usually break Feller too, try both
-basins.
+So on these data the 4/2 model does not keep Heston's SPX fit while adding
+3/2's VIX smile. It is one or the other, depending on the basin. With the
+weights 1, 1, 1 the 3/2 basin has the lower weighted RMSE, so a multi-start
+fit picks it.
 
-The CLI's two fits take about 54 s with OpenMP on 8 cores; the Heston-basin
-start took about 4 minutes.
+**Multi-start.** `fit_four_two_spx_vix(..., more_starts=[...])` runs every
+valid start and returns the lowest weighted RMSE. `start_index` says which
+start won. The CLI takes several `start` lines in four_two mode. A two-start
+input adds a Heston-basin line to the fixture:
+
+```
+start 0.866 1.62 2.57 2.04 0.95 0.01 0.2
+start 0.03 1.5 0.06 0.4 -0.4 1.0 0.02
+```
+
+**Speed.** The fixture's two fits take about 45 s with OpenMP on 8 cores. The
+Heston-basin start takes about 11 minutes. Near the cap, SPX strips need about
+1500 CF evaluations instead of about 180, and the joint fit runs 51 iterations.
+
+## Fixes found by the fits
+
+The Heston-basin fit walks the model to the Feller and martingale boundary,
+and each failure there had stopped the fit:
+
+- **Kummer end stretch.** c ≈ 0.004 needs q = 1/c ≈ 250, past the old cap of 50.
+  The CF then returned "no convergence" with errors near 5e−13. The cap is
+  now 1e4 (see [THREE_HALVES.md](THREE_HALVES.md)). It agrees with mpmath to
+  1e−15 at σ 1e−3 below the cap.
+- **Tail probe.** Past u ≈ 3e4, where |φ| has underflowed, the Kummer integral
+  can fail. A strip's tail-confirming probe out there used to fail the whole
+  strip; it now counts as negligible. CF failures inside the integration range
+  are reported as `qf_no_convergence`, not `qf_invalid`.
+- **VIX table floor.** See above.
+- **Tail pieces.** A call's (z₂, ∞) piece is scaled by the tail's decay length,
+  var/(z₂ − mean) and at least 2, instead of the mean.
+- **Absolute floor.** A piece converges when its change is below 1e−12 of
+  max(|value|, F/100). That is 2e−13 points rather than 2e−17, which a kink
+  left near the table edge could not reach.
 
 ## Reference
 
