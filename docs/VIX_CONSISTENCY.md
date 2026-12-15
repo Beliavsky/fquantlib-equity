@@ -10,6 +10,10 @@ fpm run --profile release vix_consistency < fixtures/vix_consistency_heston.txt
 fpm run --profile release vix_consistency < fixtures/vix_consistency_skewed.txt
 ```
 
+[VIX_BOUNDS.md](VIX_BOUNDS.md) goes further: it bounds the future from both SPX
+smiles, and measures how far the VIX smile must move to be consistent with
+them. Add a `bounds` line to the input to get both.
+
 ## The checks
 
 Let fv be the SPX forward variance over [T, T + 30 days], so that

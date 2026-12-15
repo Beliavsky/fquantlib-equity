@@ -12,12 +12,26 @@
 ! so the parity check then holds by construction. With a model line the same
 ! report is computed for the model on the same strikes, with its exact
 ! forward variance and future.
+!
+! An optional line
+!   bounds [grid [joint_grid [groups [vix_strikes]]]]
+! (defaults 41 21 4 25) adds, for each VIX option expiry T that has SPX
+! slices at T and T + 30 days, the model-free bounds on the VIX future and the
+! joint SPX/VIX adjustment (qf_vix_bounds): the smallest change, in
+! implied-volatility units, that makes the VIX options and future consistent
+! with the two SPX smiles. grid and joint_grid are the SPX grid sizes for the
+! two problems; vix_strikes caps the VIX strikes used (evenly subsampled,
+! between 0.5 F and 3 F, keeping those whose Black vega is at least 1% of the
+! largest).
 program vix_consistency_app
     use iso_fortran_env, only: input_unit, output_unit
     use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan, ieee_is_finite
     use qf_equity, only: dp, qf_call, qf_put, qf_ok
     use qf_vix, only: vix_term_result, vix_term, vix_index_result, vix_term_30d
     use qf_vix_consistency, only: vix_consistency_result, vix_consistency, spx_forward_variance, vvix_index
+    use qf_vix_options, only: vix_option_implied_vol
+    use qf_vix_bounds, only: call_law, vix_future_bounds, vix_future_bounds_result, vix_joint_adjustment, &
+        vix_joint_adjustment_result
     use qf_svvj, only: svvj_parameters, svvj_vix_future_result, svvj_vix_future, svvj_vix_option_result, &
         svvj_vix_option_strip
     implicit none
@@ -30,7 +44,8 @@ program vix_consistency_app
     real(dp), allocatable :: fut_t(:), fut_p(:), term_t(:), term_v(:)
     type(vix_consistency_result), allocatable :: mkt(:), mdl(:)
     type(svvj_parameters) :: model
-    logical :: have_model
+    logical :: have_model, have_bounds
+    integer :: grid_n = 41, joint_n = 21, groups = 4, max_vix = 25
     character(len=2000) :: line
     character(len=16) :: word, kind
     real(dp) :: values(10)
@@ -45,11 +60,19 @@ program vix_consistency_app
     end do
     call read_section('vix_options', vix, .false.)
     have_model = .false.
+    have_bounds = .false.
     do
         read(input_unit, '(a)', iostat=io) line
         if (io /= 0) exit
         read(line, *, iostat=io) word
-        if (io /= 0 .or. word /= 'model') cycle
+        if (io /= 0) cycle
+        if (word == 'bounds') then
+            have_bounds = .true.
+            read(line, *, iostat=io) word, grid_n, joint_n, groups, max_vix
+            if (grid_n < 5 .or. joint_n < 5 .or. groups < 1 .or. max_vix < 2) error stop 'bounds: bad sizes'
+            cycle
+        end if
+        if (word /= 'model') cycle
         values = 0
         read(line, *, iostat=io) word, kind
         select case (kind)
@@ -72,7 +95,170 @@ program vix_consistency_app
     call market_report()
     if (have_model) call model_report()
     call write_report()
+    if (have_bounds) call bounds_report()
 contains
+    ! Normalized undiscounted calls c(k) = C e^{rT} / F at k = K / F of an SPX
+    ! slice, both sides filled by parity.
+    subroutine spx_normalized(s, k, c)
+        type(slice), intent(in) :: s
+        real(dp), allocatable, intent(out) :: k(:), c(:)
+        real(dp), allocatable :: kk(:), cc(:), pp(:)
+        real(dp) :: fwd, df
+
+        fwd = s%spot*exp((s%rate - s%dividend_yield)*s%maturity)
+        df = exp(-s%rate*s%maturity)
+        call both_sides(s, fwd, df, kk, cc, pp)
+        k = kk/fwd
+        c = cc/(df*fwd)
+    end subroutine spx_normalized
+
+    ! Linear interpolation of (k, c) at kq, inside the quoted range.
+    pure real(dp) function interp(k, c, kq) result(v)
+        real(dp), intent(in) :: k(:), c(:), kq
+        integer :: j
+
+        do j = 2, size(k) - 1
+            if (k(j) >= kq) exit
+        end do
+        v = c(j-1) + (c(j) - c(j-1))*(kq - k(j-1))/(k(j) - k(j-1))
+    end function interp
+
+    ! Grid of n nodes, uniform in k on [lo, hi] with 1 a node.
+    pure function grid(lo, hi, n) result(x)
+        real(dp), intent(in) :: lo, hi
+        integer, intent(in) :: n
+        real(dp) :: x(n)
+        integer :: nlo, j
+
+        nlo = max(1, min(n - 2, nint((1 - lo)/(hi - lo)*(n - 1))))
+        x(:nlo+1) = [(lo + (1 - lo)*j/real(nlo, dp), j = 0, nlo)]
+        x(nlo+1:) = [(1 + (hi - 1)*j/real(n - 1 - nlo, dp), j = 0, n - 1 - nlo)]
+    end function grid
+
+    subroutine bounds_report()
+        real(dp), allocatable :: k1(:), c1(:), k2(:), c2(:), x(:), mu1(:), mu2(:), xj(:), m1j(:), m2j(:)
+        real(dp), allocatable :: kv(:), cv(:), pv(:), ks(:), cs(:), wts(:), ivq(:)
+        type(vix_future_bounds_result) :: fb
+        type(vix_joint_adjustment_result) :: ja
+        real(dp) :: lo, hi, df, s1, s2, d1, quoted
+        integer :: e, j1, j2, j, st1, st2, cnt, step, sel
+        real :: t0, t9
+
+        write(output_unit, '(a)') ''
+        write(output_unit, '(a)') 'bounds,maturity,quoted_future,lower,upper,classical,status,seconds'
+        do e = 1, size(vix)
+            j1 = 0
+            j2 = 0
+            do j = 1, size(spx)
+                if (abs(spx(j)%maturity - vix(e)%maturity) < 1.0e-6_dp) j1 = j
+                if (abs(spx(j)%maturity - vix(e)%maturity - vix_term_30d) < 1.0e-6_dp) j2 = j
+            end do
+            if (j1 == 0 .or. j2 == 0) then
+                write(output_unit, '(a,",",es15.7e3,a)') 'bounds', vix(e)%maturity, ',,,,,no SPX slices at T and T+30d'
+                cycle
+            end if
+            call spx_normalized(spx(j1), k1, c1)
+            call spx_normalized(spx(j2), k2, c2)
+            ! Range where the later slice's tails are negligible, inside both
+            ! quoted ranges.
+            lo = max(k1(1), k2(1))
+            hi = min(k1(size(k1)), k2(size(k2)))
+            do j = 1, size(k2)
+                if (k2(j) >= lo .and. c2(j) - (1 - k2(j)) <= 1.0e-7_dp) lo = max(lo, k2(j))
+            end do
+            do j = size(k2), 1, -1
+                if (k2(j) <= hi .and. c2(j) <= 1.0e-7_dp) hi = min(hi, k2(j))
+            end do
+            quoted = vix(e)%futures
+            do j = 1, size(fut_t)
+                if (fut_t(j) == vix(e)%maturity) quoted = fut_p(j)
+            end do
+
+            x = grid(lo, hi, grid_n)
+            allocate(mu1(grid_n), mu2(grid_n))
+            call call_law(x, [(interp(k1, c1, x(j)), j = 1, grid_n)], mu1, st1)
+            call call_law(x, [(interp(k2, c2, x(j)), j = 1, grid_n)], mu2, st2)
+            call cpu_time(t0)
+            if (st1 == qf_ok .and. st2 == qf_ok) then
+                call vix_future_bounds(x, mu1, mu2, vix_term_30d, fb, tolerance=1.0e-3_dp, max_iterations=400)
+            else
+                fb%status = 1
+            end if
+            call cpu_time(t9)
+            write(output_unit, '(a,5(",",es15.7e3),",",i0,",",f0.1)') 'bounds', vix(e)%maturity, quoted, fb%lower, &
+                fb%upper, fb%classical, fb%status, t9 - t0
+            deallocate(mu1, mu2)
+
+            ! Joint problem on a coarser grid.
+            xj = grid(lo, hi, joint_n)
+            allocate(m1j(joint_n), m2j(joint_n))
+            call call_law(xj, [(interp(k1, c1, xj(j)), j = 1, joint_n)], m1j, st1)
+            call call_law(xj, [(interp(k2, c2, xj(j)), j = 1, joint_n)], m2j, st2)
+            df = exp(-vix(e)%rate*vix(e)%maturity)
+            call both_sides(vix(e), quoted, df, kv, cv, pv)
+            cnt = count(kv >= 0.5_dp*quoted .and. kv <= 3*quoted)
+            step = max(1, (cnt + max_vix - 1)/max_vix)
+            allocate(ks(0), cs(0), wts(0), ivq(0))
+            sel = 0
+            do j = 1, size(kv)
+                if (kv(j) < 0.5_dp*quoted .or. kv(j) > 3*quoted) cycle
+                sel = sel + 1
+                if (mod(sel - 1, step) /= 0) cycle
+                associate (iv => vix_option_implied_vol(merge(qf_call, qf_put, kv(j) >= quoted), quoted, kv(j), &
+                        vix(e)%maturity, vix(e)%rate, merge(cv(j), pv(j), kv(j) >= quoted)))
+                    if (iv%status /= qf_ok) cycle
+                    s1 = iv%vol*sqrt(vix(e)%maturity)
+                    d1 = (log(quoted/kv(j)) + 0.5_dp*s1**2)/s1
+                    ks = [ks, kv(j)]
+                    cs = [cs, cv(j)/df]
+                    wts = [wts, exp(-0.5_dp*d1**2)/sqrt(8*atan(1.0_dp))*sqrt(vix(e)%maturity)]
+                    ivq = [ivq, iv%vol]
+                end associate
+            end do
+            ! Strikes whose vega is below 1% of the largest carry no
+            ! information and make the LP ill-conditioned.
+            if (size(wts) > 0) then
+                ivq = pack(ivq, wts >= 0.01_dp*maxval(wts))
+                ks = pack(ks, wts >= 0.01_dp*maxval(wts))
+                cs = pack(cs, wts >= 0.01_dp*maxval(wts))
+                wts = pack(wts, wts >= 0.01_dp*maxval(wts))
+            end if
+            call cpu_time(t0)
+            if (st1 == qf_ok .and. st2 == qf_ok .and. size(ks) >= 2) then
+                call vix_joint_adjustment(xj, m1j, m2j, vix_term_30d, quoted, ks, cs, wts, ja, groups=groups)
+            else
+                ja%status = 1
+            end if
+            call cpu_time(t9)
+            write(output_unit, '(a)') 'joint,maturity,quoted_future,model_future,distance_vol,groups,status,seconds'
+            write(output_unit, '(a,4(",",es15.7e3),",",i0,",",i0,",",f0.1)') 'joint', vix(e)%maturity, quoted, &
+                ja%model_future, ja%distance, groups, ja%status, t9 - t0
+            if (ja%status == qf_ok) then
+                write(output_unit, '(a)') 'joint_option,maturity,strike,quote,model,quote_iv,model_iv'
+                do j = 1, size(ks)
+                    s2 = model_iv(ks(j), ja%model_call(j), ja%model_future, vix(e)%maturity, vix(e)%rate)
+                    write(output_unit, '(a,6(",",es15.7e3))') 'joint_option', vix(e)%maturity, ks(j), cs(j)*df, &
+                        ja%model_call(j)*df, ivq(j), s2
+                end do
+            end if
+            deallocate(m1j, m2j, ks, cs, wts, ivq)
+        end do
+    end subroutine bounds_report
+
+    ! Black-76 implied vol of a model call (as a put by parity on the model's
+    ! own future when the strike is below it).
+    real(dp) function model_iv(kk, call_und, fm, t, r) result(vol)
+        real(dp), intent(in) :: kk, call_und, fm, t, r
+        real(dp) :: df
+
+        df = exp(-r*t)
+        associate (iv => vix_option_implied_vol(merge(qf_call, qf_put, kk >= fm), fm, kk, t, r, &
+                df*merge(call_und, call_und - (fm - kk), kk >= fm)))
+            vol = ieee_value(0.0_dp, ieee_quiet_nan)
+            if (iv%status == qf_ok) vol = iv%vol
+        end associate
+    end function model_iv
+
     subroutine header(name, count)
         character(*), intent(in) :: name
         integer, intent(out) :: count

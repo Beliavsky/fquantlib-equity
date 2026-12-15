@@ -42,6 +42,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [Model-free SPX / VIX consistency](VIX_CONSISTENCY.md) checks whether SPX options, a VIX future and VIX options agree before any fit: the Jensen bound, the convexity gap between the SPX-implied and the option-implied Var(VIX_T), parity, static arbitrage in the VIX strip, and VVIX by the Cboe method, for market quotes and for a fitted model.
 
+- [Model-free VIX bounds and joint SPX/VIX arbitrage](VIX_BOUNDS.md) bound the VIX future from two SPX smiles by linear programming (Guyon, Menegaux and Nutz), and measure in volatility points how far VIX options must move to be consistent with them, with a sparse revised-simplex solver.
+
 - [Joint SPX + VIX Heston calibration](VIX_JOINT.md) fits one Heston model to SPX options, VIX futures, and VIX options and reports the error each market pays.
 
 - [The 3/2 stochastic volatility model](THREE_HALVES.md) prices SPX options, VIX futures and VIX options with an upward VIX smile, and joins the joint SPX + VIX fit.
