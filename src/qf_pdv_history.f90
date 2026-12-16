@@ -134,26 +134,30 @@ contains
             end if
             if (mode == pdv_vix_direct) then
                 out(t, :) = 100*sig(model, state(:, t + 1))
+            else if (present(need)) then
+                ! Paths only as long as the longest tenor needed that day.
+                call expected_vol(t, state(:, t + 1), maxval(steps, mask=need(t, :)), out(t, :))
             else
-                call expected_vol(t, state(:, t + 1), out(t, :))
+                call expected_vol(t, state(:, t + 1), maxval(steps), out(t, :))
             end if
         end do
         !$omp end parallel do
     contains
-        ! 100 sqrt of the mean daily sigma^2 over each tenor, averaged over
-        ! np antithetic pairs of paths from state s.
-        pure subroutine expected_vol(day, s, v)
-            integer, intent(in) :: day
+        ! 100 sqrt of the mean daily sigma^2 over each tenor up to m days (NaN
+        ! beyond), averaged over np antithetic pairs of paths from state s. The
+        ! random numbers are laid out for the longest tenor, so a tenor's value
+        ! does not depend on m.
+        pure subroutine expected_vol(day, s, m, v)
+            integer, intent(in) :: day, m
             real(dp), intent(in) :: s(4)
             real(dp), intent(out) :: v(:)
             real(dp) :: z(maxval(steps)), x(4), acc, total(size(steps)), sg, r
-            integer :: j, k, i, m, half
+            integer :: j, k, i, half
 
-            m = maxval(steps)
-            half = (m + 1)/2
+            half = (maxval(steps) + 1)/2
             total = 0
             do j = 1, np
-                do i = 1, half
+                do i = 1, (m + 1)/2
                     call counter_pair((int(day - 1, int64)*np + j - 1)*half + i - 1, vix_domain, sd, z(2*i-1), &
                         r)
                     if (2*i <= m) z(2*i) = r
@@ -171,6 +175,7 @@ contains
                 end do
             end do
             v = 100*sqrt(total/(2*np*steps))
+            where (steps > m) v = ieee_value(0.0_dp, ieee_quiet_nan)
         end subroutine expected_vol
     end subroutine pdv_vix_series
 

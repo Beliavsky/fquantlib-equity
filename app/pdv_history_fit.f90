@@ -1,8 +1,8 @@
 ! Fits the Guyon-Lekeufack path-dependent volatility model to a daily history.
-!   pdv_history_fit [prices.csv] [series_out.csv]
+!   pdv_history_fit [prices.csv] [series_out.csv | -] [price_column]
 ! prices.csv (default spy_vix.csv): a header row, then one row per date. The
-! first column is the date; a column named SPY holds the (dividend-adjusted)
-! close; columns named VIX1D, VIX9D, VIX, VIX3M, VIX6M (an optional leading ^,
+! first column is the date; the column named price_column (default SPY; GSPC
+! for the S&P 500 index, any case) holds the closes; columns named VIX1D, VIX9D, VIX, VIX3M, VIX6M (an optional leading ^,
 ! any case) are implied-volatility indices with tenors of 1, 9, 30, 93 and 183
 ! calendar days. Other columns (VVIX) are ignored. Blank fields are missing.
 ! Returns are log changes between consecutive closes, one trading day (dt =
@@ -32,6 +32,7 @@ program pdv_history_fit
     real(dp), parameter :: tenor_days(5) = [1.0_dp, 9.0_dp, 30.0_dp, 93.0_dp, 183.0_dp]
     real(dp), parameter :: tenor_weight(5) = [0.25_dp, 1.0_dp, 1.0_dp, 1.0_dp, 1.0_dp]
     character(len=512) :: path, out_path
+    character(len=32) :: price_name
     character(len=32), allocatable :: dates(:)
     real(dp), allocatable :: price(:), table(:,:), returns(:), vix(:,:), days(:), weights(:), mv(:,:)
     integer, allocatable :: tenor_col(:)
@@ -47,12 +48,16 @@ program pdv_history_fit
     out_path = ''
     if (command_argument_count() >= 1) call get_command_argument(1, path)
     if (command_argument_count() >= 2) call get_command_argument(2, out_path)
+    if (out_path == '-') out_path = ''
+    price_name = 'SPY'
+    if (command_argument_count() >= 3) call get_command_argument(3, price_name)
+    price_name = upper(adjustl(price_name))
     call read_table(trim(path))
     n = size(returns)
     if (n <= warmup + 250) error stop 'need more than 750 returns'
     ntenor = size(tenor_col)
     have_vix = any(tenor_name == 'VIX')
-    write(output_unit, '(a,i0,a,a,a,a)') 'returns: ', n, ' (', trim(dates(1)), ' to ', trim(dates(n))//')'
+    write(output_unit, '(a,a,a,i0,a,a,a,a)') 'returns of ', trim(price_name), ': ', n, ' (', trim(dates(1)), ' to ', trim(dates(n))//')'
     write(output_unit, '(a,i0,a,a)') 'warm-up returns: ', warmup, ', fitted from ', trim(dates(warmup + 1))
     do k = 1, ntenor
         write(output_unit, '(a,a,a,i0,a)') 'index ', trim(tenor_name(k)), ': ', &
@@ -203,7 +208,7 @@ contains
         do c = 2, ncol
             head(c) = upper(adjustl(head(c)))
             if (head(c)(1:1) == '^') head(c) = head(c)(2:)
-            if (head(c) == 'SPY') iprice = c
+            if (head(c) == price_name) iprice = c
             do k = 1, 5
                 if (head(c) == names(k)) then
                     tenor_col = [tenor_col, c]
@@ -211,7 +216,7 @@ contains
                 end if
             end do
         end do
-        if (iprice == 0) error stop 'no SPY column'
+        if (iprice == 0) error stop 'no column with the price name'
         nrow = 0
         do
             read(u, '(a)', iostat=io) line

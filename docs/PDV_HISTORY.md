@@ -55,12 +55,15 @@ best of four starts.
 ## CLI
 
 ```sh
-fpm run --profile release --flag "-fopenmp" pdv_history_fit -- spy_vix.csv [series.csv]
+fpm run --profile release --flag "-fopenmp" pdv_history_fit -- spy_vix.csv [series.csv | -] [price_column]
 ```
 
 **Input:**
 - A header row, then one row per date.
-- A `SPY` column of dividend-adjusted closes.
+- A price column, `SPY` by default. The third argument picks another, such
+  as `GSPC` for the S&P 500 index. A price index without dividends serves
+  equally well for volatility. `-` as the second argument skips the series
+  file.
 - Any of `VIX1D`, `VIX9D`, `VIX`, `VIX3M`, `VIX6M` (a leading `^` and any case
   are allowed), for tenors of 1, 9, 30, 93 and 183 calendar days.
 - VIX1D has weight 0.25 (it is short-lived and driven by scheduled events);
@@ -129,6 +132,88 @@ since 2020).
 **Last day.** On 2026-12-15 the state reflects a recent decline (R1 ≈ −1.4).
 The model puts next-day volatility at 29.9 and 30-day expected volatility at
 27.9, against a VIX of 25.4.
+
+## The term structure: S&P 500 and five VIX tenors, 1990–2026
+
+`spy_gspc_vix_indices.csv` adds the S&P 500 index (GSPC, from 1990) and the
+other tenors, which have shorter histories:
+
+| Index | Days fitted | From |
+|---|---|---|
+| VIX1D | 916 | 2023-04-24 |
+| VIX9D | 4011 | 2011-01-04 |
+| VIX | 8806 | 1991-12 (after warm-up) |
+| VIX3M | 5137 | 2006-07-17 |
+| VIX6M | 4769 | 2008-01-02 |
+
+The file also has VVIX, which this fit does not use. The run:
+
+```sh
+fpm run --profile release --flag "-fopenmp" pdv_history_fit -- spy_gspc_vix_indices.csv series.csv GSPC
+fpm run --profile release --flag "-fopenmp" pdv_history_fit -- spy_gspc_vix_indices.csv - SPY
+```
+
+On GSPC returns (9306 days, fitted from 1991-12-24):
+
+| Fit | log-lik | AIC |
+|---|---|---|
+| GJR-GARCH | 29012.7 | −58017.3 |
+| NAGARCH | 29078.8 | −58149.6 |
+| PDV, returns | 29146.3 | −58274.5 |
+| PDV, direct VIX | 28512.5 | −57007.1 |
+| PDV, model, all tenors | 28978.0 | −57938.1 |
+
+The order on returns is the same as for SPY. PDV beats NAGARCH by 67
+log-likelihood units and GJR-GARCH by 134.
+
+The model fit uses one parameter set for all five indices:
+
+| Index | Mean log(market/model) | RMSE | R² (log levels) | Correlation of daily log changes |
+|---|---|---|---|---|
+| VIX1D | −0.102 | 0.232 | 0.56 | 0.55 |
+| VIX9D | 0.002 | 0.145 | 0.84 | 0.74 |
+| VIX | 0.022 | 0.126 | 0.87 | 0.65 |
+| VIX3M | −0.011 | 0.102 | 0.89 | 0.45 |
+| VIX6M | −0.006 | 0.101 | 0.85 | 0.32 |
+
+- **Levels.** From 9 days to 6 months the model fits the levels about as
+  well as it fits VIX, with almost no bias.
+- **VIX1D.** Here the model is about 10% too high. The index runs to the
+  next close and includes overnight and event effects that the daily model
+  averages away. Its weight is 0.25.
+- **Daily changes.** The model tracks daily changes well at short tenors
+  but less well at long ones. Long-dated implied volatility moves on news
+  that past returns do not carry.
+- **Slope.** The 3-month over 9-day slope, log(VIX3M/VIX9D), has mean 0.176
+  in the market and 0.183 in the model, with correlation 0.71. The model's
+  slope varies less: standard deviation 0.133 against 0.168. It is inverted
+  on 10% of days, against 14% for the market.
+- **Slow kernel.** Once VIX3M and VIX6M constrain it, the slow
+  squared-return kernel becomes slower. On SPY, λ2,1 falls from 1.94 (VIX
+  only) to 1.50 (all tenors), a half-life of about 0.46 years. On GSPC it
+  is 1.58.
+- **SPY vs GSPC.** With SPY in place of GSPC (from 1995), the all-tenor fit
+  is about as good: RMSE 0.235, 0.146, 0.118, 0.102 and 0.101 from VIX1D to
+  VIX6M. Its squared-return kernel is similar too (λ2 = 17.2 and 1.50, θ2 =
+  0.34). The return kernel is not.
+  - GSPC merges its two parts at λ ≈ 34.
+  - SPY keeps a slow part: λ1,1 = 9.2, θ1 = 0.21.
+
+  As in the simulation test, the return kernel is the weakly identified part
+  of the model.
+- **Run time.** Each run takes about 15 minutes, most of it in the all-tenor
+  fit. Since 2008 every day simulates 126-day paths for VIX6M.
+
+**Last day, 2026-12-15:**
+
+| Tenor (days) | 1 | 9 | 30 | 93 | 183 |
+|---|---|---|---|---|---|
+| Market | 24.06 | 26.04 | 25.40 | 25.83 | 26.10 |
+| PDV model | 30.28 | 29.26 | 27.62 | 26.20 | 25.86 |
+
+After a recent decline, the model expects front-end volatility above the
+market's. It produces a downward-sloping curve, while the market's is almost
+flat. The long end agrees to within 0.4 points.
 
 ## Verification
 
