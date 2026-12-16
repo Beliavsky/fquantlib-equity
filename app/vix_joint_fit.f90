@@ -4,7 +4,10 @@
 ! svcj), or Schobel-Zhu (argument schobel_zhu: start/lower/upper give sigma0
 ! kappa theta nu rho), or quintic OU (argument quintic: nine values rho H eps
 ! a0 a3 a5 xi0 xi_inf xi_kappa, with a1 = 1), or two-factor Bergomi (argument
-! bergomi2f: ten values nu theta k1 k2 rho12 rho_s1 rho_s2 xi0 xi_inf xi_kappa).
+! bergomi2f: ten values nu theta k1 k2 rho12 rho_s1 rho_s2 xi0 xi_inf xi_kappa),
+! or Guyon-Lekeufack path-dependent volatility (argument pdv: eleven values
+! beta0 beta1 beta2 lambda10 lambda11 theta1 lambda20 lambda21 theta2 r1 r2,
+! with the time-0 state flat: R1,0 = R1,1 = r1, R2,0 = R2,1 = r2).
 ! Input:
 !   spx n           then per slice: spot maturity rate dividend_yield nstrikes,
 !                   rows: side(1 call, -1 put) strike premium
@@ -47,6 +50,9 @@ program vix_joint_fit
     use qf_bergomi2f, only: bergomi2f_parameters, bergomi2f_result, bergomi2f_price_strip, bergomi2f_vix_result, &
         bergomi2f_vix_future, bergomi2f_vix_option_strip
     use qf_vix_joint, only: bergomi2f_joint_fit_result, fit_bergomi2f_spx_vix
+    use qf_pdv, only: pdv_parameters, pdv_result, pdv_price_strip, pdv_vix_result, pdv_vix_future, &
+        pdv_vix_option_strip
+    use qf_vix_joint, only: pdv_joint_fit_result, fit_pdv_spx_vix
     use qf_vix_joint, only: sz_joint_fit_result, fit_sz_spx_vix, vix_option_slice, vix_joint_fit_result, fit_heston_spx_vix, &
         three_halves_joint_fit_result, fit_three_halves_spx_vix, four_two_joint_fit_result, fit_four_two_spx_vix, &
         svvj_joint_fit_result, fit_svvj_spx_vix, svcj_staged_result, fit_svcj_staged
@@ -54,7 +60,7 @@ program vix_joint_fit
     type(heston_price_slice), allocatable :: spx(:)
     type(vix_option_slice), allocatable :: vix(:)
     real(dp), allocatable :: fut_t(:), fut_p(:)
-    real(dp) :: start(10), lower(10), upper(10), fitted(10,2), blocks(3,2), starts(10,20)
+    real(dp) :: start(11), lower(11), upper(11), fitted(11,2), blocks(3,2), starts(11,20)
     type(vix_joint_fit_result) :: hfit
     type(three_halves_joint_fit_result) :: tfit
     type(four_two_joint_fit_result) :: ffit
@@ -62,10 +68,11 @@ program vix_joint_fit
     type(sz_joint_fit_result) :: zfit
     type(quintic_joint_fit_result) :: qfit
     type(bergomi2f_joint_fit_result) :: bfit
+    type(pdv_joint_fit_result) :: pfit
     type(svcj_staged_result) :: staged(2)
     integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
     character(len=2000) :: line
-    logical :: fit_bound(2), three_halves, four_two, svvj, svcj, sz, quintic, bergomi
+    logical :: fit_bound(2), three_halves, four_two, svvj, svcj, sz, quintic, bergomi, pdv
     real(dp) :: weights(3)
     character(len=16) :: word, mode
     integer :: n, m, i, j, io, k
@@ -101,9 +108,11 @@ program vix_joint_fit
     mode = 'heston'
     if (command_argument_count() >= 1) call get_command_argument(1, mode)
     if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj' .and. &
-        mode /= 'svcj' .and. mode /= 'schobel_zhu' .and. mode /= 'quintic' .and. mode /= 'bergomi2f') &
-        error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj|svcj|schobel_zhu|quintic|bergomi2f] < input'
+        mode /= 'svcj' .and. mode /= 'schobel_zhu' .and. mode /= 'quintic' .and. mode /= 'bergomi2f' .and. &
+        mode /= 'pdv') error stop &
+        'usage: vix_joint_fit [heston|three_halves|four_two|svvj|svcj|schobel_zhu|quintic|bergomi2f|pdv] < input'
     bergomi = mode == 'bergomi2f'
+    pdv = mode == 'pdv'
     quintic = mode == 'quintic'
     three_halves = mode == 'three_halves'
     sz = mode == 'schobel_zhu'
@@ -114,6 +123,7 @@ program vix_joint_fit
     if (svcj) npar = 10
     if (quintic) npar = 9
     if (bergomi) npar = 10
+    if (pdv) npar = 11
     start = 0
     lower = 0
     upper = 0
@@ -162,12 +172,22 @@ program vix_joint_fit
                 sfit = fit_svvj_spx_vix(spx, fut_t, fut_p, vix, sp(start), sp(lower), sp(upper), &
                     merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
             end if
-            fitted(:,k) = [sfit%model%v0, sfit%model%kappa, sfit%model%theta, sfit%model%sigma, sfit%model%rho, &
+            fitted(1:10,k) = [sfit%model%v0, sfit%model%kappa, sfit%model%theta, sfit%model%sigma, sfit%model%rho, &
                 sfit%model%lambda, sfit%model%eta, sfit%model%mu_j, sfit%model%rho_j, sfit%model%delta_j]
             blocks(:,k) = [sfit%spx_rmse, sfit%futures_rmse, sfit%options_rmse]
             fit_status(k) = sfit%status
             fit_iterations(k) = sfit%iterations
             fit_bound(k) = sfit%at_bound
+        else if (pdv) then
+            pfit = fit_pdv_spx_vix(spx, fut_t, fut_p, vix, pp(start), pp(lower), pp(upper), &
+                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
+            fitted(1:11,k) = [pfit%model%beta0, pfit%model%beta1, pfit%model%beta2, pfit%model%lambda10, &
+                pfit%model%lambda11, pfit%model%theta1, pfit%model%lambda20, pfit%model%lambda21, pfit%model%theta2, &
+                pfit%model%r10, pfit%model%r20]
+            blocks(:,k) = [pfit%spx_rmse, pfit%futures_rmse, pfit%options_rmse]
+            fit_status(k) = pfit%status
+            fit_iterations(k) = pfit%iterations
+            fit_bound(k) = pfit%at_bound
         else if (bergomi) then
             bfit = fit_bergomi2f_spx_vix(spx, fut_t, fut_p, vix, bp(start), bp(lower), bp(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1))
@@ -225,6 +245,9 @@ program vix_joint_fit
     else if (three_halves) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,kappa,theta,epsilon,rho,spx_rmse,futures_rmse,' &
             //'options_rmse'
+    else if (pdv) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,beta0,beta1,beta2,lambda10,lambda11,theta1,' &
+            //'lambda20,lambda21,theta2,r1,r2,spx_rmse,futures_rmse,options_rmse'
     else if (bergomi) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,nu,theta,k1,k2,rho12,rho_s1,rho_s2,xi0,xi_inf,' &
             //'xi_kappa,spx_rmse,futures_rmse,options_rmse'
@@ -288,6 +311,12 @@ contains
 
         bp = bergomi2f_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
     end function bp
+
+    pure type(pdv_parameters) function pp(x)
+        real(dp), intent(in) :: x(:)
+
+        pp = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(10), x(11), x(11))
+    end function pp
 
     pure type(quintic_parameters) function qp(x)
         real(dp), intent(in) :: x(:)
@@ -359,6 +388,9 @@ contains
         type(bergomi2f_result), allocatable :: br(:)
         type(bergomi2f_vix_result), allocatable :: bo(:)
         type(bergomi2f_vix_result) :: bf
+        type(pdv_result), allocatable :: pr(:)
+        type(pdv_vix_result), allocatable :: po(:)
+        type(pdv_vix_result) :: pf
         real(dp), allocatable :: price(:,:), futures(:,:)
         real(dp) :: fprice(2)
         type(iv_result) :: iv(3)
@@ -366,7 +398,7 @@ contains
 
         do i = 1, size(spx)
             m = size(spx(i)%strike)
-            allocate(price(m, 2), h(m), t(m), f(m), sv(m), zr(m), qr(m), br(m))
+            allocate(price(m, 2), h(m), t(m), f(m), sv(m), zr(m), qr(m), br(m), pr(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
@@ -376,6 +408,10 @@ contains
                     call svvj_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, sp(fitted(:,kk)), sv, calls)
                     price(:,kk) = sv%price
+                else if (pdv) then
+                    call pdv_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
+                        spx(i)%rate, spx(i)%dividend_yield, pp(fitted(:,kk)), pr)
+                    price(:,kk) = pr%price
                 else if (bergomi) then
                     call bergomi2f_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, bp(fitted(:,kk)), br)
@@ -402,7 +438,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,4(",",es15.7e3),",,,")') 'spx', spx(i)%maturity, &
                     spx(i)%side(j), spx(i)%strike(j), spx(i)%price(j), price(j,:)
             end do
-            deallocate(price, h, t, f, sv, zr, qr, br)
+            deallocate(price, h, t, f, sv, zr, qr, br, pr)
         end do
         do i = 1, size(fut_t)
             do kk = 1, 2
@@ -412,6 +448,9 @@ contains
                 else if (svvj) then
                     sf = svvj_vix_future(sp(fitted(:,kk)), fut_t(i))
                     fprice(kk) = sf%price
+                else if (pdv) then
+                    pf = pdv_vix_future(pp(fitted(:,kk)), fut_t(i))
+                    fprice(kk) = pf%future
                 else if (bergomi) then
                     bf = bergomi2f_vix_future(bp(fitted(:,kk)), fut_t(i))
                     fprice(kk) = bf%future
@@ -434,7 +473,7 @@ contains
         end do
         do i = 1, size(vix)
             m = size(vix(i)%strike)
-            allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m), so(m), zo(m), qo(m), bo(m))
+            allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m), so(m), zo(m), qo(m), bo(m), po(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_vix_option_strip(vix(i)%side, fp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
@@ -446,6 +485,11 @@ contains
                         vix(i)%rate, so)
                     price(:,kk) = so%price
                     futures(:,kk) = so%futures
+                else if (pdv) then
+                    call pdv_vix_option_strip(vix(i)%side, pp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
+                        vix(i)%rate, po)
+                    price(:,kk) = po%price
+                    futures(:,kk) = po%future
                 else if (bergomi) then
                     call bergomi2f_vix_option_strip(vix(i)%side, bp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
                         vix(i)%rate, bo)
@@ -484,7 +528,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,7(",",es15.7e3))') 'vix_option', vix(i)%maturity, &
                     vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), price(j,:), iv%vol
             end do
-            deallocate(price, futures, ho, to, fo, so, zo, qo, bo)
+            deallocate(price, futures, ho, to, fo, so, zo, qo, bo, po)
         end do
     end subroutine instruments
 end program vix_joint_fit

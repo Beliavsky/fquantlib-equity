@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ, SVCJ, Schöbel–Zhu, quintic OU and two-factor Bergomi
+# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ, SVCJ, Schöbel–Zhu, quintic OU, two-factor Bergomi and PDV
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -309,6 +309,20 @@ the Monte Carlo. See [QUINTIC_OU.md](QUINTIC_OU.md); the recovery test is in
 integrals and SPX prices come from conditional Monte Carlo. Its VIX smile is
 nearly flat. See [BERGOMI2F.md](BERGOMI2F.md); the recovery test is in
 `test/test_bergomi2f.f90`.
+
+## Path-dependent volatility (PDV)
+
+`fit_pdv_spx_vix` fits the Guyon–Lekeufack model, in CLI mode `pdv` with
+fixture `vix_joint_skewed_pdv.txt`.
+
+- **Without `state`:** eleven parameters, β0, β1, β2, λ1,0, λ1,1, θ1, λ2,0,
+  λ2,1, θ2 and a flat time-0 state (r1, r2).
+- **With `state`:** the state (R1,0, R1,1, R2,0, R2,1) is held fixed, say from
+  `pdv_with_history` on past returns, and nine parameters are fitted.
+- **Pricing:** both SPX and VIX are Monte Carlo, VIX by regression on the
+  state, so each evaluation is the slowest of any model here.
+
+See [PDV.md](PDV.md); the recovery test is in `test/test_pdv.f90`.
 
 ## Verification
 

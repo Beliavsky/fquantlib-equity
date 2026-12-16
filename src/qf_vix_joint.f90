@@ -27,6 +27,12 @@
 !           (qf_bergomi2f), ten parameters (nu, theta, k1, k2, rho12, rho_s1,
 !           rho_s2, xi0, xi_inf, xi_kappa): SPX by conditional Monte Carlo,
 !           VIX by two-dimensional Gaussian quadrature.
+!   PDV:    Guyon-Lekeufack four-factor path-dependent volatility (qf_pdv),
+!           nine parameters (beta0, beta1, beta2, lambda10, lambda11, theta1,
+!           lambda20, lambda21, theta2) and the state at time 0: fitted as a
+!           flat state (r1, r2: R1,0 = R1,1 = r1, R2,0 = R2,1 = r2), or held
+!           at a given state (from history). SPX and VIX both by Monte Carlo
+!           with fixed random numbers, VIX by regression on the state.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -50,9 +56,12 @@ module qf_vix_joint
         quintic_vix_future, quintic_vix_option_strip, quintic_valid, quintic_default_paths, quintic_default_steps
     use qf_bergomi2f, only: bergomi2f_parameters, bergomi2f_result, bergomi2f_price_strip, bergomi2f_vix_result, &
         bergomi2f_vix_future, bergomi2f_vix_option_strip, bergomi2f_valid
+    use qf_pdv, only: pdv_parameters, pdv_result, pdv_price_strip, pdv_vix_result, pdv_vix_future, &
+        pdv_vix_option_strip, pdv_valid, pdv_default_paths, pdv_default_steps
     implicit none
     private
-    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7
+    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
+        pdv_kind = 8
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -111,6 +120,14 @@ module qf_vix_joint
     public :: fit_sz_spx_vix, sz_spx_vix_residuals
     public :: fit_quintic_spx_vix, quintic_spx_vix_residuals
     public :: fit_bergomi2f_spx_vix, bergomi2f_spx_vix_residuals
+    public :: fit_pdv_spx_vix, pdv_spx_vix_residuals
+
+    type, public :: pdv_joint_fit_result
+        type(pdv_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type pdv_joint_fit_result
 
     type, public :: bergomi2f_joint_fit_result
         type(bergomi2f_parameters) :: model
@@ -315,6 +332,68 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_bergomi2f_spx_vix
+
+    ! Guyon-Lekeufack PDV. start, lower and upper give beta0, beta1, beta2, the
+    ! kernels, and the time-0 state: without state, the fit has eleven
+    ! parameters, the nine and a flat state (r1, r2) taken from r10 and r20 of
+    ! start/lower/upper (r11, r21 ignored); with state = (R1,0, R1,1, R2,0,
+    ! R2,1), say from pdv_with_history, the state is held and nine are fitted.
+    ! sigma_min and sigma_max come from start. beta0, the lambdas and r2 move on
+    ! a log scale when their lower bounds are positive. paths and
+    ! steps_per_year set both Monte Carlos (defaults pdv_default_paths and
+    ! pdv_default_steps).
+    function fit_pdv_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths, steps_per_year, state) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(pdv_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths, steps_per_year
+        real(dp), intent(in), optional :: state(4)
+        type(pdv_joint_fit_result) :: out
+        real(dp) :: lo(11), hi(11), x0(11), x(11), nan, blocks(3), bounds(2)
+        integer :: limit, mc(2), np
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = pdv_joint_fit_result(pdv_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), &
+            nan, nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        np = 11
+        if (present(state)) np = 9
+        bounds = [start%sigma_min, start%sigma_max]
+        lo = pdv_vector(lower)
+        hi = pdv_vector(upper)
+        x0 = pdv_vector(start)
+        if (.not. all(ieee_is_finite([lo(:np), hi(:np)]))) return
+        if (lo(3) < 0 .or. lo(6) < 0 .or. hi(6) > 1 .or. lo(9) < 0 .or. hi(9) > 1 .or. any(lo(4:5) <= 0) .or. &
+            any(lo(7:8) <= 0) .or. any(hi(:np) < lo(:np))) return
+        if (np == 11) then
+            if (lo(11) < 0) return
+            if (.not. pdv_valid(pdv_model([x0, bounds]))) return
+        else
+            if (.not. pdv_valid(pdv_model([x0(:9), state, bounds]))) return
+        end if
+        mc = [pdv_default_paths, pdv_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        if (mc(1) < 4 .or. mc(2) < 1) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        if (np == 11) then
+            call fit_core(pdv_kind, spx, futures_maturity, futures_price, vix, x0, lo, hi, weights, limit, x, &
+                out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, out%at_bound, mc, bounds)
+            if (out%status == qf_invalid) return
+            out%model = pdv_model([x, bounds])
+        else
+            call fit_core(pdv_kind, spx, futures_maturity, futures_price, vix, x0(:9), lo(:9), hi(:9), weights, &
+                limit, x(:9), out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+                out%at_bound, mc, [state, bounds])
+            if (out%status == qf_invalid) return
+            out%model = pdv_model([x(:9), state, bounds])
+        end if
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_pdv_spx_vix
 
     ! The same fit for the 4/2 model, seven parameters (v0, kappa, theta,
     ! sigma, rho, a, b). Bounds: v0, kappa, theta, sigma positive, a, b
@@ -549,9 +628,10 @@ contains
     ! as in qf_heston_calibration: projected steps at the bounds, lambda x8 on a
     ! rejected trial and x0.25 on an accepted one, central-difference Jacobian.
     subroutine fit_core(kind, spx, futures_maturity, futures_price, vix, start, lo, hi, weights, limit, &
-            xfit, rmse, blocks, status, iterations, rank, evaluations, at_bound, mc)
+            xfit, rmse, blocks, status, iterations, rank, evaluations, at_bound, mc, fixed)
         integer, intent(in) :: kind, limit
         integer, intent(in), optional :: mc(2)
+        real(dp), intent(in), optional :: fixed(:)       ! appended to the parameters, not fitted
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3), start(:), lo(:), hi(:)
         type(vix_option_slice), intent(in) :: vix(:)
@@ -589,6 +669,11 @@ contains
         logscale = .false.
         if (kind == three_halves_kind .or. kind == sz_kind) logscale(1:4) = lo(1:4) > 0
         if (kind == quintic_kind) logscale(3:9) = lo(3:9) > 0
+        if (kind == pdv_kind) then
+            logscale(1) = lo(1) > 0
+            logscale([4, 5, 7, 8]) = lo([4, 5, 7, 8]) > 0
+            if (np == 11) logscale(11) = lo(11) > 0
+        end if
         if (kind == bergomi_kind) then
             logscale(1) = lo(1) > 0
             logscale(3:4) = lo(3:4) > 0
@@ -764,8 +849,13 @@ contains
             calls = calls + 1
             skip = .true.
             if (present(report)) skip = .not. report
-            call block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
-                block_rmse, success, skip, mc)
+            if (present(fixed)) then
+                call block_residuals(kind, [theta, fixed], spx, futures_maturity, futures_price, vix, weights, &
+                    res, block_rmse, success, skip, mc)
+            else
+                call block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
+                    block_rmse, success, skip, mc)
+            end if
         end subroutine residuals
 
         ! Central differences on the unit box (one-sided at a bound or at the edge
@@ -862,6 +952,35 @@ contains
             weights, res, block_rmse, ok, mc=mc)
     end subroutine bergomi2f_spx_vix_residuals
 
+    ! Residuals for a PDV model (its full state); Monte Carlo settings as
+    ! fit_pdv_spx_vix.
+    pure subroutine pdv_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, steps_per_year)
+        type(pdv_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths, steps_per_year
+        integer :: mc(2)
+
+        mc = [pdv_default_paths, pdv_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        call block_residuals(pdv_kind, [x9(model), model%r10, model%r11, model%r20, &
+            model%r21, model%sigma_min, model%sigma_max], &
+            spx, futures_maturity, futures_price, vix, weights, res, block_rmse, ok, mc=mc)
+    contains
+        pure function x9(m) result(v)
+            type(pdv_parameters), intent(in) :: m
+            real(dp) :: v(9), w(11)
+
+            w = pdv_vector(m)
+            v = w(1:9)
+        end function x9
+    end subroutine pdv_spx_vix_residuals
+
     pure subroutine quintic_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
             block_rmse, ok, paths, steps_per_year)
         type(quintic_parameters), intent(in) :: model
@@ -949,6 +1068,7 @@ contains
         type(sz_parameters) :: zm
         type(quintic_parameters) :: qm
         type(bergomi2f_parameters) :: bm
+        type(pdv_parameters) :: pm
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -982,7 +1102,15 @@ contains
             bm = bergomi2f_model(theta)
             if (.not. bergomi2f_valid(bm)) return
         end if
+        if (kind == pdv_kind) then
+            ! 13 values: the nine, a flat state (r1, r2), sigma_min, sigma_max;
+            ! 15: the nine, the state R1,0 R1,1 R2,0 R2,1, sigma_min, sigma_max.
+            if (size(theta) /= 13 .and. size(theta) /= 15) return
+            pm = pdv_model(theta)
+            if (.not. pdv_valid(pm)) return
+        end if
         mcs = [quintic_default_paths, quintic_default_steps]
+        if (kind == pdv_kind) mcs = [pdv_default_paths, pdv_default_steps]
         if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
             ! Seven values for SVVJ, ten for SVCJ.
@@ -1104,6 +1232,7 @@ contains
             type(sz_result) :: zv(size(p))
             type(quintic_result) :: qv(size(p))
             type(bergomi2f_result) :: bv(size(p))
+            type(pdv_result) :: pv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1125,6 +1254,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == pdv_kind) then
+                call pdv_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, pm, pv, &
+                    mcs(1), mcs(2))
+                success = all(pv%status == qf_ok)
+                p = pv%price
             else if (kind == bergomi_kind) then
                 call bergomi2f_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, bm, bv, &
                     mcs(1), mcs(2))
@@ -1159,6 +1293,7 @@ contains
             type(sz_vix_result) :: zf
             type(quintic_vix_result) :: qf
             type(bergomi2f_vix_result) :: bf
+            type(pdv_vix_result) :: pf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1172,6 +1307,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == pdv_kind) then
+                pf = pdv_vix_future(pm, t, paths=mcs(1), steps_per_year=mcs(2))
+                success = pf%status == qf_ok
+                value = pf%future
             else if (kind == bergomi_kind) then
                 bf = bergomi2f_vix_future(bm, t)
                 success = bf%status == qf_ok
@@ -1202,6 +1341,7 @@ contains
             type(sz_vix_result) :: zo(size(p))
             type(quintic_vix_result) :: qo(size(p))
             type(bergomi2f_vix_result) :: bo(size(p))
+            type(pdv_vix_result) :: po(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1221,6 +1361,13 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == pdv_kind) then
+                call pdv_vix_option_strip(s%side, pm, s%strike, s%maturity, s%rate, po, paths=mcs(1), &
+                    steps_per_year=mcs(2))
+                success = all(po%status == qf_ok)
+                p = po%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = po(1)%future
             else if (kind == bergomi_kind) then
                 call bergomi2f_vix_option_strip(s%side, bm, s%strike, s%maturity, s%rate, bo)
                 success = all(bo%status == qf_ok)
@@ -1323,6 +1470,29 @@ contains
 
         bergomi2f_model = bergomi2f_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
     end function bergomi2f_model
+
+    ! beta0 beta1 beta2 lambda10 lambda11 theta1 lambda20 lambda21 theta2 r10 r20.
+    pure function pdv_vector(p) result(x)
+        type(pdv_parameters), intent(in) :: p
+        real(dp) :: x(11)
+
+        x = [p%beta0, p%beta1, p%beta2, p%lambda10, p%lambda11, p%theta1, p%lambda20, p%lambda21, p%theta2, &
+            p%r10, p%r20]
+    end function pdv_vector
+
+    ! 13 values: pdv_vector (flat state), sigma_min, sigma_max; 15: the nine,
+    ! R1,0 R1,1 R2,0 R2,1, sigma_min, sigma_max.
+    pure type(pdv_parameters) function pdv_model(x) result(m)
+        real(dp), intent(in) :: x(:)
+
+        if (size(x) == 13) then
+            m = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(10), x(11), x(11), &
+                x(12), x(13))
+        else
+            m = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(11), x(12), x(13), &
+                x(14), x(15))
+        end if
+    end function pdv_model
 
     pure function quintic_vector(p) result(x)
         type(quintic_parameters), intent(in) :: p
