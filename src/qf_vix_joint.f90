@@ -33,6 +33,12 @@
 !           flat state (r1, r2: R1,0 = R1,1 = r1, R2,0 = R2,1 = r2), or held
 !           at a given state (from history). SPX and VIX both by Monte Carlo
 !           with fixed random numbers, VIX by regression on the state.
+!   Quadratic rough Heston: V = a (Z - b)^2 + c, Z a multi-factor lift of a
+!           rough Volterra process driven by the volatility noise
+!           (qf_qrheston), seven parameters (rho, alpha, lambda, theta, a, b,
+!           c; z0 held, since shifting z0, b and theta together changes
+!           nothing): SPX and VIX both by Monte Carlo with fixed random
+!           numbers, VIX^2 an exact quadratic form in the factors.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -58,10 +64,12 @@ module qf_vix_joint
         bergomi2f_vix_future, bergomi2f_vix_option_strip, bergomi2f_valid
     use qf_pdv, only: pdv_parameters, pdv_result, pdv_price_strip, pdv_vix_result, pdv_vix_future, &
         pdv_vix_option_strip, pdv_valid, pdv_default_paths, pdv_default_steps
+    use qf_qrheston, only: qrh_parameters, qrh_result, qrh_price_strip, qrh_vix_result, qrh_vix_future, &
+        qrh_vix_option_strip, qrh_valid, qrh_default_paths, qrh_default_steps
     implicit none
     private
     integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
-        pdv_kind = 8
+        pdv_kind = 8, qrh_kind = 9
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -121,6 +129,14 @@ module qf_vix_joint
     public :: fit_quintic_spx_vix, quintic_spx_vix_residuals
     public :: fit_bergomi2f_spx_vix, bergomi2f_spx_vix_residuals
     public :: fit_pdv_spx_vix, pdv_spx_vix_residuals
+    public :: fit_qrh_spx_vix, qrh_spx_vix_residuals
+
+    type, public :: qrh_joint_fit_result
+        type(qrh_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type qrh_joint_fit_result
 
     type, public :: pdv_joint_fit_result
         type(pdv_parameters) :: model
@@ -332,6 +348,52 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_bergomi2f_spx_vix
+
+    ! Quadratic rough Heston, seven parameters (rho, alpha, lambda, theta, a,
+    ! b, c), with start's z0 and number of factors held: shifting z0, b and
+    ! theta by the same amount shifts Z and leaves the model unchanged, so z0
+    ! only sets the origin. lambda, a and c move on a log
+    ! scale when their lower bounds are positive. paths and steps_per_year
+    ! set both Monte Carlos (defaults qrh_default_paths, qrh_default_steps);
+    ! their random numbers are fixed, so the residuals are smooth in the
+    ! parameters.
+    function fit_qrh_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths, steps_per_year) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(qrh_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths, steps_per_year
+        type(qrh_joint_fit_result) :: out
+        real(dp) :: lo(9), hi(9), x(9), x0(9), nan, blocks(3)
+        integer :: limit, mc(2)
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = qrh_joint_fit_result(qrh_parameters(nan, nan, nan, nan, nan, nan, nan, nan, start%factors), nan, &
+            nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        lo = qrh_vector(lower)
+        hi = qrh_vector(upper)
+        x0 = qrh_vector(start)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (lo(1) < -1 .or. hi(1) > 1 .or. lo(2) <= 0.5_dp .or. hi(2) >= 1 .or. lo(3) < 0 .or. lo(5) <= 0 .or. &
+            lo(7) <= 0 .or. any(hi(1:7) < lo(1:7))) return
+        if (.not. qrh_valid(start)) return
+        mc = [qrh_default_paths, qrh_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        if (mc(1) < 2 .or. mc(2) < 1) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(qrh_kind, spx, futures_maturity, futures_price, vix, x0(1:7), lo(1:7), hi(1:7), &
+            weights, limit, x(1:7), out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound, mc, fixed=x0(8:9))
+        if (out%status == qf_invalid) return
+        x(8:9) = x0(8:9)
+        out%model = qrh_model(x)
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_qrh_spx_vix
 
     ! Guyon-Lekeufack PDV. start, lower and upper give beta0, beta1, beta2, the
     ! kernels, and the time-0 state: without state, the fit has eleven
@@ -679,6 +741,7 @@ contains
             logscale(3:4) = lo(3:4) > 0
             logscale(8:10) = lo(8:10) > 0
         end if
+        if (kind == qrh_kind) logscale([3, 5, 7]) = lo([3, 5, 7]) > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -981,6 +1044,26 @@ contains
         end function x9
     end subroutine pdv_spx_vix_residuals
 
+    ! Residuals for a quadratic rough Heston model; Monte Carlo settings as
+    ! fit_qrh_spx_vix.
+    pure subroutine qrh_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, steps_per_year)
+        type(qrh_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths, steps_per_year
+        integer :: mc(2)
+
+        mc = [qrh_default_paths, qrh_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        call block_residuals(qrh_kind, qrh_vector(model), spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, mc=mc)
+    end subroutine qrh_spx_vix_residuals
+
     pure subroutine quintic_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
             block_rmse, ok, paths, steps_per_year)
         type(quintic_parameters), intent(in) :: model
@@ -1069,6 +1152,7 @@ contains
         type(quintic_parameters) :: qm
         type(bergomi2f_parameters) :: bm
         type(pdv_parameters) :: pm
+        type(qrh_parameters) :: rm
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -1109,8 +1193,15 @@ contains
             pm = pdv_model(theta)
             if (.not. pdv_valid(pm)) return
         end if
+        if (kind == qrh_kind) then
+            ! Nine values: the eight and the number of factors.
+            if (size(theta) /= 9) return
+            rm = qrh_model(theta)
+            if (.not. qrh_valid(rm)) return
+        end if
         mcs = [quintic_default_paths, quintic_default_steps]
         if (kind == pdv_kind) mcs = [pdv_default_paths, pdv_default_steps]
+        if (kind == qrh_kind) mcs = [qrh_default_paths, qrh_default_steps]
         if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
             ! Seven values for SVVJ, ten for SVCJ.
@@ -1233,6 +1324,7 @@ contains
             type(quintic_result) :: qv(size(p))
             type(bergomi2f_result) :: bv(size(p))
             type(pdv_result) :: pv(size(p))
+            type(qrh_result) :: rv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1254,6 +1346,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == qrh_kind) then
+                call qrh_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, rm, rv, &
+                    mcs(1), mcs(2))
+                success = all(rv%status == qf_ok)
+                p = rv%price
             else if (kind == pdv_kind) then
                 call pdv_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, pm, pv, &
                     mcs(1), mcs(2))
@@ -1294,6 +1391,7 @@ contains
             type(quintic_vix_result) :: qf
             type(bergomi2f_vix_result) :: bf
             type(pdv_vix_result) :: pf
+            type(qrh_vix_result) :: rf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1307,6 +1405,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == qrh_kind) then
+                rf = qrh_vix_future(rm, t, paths=mcs(1), steps_per_year=mcs(2))
+                success = rf%status == qf_ok
+                value = rf%future
             else if (kind == pdv_kind) then
                 pf = pdv_vix_future(pm, t, paths=mcs(1), steps_per_year=mcs(2))
                 success = pf%status == qf_ok
@@ -1342,6 +1444,7 @@ contains
             type(quintic_vix_result) :: qo(size(p))
             type(bergomi2f_vix_result) :: bo(size(p))
             type(pdv_vix_result) :: po(size(p))
+            type(qrh_vix_result) :: ro(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1361,6 +1464,13 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == qrh_kind) then
+                call qrh_vix_option_strip(s%side, rm, s%strike, s%maturity, s%rate, ro, paths=mcs(1), &
+                    steps_per_year=mcs(2))
+                success = all(ro%status == qf_ok)
+                p = ro%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = ro(1)%future
             else if (kind == pdv_kind) then
                 call pdv_vix_option_strip(s%side, pm, s%strike, s%maturity, s%rate, po, paths=mcs(1), &
                     steps_per_year=mcs(2))
@@ -1493,6 +1603,20 @@ contains
                 x(14), x(15))
         end if
     end function pdv_model
+
+    ! rho alpha lambda theta a b c z0, then the number of factors.
+    pure function qrh_vector(p) result(x)
+        type(qrh_parameters), intent(in) :: p
+        real(dp) :: x(9)
+
+        x = [p%rho, p%alpha, p%lambda, p%theta, p%a, p%b, p%c, p%z0, real(p%factors, dp)]
+    end function qrh_vector
+
+    pure type(qrh_parameters) function qrh_model(x)
+        real(dp), intent(in) :: x(:)
+
+        qrh_model = qrh_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), nint(x(9)))
+    end function qrh_model
 
     pure function quintic_vector(p) result(x)
         type(quintic_parameters), intent(in) :: p
