@@ -23,6 +23,10 @@
 !           (qf_quintic_ou), nine parameters (rho, H, eps, a0, a3, a5, xi0,
 !           xi_inf, xi_kappa; a1 = 1): SPX by conditional Monte Carlo with
 !           fixed random numbers, VIX by Gaussian quadrature.
+!   Two-factor Bergomi: forward variances driven by two OU factors
+!           (qf_bergomi2f), ten parameters (nu, theta, k1, k2, rho12, rho_s1,
+!           rho_s2, xi0, xi_inf, xi_kappa): SPX by conditional Monte Carlo,
+!           VIX by two-dimensional Gaussian quadrature.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -44,9 +48,11 @@ module qf_vix_joint
         sz_vix_option_strip, sz_valid
     use qf_quintic_ou, only: quintic_parameters, quintic_result, quintic_price_strip, quintic_vix_result, &
         quintic_vix_future, quintic_vix_option_strip, quintic_valid, quintic_default_paths, quintic_default_steps
+    use qf_bergomi2f, only: bergomi2f_parameters, bergomi2f_result, bergomi2f_price_strip, bergomi2f_vix_result, &
+        bergomi2f_vix_future, bergomi2f_vix_option_strip, bergomi2f_valid
     implicit none
     private
-    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6
+    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -104,6 +110,14 @@ module qf_vix_joint
     public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals, fit_svcj_staged
     public :: fit_sz_spx_vix, sz_spx_vix_residuals
     public :: fit_quintic_spx_vix, quintic_spx_vix_residuals
+    public :: fit_bergomi2f_spx_vix, bergomi2f_spx_vix_residuals
+
+    type, public :: bergomi2f_joint_fit_result
+        type(bergomi2f_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type bergomi2f_joint_fit_result
 
     type, public :: quintic_joint_fit_result
         type(quintic_parameters) :: model
@@ -260,6 +274,47 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_quintic_spx_vix
+
+    ! Two-factor Bergomi, ten parameters (nu, theta, k1, k2, rho12, rho_s1,
+    ! rho_s2, xi0, xi_inf, xi_kappa). nu, k1, k2 and the xi's move on a log
+    ! scale when their lower bounds are positive. Trial points with an
+    ! indefinite correlation matrix are invalid. paths and steps_per_year set
+    ! the SPX Monte Carlo, as for the quintic fit.
+    function fit_bergomi2f_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths, steps_per_year) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(bergomi2f_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths, steps_per_year
+        type(bergomi2f_joint_fit_result) :: out
+        real(dp) :: lo(10), hi(10), x(10), nan, blocks(3)
+        integer :: limit, mc(2)
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = bergomi2f_joint_fit_result(bergomi2f_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), &
+            nan, nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        lo = bergomi2f_vector(lower)
+        hi = bergomi2f_vector(upper)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (lo(1) < 0 .or. lo(2) < 0 .or. hi(2) > 1 .or. lo(3) <= 0 .or. lo(4) <= 0 .or. any(lo(5:7) < -1) .or. &
+            any(hi(5:7) > 1) .or. lo(8) <= 0 .or. lo(9) <= 0 .or. lo(10) < 0 .or. any(hi < lo)) return
+        if (.not. bergomi2f_valid(start)) return
+        mc = [quintic_default_paths, quintic_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        if (mc(1) < 2 .or. mc(2) < 1) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(bergomi_kind, spx, futures_maturity, futures_price, vix, bergomi2f_vector(start), lo, hi, &
+            weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound, mc)
+        if (out%status == qf_invalid) return
+        out%model = bergomi2f_model(x)
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_bergomi2f_spx_vix
 
     ! The same fit for the 4/2 model, seven parameters (v0, kappa, theta,
     ! sigma, rho, a, b). Bounds: v0, kappa, theta, sigma positive, a, b
@@ -534,6 +589,11 @@ contains
         logscale = .false.
         if (kind == three_halves_kind .or. kind == sz_kind) logscale(1:4) = lo(1:4) > 0
         if (kind == quintic_kind) logscale(3:9) = lo(3:9) > 0
+        if (kind == bergomi_kind) then
+            logscale(1) = lo(1) > 0
+            logscale(3:4) = lo(3:4) > 0
+            logscale(8:10) = lo(8:10) > 0
+        end if
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -784,6 +844,24 @@ contains
             vix, weights, res, block_rmse, ok)
     end subroutine three_halves_spx_vix_residuals
 
+    pure subroutine bergomi2f_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, steps_per_year)
+        type(bergomi2f_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths, steps_per_year
+        integer :: mc(2)
+
+        mc = [quintic_default_paths, quintic_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        call block_residuals(bergomi_kind, bergomi2f_vector(model), spx, futures_maturity, futures_price, vix, &
+            weights, res, block_rmse, ok, mc=mc)
+    end subroutine bergomi2f_spx_vix_residuals
+
     pure subroutine quintic_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
             block_rmse, ok, paths, steps_per_year)
         type(quintic_parameters), intent(in) :: model
@@ -870,6 +948,7 @@ contains
         type(svvj_parameters) :: sm
         type(sz_parameters) :: zm
         type(quintic_parameters) :: qm
+        type(bergomi2f_parameters) :: bm
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -897,6 +976,11 @@ contains
             if (size(theta) /= 9) return
             qm = quintic_model(theta)
             if (.not. quintic_valid(qm)) return
+        end if
+        if (kind == bergomi_kind) then
+            if (size(theta) /= 10) return
+            bm = bergomi2f_model(theta)
+            if (.not. bergomi2f_valid(bm)) return
         end if
         mcs = [quintic_default_paths, quintic_default_steps]
         if (present(mc)) mcs = mc
@@ -1019,6 +1103,7 @@ contains
             type(svvj_result) :: sv(size(p))
             type(sz_result) :: zv(size(p))
             type(quintic_result) :: qv(size(p))
+            type(bergomi2f_result) :: bv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1040,6 +1125,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == bergomi_kind) then
+                call bergomi2f_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, bm, bv, &
+                    mcs(1), mcs(2))
+                success = all(bv%status == qf_ok)
+                p = bv%price
             else if (kind == quintic_kind) then
                 call quintic_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, qm, qv, &
                     mcs(1), mcs(2))
@@ -1068,6 +1158,7 @@ contains
             type(svvj_vix_future_result) :: sf
             type(sz_vix_result) :: zf
             type(quintic_vix_result) :: qf
+            type(bergomi2f_vix_result) :: bf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1081,6 +1172,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == bergomi_kind) then
+                bf = bergomi2f_vix_future(bm, t)
+                success = bf%status == qf_ok
+                value = bf%future
             else if (kind == quintic_kind) then
                 qf = quintic_vix_future(qm, t)
                 success = qf%status == qf_ok
@@ -1106,6 +1201,7 @@ contains
             type(svvj_vix_option_result) :: so(size(p))
             type(sz_vix_result) :: zo(size(p))
             type(quintic_vix_result) :: qo(size(p))
+            type(bergomi2f_vix_result) :: bo(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1125,6 +1221,12 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == bergomi_kind) then
+                call bergomi2f_vix_option_strip(s%side, bm, s%strike, s%maturity, s%rate, bo)
+                success = all(bo%status == qf_ok)
+                p = bo%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = bo(1)%future
             else if (kind == quintic_kind) then
                 call quintic_vix_option_strip(s%side, qm, s%strike, s%maturity, s%rate, qo)
                 success = all(qo%status == qf_ok)
@@ -1208,6 +1310,19 @@ contains
 
         x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta, p%mu_j, p%rho_j, p%delta_j]
     end function svcj_vector
+
+    pure function bergomi2f_vector(p) result(x)
+        type(bergomi2f_parameters), intent(in) :: p
+        real(dp) :: x(10)
+
+        x = [p%nu, p%theta, p%k1, p%k2, p%rho12, p%rho_s1, p%rho_s2, p%xi0, p%xi_inf, p%xi_kappa]
+    end function bergomi2f_vector
+
+    pure type(bergomi2f_parameters) function bergomi2f_model(x)
+        real(dp), intent(in) :: x(:)
+
+        bergomi2f_model = bergomi2f_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10))
+    end function bergomi2f_model
 
     pure function quintic_vector(p) result(x)
         type(quintic_parameters), intent(in) :: p
