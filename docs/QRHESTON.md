@@ -26,9 +26,10 @@ factors=12)`.
 
 ## The kernel as a sum of exponentials
 
-K(t) = ∫e^{−γt} μ(dγ), with μ(dγ) = γ^{−α}/(Γ(α)Γ(1 − α)) dγ. In x = ln γ
-the integrand is analytic and decays doubly exponentially for large x, so
-the trapezoid rule converges exponentially:
+The factors come from `qf_rough_kernel`, which [rough Bergomi](RBERGOMI.md)
+shares. K(t) = ∫e^{−γt} μ(dγ), with μ(dγ) = γ^{−α}/(Γ(α)Γ(1 − α)) dγ. In
+x = ln γ the integrand is analytic and decays doubly exponentially for large
+x, so the trapezoid rule converges exponentially:
 
 - n − 1 nodes equally spaced in x, from γ = 0.05 to 2000 a year;
 - one more factor holding μ's mass below the first node, at its mean rate.
@@ -97,8 +98,31 @@ on the recovery test it reached RMSE 8e−13 with θ, b and z0 all shifted by
 the three blocks. The CLI mode is `qrheston`:
 
 ```sh
-fpm run --profile release --flag "-fopenmp" vix_joint_fit -- qrheston < fixtures/vix_joint_skewed_qrheston.txt
+fpm run --profile release --flag "-fopenmp" vix_joint_fit -- qrheston 4096 < fixtures/vix_joint_skewed_qrheston.txt
 ```
+
+The optional second argument sets the number of paths. At the default 32768,
+a run on this fixture had not finished after 50 minutes; at 4096 it takes 6
+minutes. On the skewed market of [VIX_JOINT.md](VIX_JOINT.md):
+
+| fit | ρ | α | λ | θ | a | b | c | SPX rmse | futures rmse | VIX-option rmse |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SPX only | 0.766 | 0.99* | 2.44 | 0.035 | 1.96 | 0.155 | 1e−4* | 2.3e−4 | 0.043 | 0.033 |
+| joint | 0.787 | 0.978 | 0.275 | 1.0* | 1.62 | 0.142 | 0.0175 | 2.0e−3 | 2.8e−3 | 0.0077 |
+
+\* at a bound. The joint fit stopped at the 100-iteration limit (status 6).
+
+- **Lowest VIX-option error.** This is the lowest of the models on this
+  market (3/2: 0.0089), at an SPX cost close to the 3/2 model's (1.8e−3).
+- **Roughness.** As with rough Bergomi, α goes to nearly 1: the fixture's
+  SPX prices come from Heston, which is not rough.
+- **The VIX smile at 0.05 years** slopes up, as the market's does, though
+  less steeply:
+
+| K / F | 0.85 | 1.00 | 1.15 | 1.30 | 1.50 |
+|---|---|---|---|---|---|
+| quote | 0.77 | 0.90 | 1.01 | 1.11 | 1.22 |
+| joint quadratic rough Heston | 0.94 | 1.03 | 1.09 | 1.14 | 1.18 |
 
 ## Verification
 

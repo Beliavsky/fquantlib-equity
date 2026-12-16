@@ -6,15 +6,8 @@
 !   dY_i = (-gamma_i Y_i + lambda (theta - Z)) dt + sqrt(V) dW,   Y_i(0) = 0.
 ! Z approximates the Volterra process z0 + int K(t - s) [lambda (theta - Z)
 ! ds + sqrt(V) dW] with the rough kernel K(t) = t^(alpha-1)/Gamma(alpha),
-! 1/2 < alpha < 1 (H = alpha - 1/2), written as a sum of exponentials, as in
-! the lifted models of Abi Jaber and El Euch (2019): K(t) = int e^{-gamma t}
-! mu(dgamma), mu(dgamma) = gamma^(-alpha)/(Gamma(alpha) Gamma(1-alpha))
-! dgamma. With x = ln gamma the integrand is analytic and decays doubly
-! exponentially for large x, so the trapezoid rule converges exponentially:
-! n - 1 nodes, equally spaced in x from gamma = 0.05 to 2000 per year, and
-! one more factor with mu's mass below the first node at its mean rate. With
-! 12 factors (the default) the sum is within 0.3% of K for t from about a
-! week to two years. With rho = 1 (the paper's model) Z is a
+! 1/2 < alpha < 1 (H = alpha - 1/2), written as a sum of exponentials
+! (qf_rough_kernel; 12 factors by default). With rho = 1 (the paper's model) Z is a
 ! filter of past returns, the Zumbach effect: falls raise V while Z < b;
 ! rho < 1 gives volatility noise of its own. V >= c > 0 on every path. The
 ! noise scale of Z is 1 (a, b, theta and z0 absorb it).
@@ -48,11 +41,11 @@ module qf_qrheston
     use qf_equity, only: dp, qf_ok, qf_invalid, qf_call, qf_put
     use qf_vix, only: vix_term_30d
     use qf_mc_random, only: counter_pair
+    use qf_rough_kernel, only: rough_kernel_factors
     implicit none
     private
 
     integer, parameter, public :: qrh_default_paths = 32768, qrh_default_steps = 1000, qrh_default_factors = 12
-    real(dp), parameter :: rate_lo = 0.05_dp, rate_hi = 2000
     integer(int64), parameter :: spx_domain = 7711_int64, vix_domain = 7712_int64, default_seed = 20240611_int64
 
     type, public :: qrh_parameters
@@ -93,22 +86,8 @@ contains
     pure subroutine qrh_kernel(m, w, gam)
         type(qrh_parameters), intent(in) :: m
         real(dp), intent(out) :: w(:), gam(:)
-        real(dp) :: h, x, xt, nrm, al
-        integer :: n, i
 
-        n = m%factors
-        al = m%alpha
-        nrm = 1/(gamma(al)*gamma(1 - al))
-        h = log(rate_hi/rate_lo)/(n - 2)
-        do i = 1, n - 1
-            x = log(rate_lo) + (i - 1)*h
-            gam(i) = exp(x)
-            w(i) = nrm*h*exp((1 - al)*x)
-        end do
-        ! Below the first node's cell: mass and mean rate.
-        xt = log(rate_lo) - 0.5_dp*h
-        w(n) = nrm*exp((1 - al)*xt)/(1 - al)
-        gam(n) = (1 - al)/(2 - al)*exp(xt)
+        call rough_kernel_factors(m%alpha, w, gam)
     end subroutine qrh_kernel
 
     ! f(s, y) = f0 + g.y + y.Q y = E[int_0^s V du | Y_0 = y].
