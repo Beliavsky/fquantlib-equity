@@ -19,6 +19,10 @@
 !   Schobel-Zhu: Ornstein-Uhlenbeck volatility (qf_schobel_zhu), five
 !           parameters (sigma0, kappa, theta, nu, rho): SPX by sz_price_strip,
 !           VIX by Gaussian quadrature (sz_vix_future, sz_vix_option_strip).
+!   Quintic OU: sigma = g0(t) p(X), p a quintic of a fast OU process
+!           (qf_quintic_ou), nine parameters (rho, H, eps, a0, a3, a5, xi0,
+!           xi_inf, xi_kappa; a1 = 1): SPX by conditional Monte Carlo with
+!           fixed random numbers, VIX by Gaussian quadrature.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -38,9 +42,11 @@ module qf_vix_joint
         svvj_vix_option_result, svvj_vix_option_strip, svvj_valid
     use qf_schobel_zhu, only: sz_parameters, sz_result, sz_price_strip, sz_vix_result, sz_vix_future, &
         sz_vix_option_strip, sz_valid
+    use qf_quintic_ou, only: quintic_parameters, quintic_result, quintic_price_strip, quintic_vix_result, &
+        quintic_vix_future, quintic_vix_option_strip, quintic_valid, quintic_default_paths, quintic_default_steps
     implicit none
     private
-    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5
+    integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -97,6 +103,14 @@ module qf_vix_joint
     public :: fit_four_two_spx_vix, four_two_spx_vix_residuals
     public :: fit_svvj_spx_vix, fit_svcj_spx_vix, svvj_spx_vix_residuals, fit_svcj_staged
     public :: fit_sz_spx_vix, sz_spx_vix_residuals
+    public :: fit_quintic_spx_vix, quintic_spx_vix_residuals
+
+    type, public :: quintic_joint_fit_result
+        type(quintic_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type quintic_joint_fit_result
 
     type, public :: sz_joint_fit_result
         type(sz_parameters) :: model
@@ -204,6 +218,48 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_sz_spx_vix
+
+    ! Quintic OU, nine parameters (rho, H, eps, a0, a3, a5, xi0, xi_inf,
+    ! xi_kappa); a1 is fixed at 1 (an overall scale of p cancels). The start's
+    ! a1 is ignored. eps, the a's and the xi's move on a log scale when their
+    ! lower bounds are positive. paths and steps_per_year set the SPX Monte
+    ! Carlo (defaults quintic_default_paths, quintic_default_steps); its random
+    ! numbers are fixed, so the residuals are smooth in the parameters.
+    function fit_quintic_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths, steps_per_year) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(quintic_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths, steps_per_year
+        type(quintic_joint_fit_result) :: out
+        real(dp) :: lo(9), hi(9), x(9), nan, blocks(3)
+        integer :: limit, mc(2)
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = quintic_joint_fit_result(quintic_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), nan, &
+            nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        lo = quintic_vector(lower)
+        hi = quintic_vector(upper)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (lo(1) < -1 .or. hi(1) > 1 .or. lo(2) <= -0.5_dp .or. hi(2) >= 0.5_dp .or. lo(3) <= 0 .or. &
+            lo(8) <= 0 .or. any(lo(7:9) < 0) .or. any(hi < lo)) return
+        if (.not. quintic_valid(quintic_model(quintic_vector(start)))) return
+        mc = [quintic_default_paths, quintic_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        if (mc(1) < 2 .or. mc(2) < 1) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(quintic_kind, spx, futures_maturity, futures_price, vix, quintic_vector(start), lo, hi, &
+            weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound, mc)
+        if (out%status == qf_invalid) return
+        out%model = quintic_model(x)
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_quintic_spx_vix
 
     ! The same fit for the 4/2 model, seven parameters (v0, kappa, theta,
     ! sigma, rho, a, b). Bounds: v0, kappa, theta, sigma positive, a, b
@@ -438,8 +494,9 @@ contains
     ! as in qf_heston_calibration: projected steps at the bounds, lambda x8 on a
     ! rejected trial and x0.25 on an accepted one, central-difference Jacobian.
     subroutine fit_core(kind, spx, futures_maturity, futures_price, vix, start, lo, hi, weights, limit, &
-            xfit, rmse, blocks, status, iterations, rank, evaluations, at_bound)
+            xfit, rmse, blocks, status, iterations, rank, evaluations, at_bound, mc)
         integer, intent(in) :: kind, limit
+        integer, intent(in), optional :: mc(2)
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3), start(:), lo(:), hi(:)
         type(vix_option_slice), intent(in) :: vix(:)
@@ -476,6 +533,7 @@ contains
         ! same for its positive parameters, all but rho, and so does SVVJ.
         logscale = .false.
         if (kind == three_halves_kind .or. kind == sz_kind) logscale(1:4) = lo(1:4) > 0
+        if (kind == quintic_kind) logscale(3:9) = lo(3:9) > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -647,7 +705,7 @@ contains
             skip = .true.
             if (present(report)) skip = .not. report
             call block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
-                block_rmse, success, skip)
+                block_rmse, success, skip, mc)
         end subroutine residuals
 
         ! Central differences on the unit box (one-sided at a bound or at the edge
@@ -726,6 +784,33 @@ contains
             vix, weights, res, block_rmse, ok)
     end subroutine three_halves_spx_vix_residuals
 
+    pure subroutine quintic_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, steps_per_year)
+        type(quintic_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths, steps_per_year
+        integer :: mc(2)
+        type(quintic_parameters) :: m
+
+        ! a1 = 1 in the fit's parameterization: rescale p (g0 absorbs the scale).
+        m = model
+        ok = .false.
+        if (m%a1 == 0) return
+        m%a0 = m%a0/m%a1
+        m%a3 = m%a3/m%a1
+        m%a5 = m%a5/m%a1
+        m%a1 = 1
+        mc = [quintic_default_paths, quintic_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        call block_residuals(quintic_kind, quintic_vector(m), spx, futures_maturity, futures_price, vix, weights, &
+            res, block_rmse, ok, mc=mc)
+    end subroutine quintic_spx_vix_residuals
+
     pure subroutine sz_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
             block_rmse, ok)
         type(sz_parameters), intent(in) :: model
@@ -769,8 +854,9 @@ contains
     ! not priced at all (its RMSE is NaN), and otherwise a pricing failure in it
     ! makes only its RMSE NaN. Its rows of res are zero either way.
     pure subroutine block_residuals(kind, theta, spx, futures_maturity, futures_price, vix, weights, res, &
-            block_rmse, ok, skip_unweighted)
+            block_rmse, ok, skip_unweighted, mc)
         integer, intent(in) :: kind
+        integer, intent(in), optional :: mc(2)
         real(dp), intent(in) :: theta(:)
         type(heston_price_slice), intent(in) :: spx(:)
         real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
@@ -783,6 +869,8 @@ contains
         type(four_two_parameters) :: fm
         type(svvj_parameters) :: sm
         type(sz_parameters) :: zm
+        type(quintic_parameters) :: qm
+        integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
         integer :: i, j, m, off, counts(3)
@@ -805,6 +893,13 @@ contains
             zm = sz_parameters(theta(1), theta(2), theta(3), theta(4), theta(5))
             if (.not. sz_valid(zm)) return
         end if
+        if (kind == quintic_kind) then
+            if (size(theta) /= 9) return
+            qm = quintic_model(theta)
+            if (.not. quintic_valid(qm)) return
+        end if
+        mcs = [quintic_default_paths, quintic_default_steps]
+        if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
             ! Seven values for SVVJ, ten for SVCJ.
             if (size(theta) == 7) then
@@ -923,6 +1018,7 @@ contains
             type(four_two_result) :: fv(size(p))
             type(svvj_result) :: sv(size(p))
             type(sz_result) :: zv(size(p))
+            type(quintic_result) :: qv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -944,6 +1040,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == quintic_kind) then
+                call quintic_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, qm, qv, &
+                    mcs(1), mcs(2))
+                success = all(qv%status == qf_ok)
+                p = qv%price
             else if (kind == sz_kind) then
                 call sz_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, zm, zv, calls, &
                     1.0e-9_dp)
@@ -966,6 +1067,7 @@ contains
             type(four_two_vix_future_result) :: ff
             type(svvj_vix_future_result) :: sf
             type(sz_vix_result) :: zf
+            type(quintic_vix_result) :: qf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -979,6 +1081,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == quintic_kind) then
+                qf = quintic_vix_future(qm, t)
+                success = qf%status == qf_ok
+                value = qf%future
             else if (kind == sz_kind) then
                 zf = sz_vix_future(zm, t)
                 success = zf%status == qf_ok
@@ -999,6 +1105,7 @@ contains
             type(four_two_vix_option_result) :: fo(size(p))
             type(svvj_vix_option_result) :: so(size(p))
             type(sz_vix_result) :: zo(size(p))
+            type(quintic_vix_result) :: qo(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1018,6 +1125,12 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == quintic_kind) then
+                call quintic_vix_option_strip(s%side, qm, s%strike, s%maturity, s%rate, qo)
+                success = all(qo%status == qf_ok)
+                p = qo%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = qo(1)%future
             else if (kind == sz_kind) then
                 call sz_vix_option_strip(s%side, zm, s%strike, s%maturity, s%rate, zo)
                 success = all(zo%status == qf_ok)
@@ -1095,6 +1208,19 @@ contains
 
         x = [p%v0, p%kappa, p%theta, p%sigma, p%rho, p%lambda, p%eta, p%mu_j, p%rho_j, p%delta_j]
     end function svcj_vector
+
+    pure function quintic_vector(p) result(x)
+        type(quintic_parameters), intent(in) :: p
+        real(dp) :: x(9)
+
+        x = [p%rho, p%h, p%eps, p%a0, p%a3, p%a5, p%xi0, p%xi_inf, p%xi_kappa]
+    end function quintic_vector
+
+    pure type(quintic_parameters) function quintic_model(x)
+        real(dp), intent(in) :: x(:)
+
+        quintic_model = quintic_parameters(x(1), x(2), x(3), x(4), 1.0_dp, x(5), x(6), x(7), x(8), x(9))
+    end function quintic_model
 
     pure function sz_vector(p) result(x)
         type(sz_parameters), intent(in) :: p

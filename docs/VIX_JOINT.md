@@ -1,4 +1,4 @@
-# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ, SVCJ and Schöbel–Zhu
+# Joint SPX + VIX calibration: Heston, 3/2, 4/2, SVVJ, SVCJ, Schöbel–Zhu and quintic OU
 
 `qf_vix_joint` fits one Heston parameter set to SPX options, VIX futures and
 VIX options at the same time. It is a **diagnostic**: it shows how much a
@@ -290,6 +290,16 @@ Ornstein–Uhlenbeck process (CLI mode `schobel_zhu`, fixture
 smile slopes down, as Heston's does, and on the skewed market it fits no
 better than Heston. See [SCHOBEL_ZHU.md](SCHOBEL_ZHU.md); its recovery test is
 in `test/test_vix_models.f90`.
+
+## Quintic OU
+
+`fit_quintic_spx_vix` fits the quintic OU model (ρ, H, ε, a0, a3, a5, ξ0, ξ∞,
+k_ξ; a1 = 1), in CLI mode `quintic` with fixture
+`vix_joint_skewed_quintic.txt`. VIX prices are Gaussian integrals. SPX prices
+come from conditional Monte Carlo with fixed random numbers, so the fit is much
+slower than the closed-form models. Optional `paths` and `steps_per_year` set
+the Monte Carlo. See [QUINTIC_OU.md](QUINTIC_OU.md); the recovery test is in
+`test/test_quintic_ou.f90`.
 
 ## Verification
 
