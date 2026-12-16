@@ -74,6 +74,9 @@ volatility 0.567 at the money and 0.716 at 1.4F, the shape the market shows
 and the two-factor Bergomi model lacks. Spot VIX is 17.11, against
 100σ0 = 16.26.
 
+To fit the model to index history and get today's state, see
+[PDV_HISTORY.md](PDV_HISTORY.md).
+
 ## Joint SPX + VIX fit
 
 `fit_pdv_spx_vix` and `pdv_spx_vix_residuals` in `qf_vix_joint`:
