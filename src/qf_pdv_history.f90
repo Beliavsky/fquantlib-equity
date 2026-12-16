@@ -1,6 +1,6 @@
 ! Fitting the Guyon-Lekeufack path-dependent volatility model (qf_pdv) to a
 ! history of daily index returns, alone or with implied-volatility indices
-! (VIX1D, VIX9D, VIX, VIX3M, VIX6M).
+! (VIX1D, VIX9D, VIX, VIX3M, VIX6M) and the volatility of VIX (VVIX).
 !
 ! The daily model, one step of dt years (dt = 1/252) per trading day, as in
 ! the paper: sigma_t = clip(beta0 + beta1 R1 + beta2 sqrt(R2)) from the state
@@ -27,6 +27,11 @@
 !               numbers. Implied indices are risk-neutral, so this fit gives
 !               pricing-measure parameters; the variance risk premium shows
 !               up in beta0 and beta2.
+!       with VVIX (model mode): also least squares on log VVIX, the model
+!               value the log-contract volatility of the model's 30-day VIX
+!               over 30 days (pdv_vvix_series, nested Monte Carlo with a
+!               regression for the inner expectation). VVIX pins down the
+!               volatility of volatility, which the VIX levels leave loose.
 ! Coordinates: beta0 = e^{p1}, beta1 = p2, beta2 = e^{p3}, lambda1,1 = e^{p5},
 ! lambda1,0 = lambda1,1 + e^{p4} (the first kernel is the fast one), theta1 =
 ! logistic(p6), and the same for the R2 kernel (p7, p8, p9).
@@ -34,7 +39,7 @@ module qf_pdv_history
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
     use, intrinsic :: iso_fortran_env, only: int64
     use qf_equity, only: dp, qf_ok, qf_invalid, qf_no_convergence
-    use qf_pdv, only: pdv_parameters, pdv_valid
+    use qf_pdv, only: pdv_parameters, pdv_valid, pdv_nbasis, pdv_monomials, pdv_least_squares
     use qf_bfgs, only: bfgs_minimize_fd
     use qf_mc_random, only: counter_pair
     implicit none
@@ -42,8 +47,10 @@ module qf_pdv_history
 
     real(dp), parameter :: log_sqrt_2pi = 0.91893853320467274178_dp
     integer(int64), parameter :: vix_domain = 7611_int64, default_seed = 20240611_int64
+    integer(int64), parameter :: vvix_outer_domain = 7612_int64, vvix_inner_domain = 7613_int64
     integer, parameter, public :: pdv_vix_direct = 1, pdv_vix_model = 2
-    integer, parameter, public :: pdv_default_vix_pairs = 16
+    integer, parameter, public :: pdv_default_vix_pairs = 16, pdv_default_vvix_paths = 512
+    real(dp), parameter, public :: pdv_vvix_days = 30
 
     type, public :: pdv_history_fit_result
         type(pdv_parameters) :: model          ! state: after the last return
@@ -51,10 +58,13 @@ module qf_pdv_history
         real(dp) :: loglik                     ! Gaussian log-likelihood of the fitted days' returns
         real(dp), allocatable :: rmse(:)       ! VIX fits: RMSE of log(model/market) per tenor
         integer, allocatable :: count(:)       ! VIX fits: observations per tenor
+        real(dp) :: vvix_rmse = 0              ! VIX fits with VVIX: RMSE of log(model/market) VVIX
+        integer :: vvix_count = 0              ! VVIX observations fitted
         integer :: iterations = 0, evaluations = 0, status = qf_invalid
     end type pdv_history_fit_result
 
-    public :: pdv_filter, pdv_returns_nll, pdv_vix_series, pdv_fit_returns, pdv_fit_vix, pdv_tenor_steps
+    public :: pdv_filter, pdv_returns_nll, pdv_vix_series, pdv_fit_returns, pdv_fit_vix, pdv_tenor_steps, &
+        pdv_vvix_series
 contains
     ! sigma(t): volatility for return t, from state(:,t), the state before it;
     ! state(:, n+1) is the state after the last return.
@@ -179,6 +189,128 @@ contains
         end subroutine expected_vol
     end subroutine pdv_vix_series
 
+    ! Model VVIX, in volatility points, at the close of each day t (after
+    ! return t): the VIX-style log-contract variance of VIX at a horizon of
+    ! pdv_vvix_days calendar days,
+    !   VVIX^2 T = 2 (log E[VIX_T] - E[log VIX_T]),  T = m dt,
+    ! where VIX_T = 100 sqrt(E[mean sigma^2 over the next m days | state_T])
+    ! (the pdv_vix_model value of a 30-day VIX) and m = pdv_tenor_steps(30).
+    ! From each day's state: outer paths (antithetic pairs) to T, one
+    ! antithetic pair of inner paths from each, and VIX_T^2 by a cross-fitted
+    ! regression of the inner averages on the cubic monomials of the
+    ! standardized state (R1,0, R1,1, sqrt R2,0, sqrt R2,1), as in
+    ! pdv_vix_option_strip: each half's coefficients come from the other half,
+    ! so a path's own inner noise does not enter its VIX. paths (default
+    ! pdv_default_vvix_paths) is rounded down to a multiple of 4, at least
+    ! 4*pdv_nbasis. need (optional) limits the work to the marked days; the
+    ! rest are NaN.
+    subroutine pdv_vvix_series(model, returns, dt, out, need, paths, seed)
+        type(pdv_parameters), intent(in) :: model
+        real(dp), intent(in) :: returns(:), dt
+        real(dp), intent(out) :: out(:)
+        logical, intent(in), optional :: need(:)
+        integer, intent(in), optional :: paths
+        integer(int64), intent(in), optional :: seed
+        real(dp) :: sigma(size(returns)), state(4, size(returns) + 1), d(4), w(2)
+        integer :: t, half, m
+        integer(int64) :: sd
+
+        out = ieee_value(0.0_dp, ieee_quiet_nan)
+        if (.not. pdv_valid(model) .or. .not. (dt > 0) .or. size(out) /= size(returns)) return
+        if (present(need)) then
+            if (size(need) /= size(returns)) return
+        end if
+        half = pdv_default_vvix_paths/4
+        if (present(paths)) half = paths/4
+        sd = default_seed
+        if (present(seed)) sd = seed
+        if (half < pdv_nbasis) return
+        m = pdv_tenor_steps(pdv_vvix_days)
+        call pdv_filter(model, returns, dt, sigma, state)
+        call decays(model, dt, d, w)
+        !$omp parallel do schedule(dynamic, 4)
+        do t = 1, size(returns)
+            if (present(need)) then
+                if (.not. need(t)) cycle
+            end if
+            out(t) = vvix_at(t, state(:, t + 1))
+        end do
+        !$omp end parallel do
+    contains
+        real(dp) function vvix_at(day, s0) result(v)
+            integer, intent(in) :: day
+            real(dp), intent(in) :: s0(4)
+            real(dp), allocatable :: st(:,:), y(:), basis(:,:), vx(:), resid(:)
+            real(dp) :: z(m), zi(m), x(4), acc(2), sg, coef(pdv_nbasis), mu, sdv, floor2, tmat
+            integer :: jj, k, p, i, kk, h, rank, lo(2), hi(2), npaths
+            integer(int64) :: base
+
+            npaths = 4*half
+            allocate(st(4, npaths), y(npaths), basis(npaths, pdv_nbasis), vx(npaths), resid(2*half))
+            base = int(day - 1, int64)*npaths
+            do jj = 1, 2*half
+                call draw(base/2 + jj - 1, vvix_outer_domain, z)
+                do k = 1, 2
+                    p = 2*jj - 2 + k
+                    x = s0
+                    do i = 1, m
+                        call update(x, sig(model, x)*sqrt(dt)*merge(z(i), -z(i), k == 1), d, w, dt)
+                    end do
+                    st(:, p) = x
+                    call draw(base + p - 1, vvix_inner_domain, zi)
+                    do kk = 1, 2
+                        x = st(:, p)
+                        acc(kk) = 0
+                        do i = 1, m
+                            sg = sig(model, x)
+                            acc(kk) = acc(kk) + sg*sg
+                            call update(x, sg*sqrt(dt)*merge(zi(i), -zi(i), kk == 1), d, w, dt)
+                        end do
+                    end do
+                    y(p) = 1.0e4_dp*0.5_dp*(acc(1) + acc(2))/m
+                end do
+            end do
+            ! Regression variables, standardized; one that does not vary is
+            ! dropped (zeroed).
+            st(3:4, :) = sqrt(max(st(3:4, :), 0.0_dp))
+            do k = 1, 4
+                mu = sum(st(k, :))/npaths
+                sdv = sqrt(sum((st(k, :) - mu)**2)/npaths)
+                if (sdv > 1.0e-10_dp*max(abs(mu), 1.0e-10_dp)) then
+                    st(k, :) = (st(k, :) - mu)/sdv
+                else
+                    st(k, :) = 0
+                end if
+            end do
+            do p = 1, npaths
+                call pdv_monomials(st(:, p), basis(p, :))
+            end do
+            lo = [1, 2*half + 1]
+            hi = [2*half, 4*half]
+            floor2 = (100*model%sigma_min)**2
+            do h = 1, 2
+                call pdv_least_squares(basis(lo(3-h):hi(3-h), :), y(lo(3-h):hi(3-h)), coef, rank, resid)
+                vx(lo(h):hi(h)) = sqrt(max(matmul(basis(lo(h):hi(h), :), coef), floor2))
+            end do
+            tmat = m*dt
+            v = 100*sqrt(max(2*(log(sum(vx)/npaths) - sum(log(vx))/npaths)/tmat, 0.0_dp))
+        end function vvix_at
+
+        ! m normals for counter c (paths of m steps, (m+1)/2 counters each).
+        pure subroutine draw(c, domain, zz)
+            integer(int64), intent(in) :: c, domain
+            real(dp), intent(out) :: zz(:)
+            real(dp) :: r
+            integer :: i, hm
+
+            hm = (m + 1)/2
+            do i = 1, hm
+                call counter_pair(c*hm + i - 1, domain, sd, zz(2*i-1), r)
+                if (2*i <= m) zz(2*i) = r
+            end do
+        end subroutine draw
+    end subroutine pdv_vvix_series
+
     ! Quasi-likelihood fit to returns(warmup+1:). The state at day 1 is
     ! start's; sigma_min and sigma_max are start's.
     function pdv_fit_returns(returns, dt, start, warmup, max_iter, gtol) result(out)
@@ -223,19 +355,25 @@ contains
     ! for tenor days(k) (calendar days) at the close of day t, NaN where
     ! missing. Days 1..warmup are left out. weights(k) weights tenor k. mode is
     ! pdv_vix_direct or pdv_vix_model; pairs and seed set the Monte Carlo.
-    function pdv_fit_vix(returns, dt, days, vix, weights, start, warmup, mode, max_iter, gtol, pairs, seed) &
-            result(out)
+    ! vvix (optional, pdv_vix_model only): the VVIX index at the close of
+    ! each day, NaN where missing (or not to be fitted: VVIX costs far more per
+    ! day than the VIX tenors, so a weekly subsample is typical), weighted by
+    ! vvix_weight (default 1) against pdv_vvix_series with vvix_paths paths.
+    function pdv_fit_vix(returns, dt, days, vix, weights, start, warmup, mode, max_iter, gtol, pairs, seed, &
+            vvix, vvix_weight, vvix_paths) result(out)
         real(dp), intent(in) :: returns(:), dt, days(:), vix(:,:), weights(:)
         type(pdv_parameters), intent(in) :: start
         integer, intent(in) :: warmup, mode
         integer, intent(in), optional :: max_iter, pairs
         real(dp), intent(in), optional :: gtol
         integer(int64), intent(in), optional :: seed
+        real(dp), intent(in), optional :: vvix(:), vvix_weight
+        integer, intent(in), optional :: vvix_paths
         type(pdv_history_fit_result) :: out
-        logical :: need(size(returns), size(days)), conv
-        integer :: steps(size(days)), limit, np, nobs, k
+        logical :: need(size(returns), size(days)), conv, need_v(size(returns))
+        integer :: steps(size(days)), limit, np, nobs, k, nvp
         integer(int64) :: sd
-        real(dp) :: p(9), f, tol, model_vix(size(returns), size(days)), e
+        real(dp) :: p(9), f, tol, model_vix(size(returns), size(days)), e, wv, model_vvix(size(returns))
 
         if (.not. pdv_valid(start) .or. warmup < 0 .or. warmup >= size(returns) .or. .not. (dt > 0)) return
         if (size(vix, 1) /= size(returns) .or. size(vix, 2) /= size(days) .or. size(weights) /= size(days)) return
@@ -251,7 +389,20 @@ contains
         do k = 1, size(days)
             if (weights(k) == 0) need(:, k) = .false.
         end do
-        nobs = count(need)
+        need_v = .false.
+        wv = 1
+        if (present(vvix_weight)) wv = vvix_weight
+        nvp = pdv_default_vvix_paths
+        if (present(vvix_paths)) nvp = vvix_paths
+        if (present(vvix)) then
+            if (size(vvix) /= size(returns) .or. mode /= pdv_vix_model .or. .not. (wv >= 0)) return
+            if (nvp < 4*pdv_nbasis) return
+            need_v = ieee_is_finite(vvix)
+            where (need_v) need_v = vvix > 0
+            need_v(:warmup) = .false.
+            if (wv == 0) need_v = .false.
+        end if
+        nobs = count(need) + count(need_v)
         if (nobs < 10) return
         limit = 500
         if (present(max_iter)) limit = max_iter
@@ -273,13 +424,18 @@ contains
             e = sum(log(model_vix(:, k)/vix(:, k))**2, mask=need(:, k))
             out%rmse(k) = sqrt(e/max(out%count(k), 1))
         end do
+        out%vvix_count = count(need_v)
+        if (out%vvix_count > 0) then
+            call pdv_vvix_series(out%model, returns, dt, model_vvix, need_v, nvp, sd)
+            out%vvix_rmse = sqrt(sum(log(model_vvix/vvix)**2, mask=need_v)/out%vvix_count)
+        end if
         out%status = merge(qf_ok, qf_no_convergence, conv)
         out%model = end_state(out%model, returns, dt)
     contains
         subroutine objective(pp, fv)
             real(dp), intent(in) :: pp(:)
             real(dp), intent(out) :: fv
-            real(dp) :: mv(size(returns), size(days))
+            real(dp) :: mv(size(returns), size(days)), vv(size(returns))
             integer :: kk
 
             call pdv_vix_series(from_coordinates(pp, start), returns, dt, steps, mode, mv, need, np, sd)
@@ -287,6 +443,10 @@ contains
             do kk = 1, size(days)
                 fv = fv + weights(kk)*sum(log(mv(:, kk)/vix(:, kk))**2, mask=need(:, kk))
             end do
+            if (any(need_v)) then
+                call pdv_vvix_series(from_coordinates(pp, start), returns, dt, vv, need_v, nvp, sd)
+                fv = fv + wv*sum(log(vv/vvix)**2, mask=need_v)
+            end if
             fv = fv/nobs
             if (.not. ieee_is_finite(fv)) fv = huge(1.0_dp)
         end subroutine objective

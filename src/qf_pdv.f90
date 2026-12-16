@@ -41,7 +41,7 @@ module qf_pdv
     private
 
     integer, parameter, public :: pdv_default_paths = 32768, pdv_default_steps = 1000
-    integer, parameter :: nbasis = 35         ! monomials of degree <= 3 in 4 variables
+    integer, parameter, public :: pdv_nbasis = 35         ! monomials of degree <= 3 in 4 variables
     integer(int64), parameter :: outer_domain = 7511_int64, inner_domain = 7512_int64, spx_domain = 7513_int64
     integer(int64), parameter :: default_seed = 20240611_int64
 
@@ -69,7 +69,8 @@ module qf_pdv
         real(dp) :: dt, sqdt, d(4), w(2)
     end type stepper
 
-    public :: pdv_valid, pdv_sigma, pdv_with_history, pdv_price_strip, pdv_vix_future, pdv_vix_option_strip
+    public :: pdv_valid, pdv_sigma, pdv_with_history, pdv_price_strip, pdv_vix_future, pdv_vix_option_strip, &
+        pdv_monomials, pdv_least_squares
 contains
     pure elemental logical function pdv_valid(m)
         type(pdv_parameters), intent(in) :: m
@@ -231,7 +232,7 @@ contains
                 f2 = max(side(l)*(fwd0*fwd(2*jj) - strike(l)), 0.0_dp)
                 y(jj) = 0.5_dp*(f1 + f2)
             end do
-            call least_squares(a, y, coef, rank, resid)
+            call pdv_least_squares(a, y, coef, rank, resid)
             out(l)%price = df*coef(1)
             out(l)%standard_error = df*sqrt(sum(resid**2)/max(npairs - rank, 1)/npairs)
             out(l)%status = qf_ok
@@ -266,7 +267,7 @@ contains
         integer, intent(in), optional :: paths, steps_per_year
         integer(int64), intent(in), optional :: seed
         real(dp), allocatable :: z(:), zi(:), st(:,:), y(:), u(:,:), basis(:,:), vix(:), resid(:), pay(:)
-        real(dp) :: tau, s(4), s0(4), sig, inc, acc(2), sgn, mu(4), sd4(4), coef(nbasis), df, mean, ssq, f
+        real(dp) :: tau, s(4), s0(4), sig, inc, acc(2), sgn, mu(4), sd4(4), coef(pdv_nbasis), df, mean, ssq, f
         type(stepper) :: co, ci
         integer :: npairs, half, n, ni, jj, k, i, kk, l, sps, rank, p, lo(2), hi(2), h
         integer(int64) :: sd
@@ -329,16 +330,16 @@ contains
                 u(k, :) = 0
             end if
         end do
-        allocate(basis(2*npairs, nbasis), vix(2*npairs))
+        allocate(basis(2*npairs, pdv_nbasis), vix(2*npairs))
         do p = 1, size(y)
-            call monomials(u(:, p), basis(p, :))
+            call pdv_monomials(u(:, p), basis(p, :))
         end do
         ! Cross-fitting: rows lo(h):hi(h) are half h (whole antithetic pairs).
         lo = [1, 2*half + 1]
         hi = [2*half, 4*half]
         allocate(resid(2*half))
         do h = 1, 2
-            call least_squares(basis(lo(3-h):hi(3-h), :), y(lo(3-h):hi(3-h)), coef, rank, resid)
+            call pdv_least_squares(basis(lo(3-h):hi(3-h), :), y(lo(3-h):hi(3-h)), coef, rank, resid)
             vix(lo(h):hi(h)) = sqrt(max(matmul(basis(lo(h):hi(h), :), coef), 0.0_dp))
         end do
         df = exp(-rate*maturity)
@@ -365,9 +366,9 @@ contains
     end subroutine pdv_vix_option_strip
 
     ! All monomials of degree <= 3 in x(1:4), constant first.
-    pure subroutine monomials(x, b)
+    pure subroutine pdv_monomials(x, b)
         real(dp), intent(in) :: x(4)
-        real(dp), intent(out) :: b(nbasis)
+        real(dp), intent(out) :: b(pdv_nbasis)
         integer :: i, j, k, n
 
         b(1) = 1
@@ -390,11 +391,11 @@ contains
                 end do
             end do
         end do
-    end subroutine monomials
+    end subroutine pdv_monomials
 
     ! Least squares a coef ~ y by Gram-Schmidt (two passes per column);
     ! columns that are (numerically) combinations of earlier ones get coef 0.
-    pure subroutine least_squares(a, y, coef, rank, resid)
+    pure subroutine pdv_least_squares(a, y, coef, rank, resid)
         real(dp), intent(in) :: a(:,:), y(:)
         real(dp), intent(out) :: coef(:), resid(:)
         integer, intent(out) :: rank
@@ -438,7 +439,7 @@ contains
             end do
             coef(j) = coef(j)/r(j, j)
         end do
-    end subroutine least_squares
+    end subroutine pdv_least_squares
 
     pure elemental real(dp) function expm1_(x)
         real(dp), intent(in) :: x
