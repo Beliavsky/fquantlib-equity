@@ -54,6 +54,12 @@
 !           are equal is held there. SPX by conditional Monte Carlo, VIX
 !           futures and options by Monte Carlo of (v_T, v'_T), VIX^2 being
 !           linear in them.
+!   Cont-Kokholm: forward variances driven by a Levy process, the index a
+!           Levy process run at their clock (qf_cont_kokholm), eleven
+!           parameters (xi0, xi_inf, xi_kappa, sigma_z, k, lambda_j, eta_j,
+!           rho, lambda_s, mu_s, delta_s), held as for DMR. VIX futures and
+!           options in closed form (COS); SPX by Monte Carlo over the
+!           variance driver with Merton prices per path.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -85,12 +91,14 @@ module qf_vix_joint
         lrh_vix_future, lrh_vix_option_strip
     use qf_rbergomi, only: rbergomi_parameters, rbergomi_result, rbergomi_price_strip, rbergomi_vix_result, &
         rbergomi_vix_future, rbergomi_vix_option_strip, rbergomi_valid, rbergomi_default_paths, rbergomi_default_steps
+    use qf_cont_kokholm, only: ck_parameters, ck_result, ck_price_strip, ck_vix_result, ck_vix_future, &
+        ck_vix_option_strip, ck_valid, ck_default_paths
     use qf_dmr, only: dmr_parameters, dmr_result, dmr_price_strip, dmr_vix_result, dmr_vix_future, &
         dmr_vix_option_strip, dmr_valid, dmr_default_paths, dmr_default_steps
     implicit none
     private
     integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
-        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11, dmr_kind = 12
+        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11, dmr_kind = 12, ck_kind = 13
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -154,6 +162,15 @@ module qf_vix_joint
     public :: fit_rbergomi_spx_vix, rbergomi_spx_vix_residuals
     public :: fit_lrh_spx_vix, lrh_spx_vix_residuals
     public :: fit_dmr_spx_vix, dmr_spx_vix_residuals
+    public :: fit_ck_spx_vix, ck_spx_vix_residuals
+
+    type, public :: ck_joint_fit_result
+        type(ck_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+        real(dp) :: reference_intensity      ! of the variance jumps in the SPX Monte Carlo
+    end type ck_joint_fit_result
 
     type, public :: dmr_joint_fit_result
         type(dmr_parameters) :: model
@@ -393,6 +410,63 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_bergomi2f_spx_vix
+
+    ! Cont-Kokholm, eleven parameters (xi0, xi_inf, xi_kappa, sigma_z, k,
+    ! lambda_j, eta_j, rho, lambda_s, mu_s, delta_s). A parameter with lower =
+    ! upper is held there; positive parameters move on a log scale. paths
+    ! sets the SPX Monte Carlo (default ck_default_paths). Its variance jumps
+    ! are drawn at a fixed reference intensity, start's lambda_j (or the
+    ! geometric mean of its bounds when that is 0), and reweighted, so the
+    ! residuals are smooth in every parameter.
+    function fit_ck_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(ck_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths
+        type(ck_joint_fit_result) :: out
+        real(dp) :: lo(11), hi(11), st(11), nan, blocks(3), fixed(23)
+        real(dp), allocatable :: x(:)
+        logical :: free(11)
+        integer :: limit, mc(2), nf
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = ck_joint_fit_result(ck_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), &
+            nan, nan, nan, nan, qf_invalid, 0, 0, 0, .false., nan)
+        lo = ck_vector(lower)
+        hi = ck_vector(upper)
+        st = ck_vector(start)
+        if (.not. all(ieee_is_finite([lo, hi, st]))) return
+        if (any(hi < lo) .or. lo(1) <= 0 .or. lo(2) <= 0 .or. lo(3) < 0 .or. lo(4) < 0 .or. lo(5) <= 0 .or. &
+            lo(6) < 0 .or. lo(7) < 0 .or. hi(7) >= 0.99_dp .or. lo(8) < -1 .or. hi(8) > 1 .or. lo(9) < 0 .or. &
+            lo(11) < 0) return
+        free = lo < hi
+        nf = count(free)
+        if (nf == 0) return
+        where (.not. free) st = lo
+        if (.not. ck_valid(ck_model(st))) return
+        out%reference_intensity = st(6)
+        if (.not. (out%reference_intensity > 0)) out%reference_intensity = sqrt(max(lo(6), 0.01_dp)*max(hi(6), &
+            0.01_dp))
+        fixed(1:11) = merge(0.0_dp, 1.0_dp, free)
+        fixed(12:22) = st
+        fixed(23) = out%reference_intensity
+        mc = [ck_default_paths, 1]
+        if (present(paths)) mc(1) = paths
+        if (mc(1) < 2) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        allocate(x(nf))
+        call fit_core(ck_kind, spx, futures_maturity, futures_price, vix, pack(st, free), pack(lo, free), &
+            pack(hi, free), weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, &
+            out%evaluations, out%at_bound, mc, fixed)
+        if (out%status == qf_invalid) return
+        out%model = ck_model(unpack(x, free, st))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_ck_spx_vix
 
     ! Gatheral's DMR model, twelve parameters (v0, vp0, kappa1, kappa2, theta,
     ! eta1, eta2, alpha, beta, rho1, rho2, rho12). A parameter with lower =
@@ -922,7 +996,7 @@ contains
         if (kind == qrh_kind) logscale([3, 5, 7]) = lo([3, 5, 7]) > 0
         if (kind == rbergomi_kind) logscale(3:6) = lo(3:6) > 0
         if (kind == lrh_kind) logscale(3:6) = lo(3:6) > 0
-        if (kind == dmr_kind) logscale = lo > 0
+        if (kind == dmr_kind .or. kind == ck_kind) logscale = lo > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -1217,6 +1291,30 @@ contains
             weights, res, block_rmse, ok, mc=mc)
     end subroutine dmr_spx_vix_residuals
 
+    ! Residuals for a Cont-Kokholm model; paths and reference_intensity (of
+    ! the variance jumps, default lambda_j) as in ck_price_strip.
+    pure subroutine ck_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, reference_intensity)
+        type(ck_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths
+        real(dp), intent(in), optional :: reference_intensity
+        integer :: mc(2)
+        real(dp) :: ones(11), lref
+
+        mc = [ck_default_paths, 1]
+        if (present(paths)) mc(1) = paths
+        lref = model%lambda_j
+        if (present(reference_intensity)) lref = reference_intensity
+        ones = 1
+        call block_residuals(ck_kind, [ones, ck_vector(model), lref], spx, futures_maturity, futures_price, vix, &
+            weights, res, block_rmse, ok, mc=mc)
+    end subroutine ck_spx_vix_residuals
+
     ! Residuals for a PDV model (its full state); Monte Carlo settings as
     ! fit_pdv_spx_vix.
     pure subroutine pdv_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
@@ -1392,6 +1490,8 @@ contains
         type(rbergomi_parameters) :: gm
         type(lrh_parameters) :: lm
         type(dmr_parameters) :: dm
+        type(ck_parameters) :: km
+        real(dp) :: kref
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -1461,6 +1561,15 @@ contains
             dm = dmr_model(dmr_full(theta))
             if (.not. dmr_valid(dm)) return
             mcs = [dmr_default_paths, dmr_default_steps]
+        end if
+        if (kind == ck_kind) then
+            ! The free values, a mask of held parameters, the eleven full
+            ! values and the reference jump intensity: see ck_full.
+            if (size(theta) < 23 .or. size(theta) > 34) return
+            km = ck_model(ck_full(theta))
+            if (.not. ck_valid(km)) return
+            kref = theta(size(theta))
+            mcs = [ck_default_paths, 1]
         end if
         if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
@@ -1588,6 +1697,7 @@ contains
             type(rbergomi_result) :: gv(size(p))
             type(lrh_result) :: lv(size(p))
             type(dmr_result) :: dv(size(p))
+            type(ck_result) :: kv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1609,6 +1719,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == ck_kind) then
+                call ck_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, km, kv, &
+                    mcs(1), reference_intensity=kref)
+                success = all(kv%status == qf_ok)
+                p = kv%price
             else if (kind == dmr_kind) then
                 call dmr_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, dm, dv, &
                     mcs(1), mcs(2))
@@ -1672,6 +1787,7 @@ contains
             type(rbergomi_vix_result) :: gf
             type(lrh_vix_result) :: lf
             type(dmr_vix_result) :: df
+            type(ck_vix_result) :: kf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1685,6 +1801,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == ck_kind) then
+                kf = ck_vix_future(km, t)
+                success = kf%status == qf_ok
+                value = kf%future
             else if (kind == dmr_kind) then
                 df = dmr_vix_future(dm, t, paths=mcs(1), steps_per_year=mcs(2))
                 success = df%status == qf_ok
@@ -1740,6 +1860,7 @@ contains
             type(rbergomi_vix_result) :: go(size(p))
             type(lrh_vix_result) :: lw(size(p))
             type(dmr_vix_result) :: dw(size(p))
+            type(ck_vix_result) :: kw(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1759,6 +1880,12 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == ck_kind) then
+                call ck_vix_option_strip(s%side, km, s%strike, s%maturity, s%rate, kw)
+                success = all(kw%status == qf_ok)
+                p = kw%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = kw(1)%future
             else if (kind == dmr_kind) then
                 call dmr_vix_option_strip(s%side, dm, s%strike, s%maturity, s%rate, dw, paths=mcs(1), &
                     steps_per_year=mcs(2))
@@ -1931,6 +2058,38 @@ contains
 
         dmr_model = dmr_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(11), x(12))
     end function dmr_model
+
+    pure function ck_vector(p) result(x)
+        type(ck_parameters), intent(in) :: p
+        real(dp) :: x(11)
+
+        x = [p%xi0, p%xi_inf, p%xi_kappa, p%sigma_z, p%k, p%lambda_j, p%eta_j, p%rho, p%lambda_s, p%mu_s, p%delta_s]
+    end function ck_vector
+
+    pure type(ck_parameters) function ck_model(x)
+        real(dp), intent(in) :: x(:)
+
+        ck_model = ck_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(11))
+    end function ck_model
+
+    ! [free values, mask(11), values(11), reference intensity] to the eleven
+    ! parameters, as dmr_full.
+    pure function ck_full(theta) result(x)
+        real(dp), intent(in) :: theta(:)
+        real(dp) :: x(11)
+        integer :: nf, i, j
+
+        nf = size(theta) - 23
+        j = 0
+        do i = 1, 11
+            if (theta(nf + i) > 0.5_dp .or. j >= nf) then
+                x(i) = theta(nf + 11 + i)
+            else
+                j = j + 1
+                x(i) = theta(j)
+            end if
+        end do
+    end function ck_full
 
     ! [free values, mask(12), values(12)] to the twelve parameters: where
     ! mask is 1 the value is held, elsewhere the next free value is used.

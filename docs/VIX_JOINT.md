@@ -333,6 +333,16 @@ linear in (v_T, v′_T), so VIX futures and options come from a Monte Carlo of
 the two variances to expiry. SPX prices come from conditional Monte Carlo.
 See [DMR.md](DMR.md); the recovery test is in `test/test_dmr.f90`.
 
+## Cont–Kokholm
+
+`fit_ck_spx_vix` fits the Cont–Kokholm model (ξ0, ξ∞, k_ξ, σ_z, k, λ_j, η_j,
+ρ, λ_s, μ_s, δ_s), in CLI mode `ck` with fixture `vix_joint_skewed_ck.txt`.
+Parameters with equal bounds are held. VIX futures and options are closed
+form (COS). SPX prices come from Monte Carlo over the variance driver, with a
+Poisson series of Black–Scholes prices per path. See
+[CONT_KOKHOLM.md](CONT_KOKHOLM.md); the recovery test is in
+`test/test_cont_kokholm.f90`.
+
 ## Verification
 
 `test/test_vix_joint.f90` checks:
