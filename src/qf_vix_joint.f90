@@ -48,6 +48,12 @@
 !           lift (qf_lifted_heston), six parameters (rho, H, nu, lambda,
 !           theta, v0): SPX, VIX futures and VIX options all by Fourier
 !           methods, so the fit is deterministic.
+!   DMR:    Gatheral's double-mean-reverting model (qf_dmr), twelve
+!           parameters (v0, vp0, kappa1, kappa2, theta, eta1, eta2, alpha,
+!           beta, rho1, rho2, rho12); a parameter whose lower and upper bounds
+!           are equal is held there. SPX by conditional Monte Carlo, VIX
+!           futures and options by Monte Carlo of (v_T, v'_T), VIX^2 being
+!           linear in them.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -79,10 +85,12 @@ module qf_vix_joint
         lrh_vix_future, lrh_vix_option_strip
     use qf_rbergomi, only: rbergomi_parameters, rbergomi_result, rbergomi_price_strip, rbergomi_vix_result, &
         rbergomi_vix_future, rbergomi_vix_option_strip, rbergomi_valid, rbergomi_default_paths, rbergomi_default_steps
+    use qf_dmr, only: dmr_parameters, dmr_result, dmr_price_strip, dmr_vix_result, dmr_vix_future, &
+        dmr_vix_option_strip, dmr_valid, dmr_default_paths, dmr_default_steps
     implicit none
     private
     integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
-        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11
+        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11, dmr_kind = 12
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -145,6 +153,14 @@ module qf_vix_joint
     public :: fit_qrh_spx_vix, qrh_spx_vix_residuals
     public :: fit_rbergomi_spx_vix, rbergomi_spx_vix_residuals
     public :: fit_lrh_spx_vix, lrh_spx_vix_residuals
+    public :: fit_dmr_spx_vix, dmr_spx_vix_residuals
+
+    type, public :: dmr_joint_fit_result
+        type(dmr_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type dmr_joint_fit_result
 
     type, public :: lrh_joint_fit_result
         type(lrh_parameters) :: model
@@ -377,6 +393,58 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_bergomi2f_spx_vix
+
+    ! Gatheral's DMR model, twelve parameters (v0, vp0, kappa1, kappa2, theta,
+    ! eta1, eta2, alpha, beta, rho1, rho2, rho12). A parameter with lower =
+    ! upper is held at that value and the others are fitted; positive
+    ! parameters move on a log scale. paths and steps_per_year set both Monte
+    ! Carlos (defaults dmr_default_paths, dmr_default_steps); their random
+    ! numbers are fixed, so the residuals are smooth in the parameters.
+    function fit_dmr_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths, steps_per_year) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(dmr_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths, steps_per_year
+        type(dmr_joint_fit_result) :: out
+        real(dp) :: lo(12), hi(12), st(12), nan, blocks(3), fixed(24)
+        real(dp), allocatable :: x(:)
+        logical :: free(12)
+        integer :: limit, mc(2), nf
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = dmr_joint_fit_result(dmr_parameters(nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan), &
+            nan, nan, nan, nan, qf_invalid, 0, 0, 0, .false.)
+        lo = dmr_vector(lower)
+        hi = dmr_vector(upper)
+        st = dmr_vector(start)
+        if (.not. all(ieee_is_finite([lo, hi, st]))) return
+        if (any(hi < lo) .or. any(lo([1, 2, 3, 4, 5]) <= 0) .or. any(lo(6:7) < 0) .or. any(lo(8:9) < 0.5_dp) .or. &
+            any(hi(8:9) > 1) .or. any(lo(10:12) < -1) .or. any(hi(10:12) > 1)) return
+        free = lo < hi
+        nf = count(free)
+        if (nf == 0) return
+        where (.not. free) st = lo
+        if (.not. dmr_valid(dmr_model(st))) return
+        fixed(1:12) = merge(0.0_dp, 1.0_dp, free)
+        fixed(13:24) = st
+        mc = [dmr_default_paths, dmr_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        if (mc(1) < 2 .or. mc(2) < 1) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        allocate(x(nf))
+        call fit_core(dmr_kind, spx, futures_maturity, futures_price, vix, pack(st, free), pack(lo, free), &
+            pack(hi, free), weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, &
+            out%evaluations, out%at_bound, mc, fixed)
+        if (out%status == qf_invalid) return
+        out%model = dmr_model(unpack(x, free, st))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_dmr_spx_vix
 
     ! Quadratic rough Heston, seven parameters (rho, alpha, lambda, theta, a,
     ! b, c), with start's z0 and number of factors held: shifting z0, b and
@@ -854,6 +922,7 @@ contains
         if (kind == qrh_kind) logscale([3, 5, 7]) = lo([3, 5, 7]) > 0
         if (kind == rbergomi_kind) logscale(3:6) = lo(3:6) > 0
         if (kind == lrh_kind) logscale(3:6) = lo(3:6) > 0
+        if (kind == dmr_kind) logscale = lo > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -1127,6 +1196,27 @@ contains
             weights, res, block_rmse, ok, mc=mc)
     end subroutine bergomi2f_spx_vix_residuals
 
+    ! Residuals for a DMR model; Monte Carlo settings as fit_dmr_spx_vix.
+    pure subroutine dmr_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok, paths, steps_per_year)
+        type(dmr_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+        integer, intent(in), optional :: paths, steps_per_year
+        integer :: mc(2)
+        real(dp) :: ones(12)
+
+        mc = [dmr_default_paths, dmr_default_steps]
+        if (present(paths)) mc(1) = paths
+        if (present(steps_per_year)) mc(2) = steps_per_year
+        ones = 1
+        call block_residuals(dmr_kind, [ones, dmr_vector(model)], spx, futures_maturity, futures_price, vix, &
+            weights, res, block_rmse, ok, mc=mc)
+    end subroutine dmr_spx_vix_residuals
+
     ! Residuals for a PDV model (its full state); Monte Carlo settings as
     ! fit_pdv_spx_vix.
     pure subroutine pdv_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
@@ -1301,6 +1391,7 @@ contains
         type(qrh_parameters) :: rm
         type(rbergomi_parameters) :: gm
         type(lrh_parameters) :: lm
+        type(dmr_parameters) :: dm
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -1362,6 +1453,14 @@ contains
             if (size(theta) /= 7) return
             lm = lrh_model(theta)
             if (.not. lrh_valid(lm)) return
+        end if
+        if (kind == dmr_kind) then
+            ! The free values, then a mask of held parameters (1 held) and the
+            ! twelve full values: see dmr_full.
+            if (size(theta) < 24 .or. size(theta) > 36) return
+            dm = dmr_model(dmr_full(theta))
+            if (.not. dmr_valid(dm)) return
+            mcs = [dmr_default_paths, dmr_default_steps]
         end if
         if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
@@ -1488,6 +1587,7 @@ contains
             type(qrh_result) :: rv(size(p))
             type(rbergomi_result) :: gv(size(p))
             type(lrh_result) :: lv(size(p))
+            type(dmr_result) :: dv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1509,6 +1609,11 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == dmr_kind) then
+                call dmr_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, dm, dv, &
+                    mcs(1), mcs(2))
+                success = all(dv%status == qf_ok)
+                p = dv%price
             else if (kind == lrh_kind) then
                 call lrh_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, lm, lv)
                 success = all(lv%status == qf_ok)
@@ -1566,6 +1671,7 @@ contains
             type(qrh_vix_result) :: rf
             type(rbergomi_vix_result) :: gf
             type(lrh_vix_result) :: lf
+            type(dmr_vix_result) :: df
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1579,6 +1685,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == dmr_kind) then
+                df = dmr_vix_future(dm, t, paths=mcs(1), steps_per_year=mcs(2))
+                success = df%status == qf_ok
+                value = df%future
             else if (kind == lrh_kind) then
                 lf = lrh_vix_future(lm, t)
                 success = lf%status == qf_ok
@@ -1629,6 +1739,7 @@ contains
             type(qrh_vix_result) :: ro(size(p))
             type(rbergomi_vix_result) :: go(size(p))
             type(lrh_vix_result) :: lw(size(p))
+            type(dmr_vix_result) :: dw(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1648,6 +1759,13 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == dmr_kind) then
+                call dmr_vix_option_strip(s%side, dm, s%strike, s%maturity, s%rate, dw, paths=mcs(1), &
+                    steps_per_year=mcs(2))
+                success = all(dw%status == qf_ok)
+                p = dw%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = dw(1)%future
             else if (kind == lrh_kind) then
                 call lrh_vix_option_strip(s%side, lm, s%strike, s%maturity, s%rate, lw)
                 success = all(lw%status == qf_ok)
@@ -1800,6 +1918,38 @@ contains
                 x(14), x(15))
         end if
     end function pdv_model
+
+    pure function dmr_vector(p) result(x)
+        type(dmr_parameters), intent(in) :: p
+        real(dp) :: x(12)
+
+        x = [p%v0, p%vp0, p%kappa1, p%kappa2, p%theta, p%eta1, p%eta2, p%alpha, p%beta, p%rho1, p%rho2, p%rho12]
+    end function dmr_vector
+
+    pure type(dmr_parameters) function dmr_model(x)
+        real(dp), intent(in) :: x(:)
+
+        dmr_model = dmr_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(11), x(12))
+    end function dmr_model
+
+    ! [free values, mask(12), values(12)] to the twelve parameters: where
+    ! mask is 1 the value is held, elsewhere the next free value is used.
+    pure function dmr_full(theta) result(x)
+        real(dp), intent(in) :: theta(:)
+        real(dp) :: x(12)
+        integer :: nf, i, j
+
+        nf = size(theta) - 24
+        j = 0
+        do i = 1, 12
+            if (theta(nf + i) > 0.5_dp .or. j >= nf) then
+                x(i) = theta(nf + 12 + i)
+            else
+                j = j + 1
+                x(i) = theta(j)
+            end if
+        end do
+    end function dmr_full
 
     ! rho H nu lambda theta v0, then the number of factors.
     pure function lrh_vector(p) result(x)

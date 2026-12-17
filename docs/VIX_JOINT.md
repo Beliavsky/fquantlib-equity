@@ -324,6 +324,15 @@ fixture `vix_joint_skewed_pdv.txt`.
 
 See [PDV.md](PDV.md); the recovery test is in `test/test_pdv.f90`.
 
+## Double-mean-reverting model (DMR)
+
+`fit_dmr_spx_vix` fits Gatheral's DMR model (v0, v′0, κ1, κ2, θ, η1, η2, α,
+β, ρ1, ρ2, ρ12), in CLI mode `dmr` with fixture `vix_joint_skewed_dmr.txt`.
+A parameter whose lower and upper bounds are equal is held fixed. VIX² is
+linear in (v_T, v′_T), so VIX futures and options come from a Monte Carlo of
+the two variances to expiry. SPX prices come from conditional Monte Carlo.
+See [DMR.md](DMR.md); the recovery test is in `test/test_dmr.f90`.
+
 ## Verification
 
 `test/test_vix_joint.f90` checks:
