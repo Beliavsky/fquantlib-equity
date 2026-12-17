@@ -44,6 +44,10 @@
 !           parameters (rho, H, eta, xi0, xi_inf, xi_kappa): SPX by
 !           conditional Monte Carlo, VIX from exact samples of the factors and
 !           a closed form for VIX^2 given them.
+!   Lifted rough Heston: the rough Heston model as a multi-factor affine
+!           lift (qf_lifted_heston), six parameters (rho, H, nu, lambda,
+!           theta, v0): SPX, VIX futures and VIX options all by Fourier
+!           methods, so the fit is deterministic.
 ! All use the same bounded Levenberg-Marquardt.
 module qf_vix_joint
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
@@ -71,12 +75,14 @@ module qf_vix_joint
         pdv_vix_option_strip, pdv_valid, pdv_default_paths, pdv_default_steps
     use qf_qrheston, only: qrh_parameters, qrh_result, qrh_price_strip, qrh_vix_result, qrh_vix_future, &
         qrh_vix_option_strip, qrh_valid, qrh_default_paths, qrh_default_steps
+    use qf_lifted_heston, only: lrh_parameters, lrh_result, lrh_vix_result, lrh_valid, lrh_price_strip, &
+        lrh_vix_future, lrh_vix_option_strip
     use qf_rbergomi, only: rbergomi_parameters, rbergomi_result, rbergomi_price_strip, rbergomi_vix_result, &
         rbergomi_vix_future, rbergomi_vix_option_strip, rbergomi_valid, rbergomi_default_paths, rbergomi_default_steps
     implicit none
     private
     integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
-        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10
+        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -138,6 +144,14 @@ module qf_vix_joint
     public :: fit_pdv_spx_vix, pdv_spx_vix_residuals
     public :: fit_qrh_spx_vix, qrh_spx_vix_residuals
     public :: fit_rbergomi_spx_vix, rbergomi_spx_vix_residuals
+    public :: fit_lrh_spx_vix, lrh_spx_vix_residuals
+
+    type, public :: lrh_joint_fit_result
+        type(lrh_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type lrh_joint_fit_result
 
     type, public :: rbergomi_joint_fit_result
         type(rbergomi_parameters) :: model
@@ -452,6 +466,44 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_rbergomi_spx_vix
+
+    ! Lifted rough Heston, six parameters (rho, H, nu, lambda, theta, v0), with
+    ! start's number of factors (one, the Heston model, if H = 1/2). nu,
+    ! lambda, theta and v0 move on a log scale when their lower bounds are
+    ! positive. No Monte Carlo.
+    function fit_lrh_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(lrh_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations
+        type(lrh_joint_fit_result) :: out
+        real(dp) :: lo(7), hi(7), x(7), x0(7), nan, blocks(3)
+        integer :: limit
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = lrh_joint_fit_result(lrh_parameters(nan, nan, nan, nan, nan, nan, start%factors), nan, nan, nan, &
+            nan, qf_invalid, 0, 0, 0, .false.)
+        lo = lrh_vector(lower)
+        hi = lrh_vector(upper)
+        x0 = lrh_vector(start)
+        if (.not. all(ieee_is_finite([lo, hi]))) return
+        if (lo(1) < -1 .or. hi(1) > 1 .or. lo(2) <= 0 .or. hi(2) > 0.5_dp .or. lo(3) <= 0 .or. lo(4) < 0 .or. &
+            lo(5) < 0 .or. lo(6) <= 0 .or. any(hi(1:6) < lo(1:6))) return
+        if (.not. lrh_valid(start)) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        call fit_core(lrh_kind, spx, futures_maturity, futures_price, vix, x0(1:6), lo(1:6), hi(1:6), &
+            weights, limit, x(1:6), out%rmse, blocks, out%status, out%iterations, out%rank, out%evaluations, &
+            out%at_bound, fixed=x0(7:7))
+        if (out%status == qf_invalid) return
+        x(7) = x0(7)
+        out%model = lrh_model(x)
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_lrh_spx_vix
 
     ! Guyon-Lekeufack PDV. start, lower and upper give beta0, beta1, beta2, the
     ! kernels, and the time-0 state: without state, the fit has eleven
@@ -801,6 +853,7 @@ contains
         end if
         if (kind == qrh_kind) logscale([3, 5, 7]) = lo([3, 5, 7]) > 0
         if (kind == rbergomi_kind) logscale(3:6) = lo(3:6) > 0
+        if (kind == lrh_kind) logscale(3:6) = lo(3:6) > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -1143,6 +1196,20 @@ contains
             weights, res, block_rmse, ok, mc=mc)
     end subroutine rbergomi_spx_vix_residuals
 
+    ! Residuals for a lifted rough Heston model.
+    pure subroutine lrh_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok)
+        type(lrh_parameters), intent(in) :: model
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        real(dp), intent(out) :: res(:), block_rmse(3)
+        logical, intent(out) :: ok
+
+        call block_residuals(lrh_kind, lrh_vector(model), spx, futures_maturity, futures_price, vix, weights, res, &
+            block_rmse, ok)
+    end subroutine lrh_spx_vix_residuals
+
     pure subroutine quintic_spx_vix_residuals(model, spx, futures_maturity, futures_price, vix, weights, res, &
             block_rmse, ok, paths, steps_per_year)
         type(quintic_parameters), intent(in) :: model
@@ -1233,6 +1300,7 @@ contains
         type(pdv_parameters) :: pm
         type(qrh_parameters) :: rm
         type(rbergomi_parameters) :: gm
+        type(lrh_parameters) :: lm
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
         real(dp) :: ss(3), e, fut
@@ -1288,6 +1356,12 @@ contains
             gm = rbergomi_model(theta)
             if (.not. rbergomi_valid(gm)) return
             mcs = [rbergomi_default_paths, rbergomi_default_steps]
+        end if
+        if (kind == lrh_kind) then
+            ! Seven values: the six and the number of factors.
+            if (size(theta) /= 7) return
+            lm = lrh_model(theta)
+            if (.not. lrh_valid(lm)) return
         end if
         if (present(mc)) mcs = mc
         if (kind == svvj_kind) then
@@ -1413,6 +1487,7 @@ contains
             type(pdv_result) :: pv(size(p))
             type(qrh_result) :: rv(size(p))
             type(rbergomi_result) :: gv(size(p))
+            type(lrh_result) :: lv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1434,6 +1509,10 @@ contains
                     fv, calls, 1.0e-9_dp)
                 success = all(fv%status == qf_ok)
                 p = fv%price
+            else if (kind == lrh_kind) then
+                call lrh_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, lm, lv)
+                success = all(lv%status == qf_ok)
+                p = lv%price
             else if (kind == rbergomi_kind) then
                 call rbergomi_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, gm, gv, &
                     mcs(1), mcs(2))
@@ -1486,6 +1565,7 @@ contains
             type(pdv_vix_result) :: pf
             type(qrh_vix_result) :: rf
             type(rbergomi_vix_result) :: gf
+            type(lrh_vix_result) :: lf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1499,6 +1579,10 @@ contains
                 ff = four_two_vix_future(fm, t)
                 success = ff%status == qf_ok
                 value = ff%price
+            else if (kind == lrh_kind) then
+                lf = lrh_vix_future(lm, t)
+                success = lf%status == qf_ok
+                value = lf%future
             else if (kind == rbergomi_kind) then
                 gf = rbergomi_vix_future(gm, t, paths=mcs(1))
                 success = gf%status == qf_ok
@@ -1544,6 +1628,7 @@ contains
             type(pdv_vix_result) :: po(size(p))
             type(qrh_vix_result) :: ro(size(p))
             type(rbergomi_vix_result) :: go(size(p))
+            type(lrh_vix_result) :: lw(size(p))
 
             if (kind == heston_kind) then
                 call heston_vix_option_strip(s%side, hm, s%strike, s%maturity, s%rate, ho)
@@ -1563,6 +1648,13 @@ contains
                 p = fo%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = fo(1)%futures
+            else if (kind == lrh_kind) then
+                call lrh_vix_option_strip(s%side, lm, s%strike, s%maturity, s%rate, lw)
+                success = all(lw%status == qf_ok)
+                p = lw%price
+                ! Futures come from lrh_vix_future (Laplace, cheap and more
+                ! accurate than the strip's COS future), not from the strip.
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
             else if (kind == rbergomi_kind) then
                 call rbergomi_vix_option_strip(s%side, gm, s%strike, s%maturity, s%rate, go, paths=mcs(1))
                 success = all(go%status == qf_ok)
@@ -1708,6 +1800,20 @@ contains
                 x(14), x(15))
         end if
     end function pdv_model
+
+    ! rho H nu lambda theta v0, then the number of factors.
+    pure function lrh_vector(p) result(x)
+        type(lrh_parameters), intent(in) :: p
+        real(dp) :: x(7)
+
+        x = [p%rho, p%h, p%nu, p%lambda, p%theta, p%v0, real(p%factors, dp)]
+    end function lrh_vector
+
+    pure type(lrh_parameters) function lrh_model(x)
+        real(dp), intent(in) :: x(:)
+
+        lrh_model = lrh_parameters(x(1), x(2), x(3), x(4), x(5), x(6), nint(x(7)))
+    end function lrh_model
 
     ! rho H eta xi0 xi_inf xi_kappa, then the number of factors.
     pure function rbergomi_vector(p) result(x)
