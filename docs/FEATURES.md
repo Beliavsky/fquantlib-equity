@@ -40,6 +40,8 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [VIX options](VIX_OPTIONS.md) quote and fit VIX smiles on the VIX future: Black-76 implied volatility, Heston on the future with positive spot-vol correlation, and SABR.
 
+- [VIX futures history](VIX_FUTURES_HISTORY.md) studies 2013–2025 daily Cboe VIX futures (a 40,086-row panel): volatility by time to expiry (close-to-close and Parkinson), one- and two-factor mean-reversion fits, VVIX against realized futures volatility, and daily Heston fits of the futures curve.
+
 - [Model-free SPX / VIX consistency](VIX_CONSISTENCY.md) checks whether SPX options, a VIX future and VIX options agree before any fit: the Jensen bound, the convexity gap between the SPX-implied and the option-implied Var(VIX_T), parity, static arbitrage in the VIX strip, and VVIX by the Cboe method, for market quotes and for a fitted model.
 
 - [Model-free VIX bounds and joint SPX/VIX arbitrage](VIX_BOUNDS.md) bound the VIX future from two SPX smiles by linear programming (Guyon, Menegaux and Nutz), and measure in volatility points how far VIX options must move to be consistent with them, with a sparse revised-simplex solver.
