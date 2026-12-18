@@ -1,0 +1,40 @@
+# Example input for vxx_options. The futures curve, VXX price and model are
+# illustrative, not market data: no VIX or VXX option prices are given, so
+# the model below is used as is (no calibration) and VXX options are priced.
+# Add lines "vix C|P expiry strike price", and "lower"/"upper" bounds, to
+# calibrate to VIX options; add a price to a "vxx" option line to compare.
+valuation 2026-12-17
+rate 0.04
+vxx 30.00
+carry 0.0089
+# CFE/NYSE holidays in 2027
+holiday 2027-01-01
+holiday 2027-01-18
+holiday 2027-02-15
+holiday 2027-03-26
+holiday 2027-05-31
+holiday 2027-06-18
+holiday 2027-07-05
+holiday 2027-09-06
+# monthly VIX futures
+future 2027-01-20 16.50
+future 2027-02-17 17.60
+future 2027-03-17 18.40
+future 2027-04-21 19.00
+future 2027-05-19 19.50
+future 2027-06-16 19.80
+future 2027-07-21 20.10
+future 2027-08-18 20.30
+#     c   kappa1 kappa2 sigma1 sigma2 alpha1 beta1 alpha2 beta2 lambda
+start 6.0 8.0    0.8    1.6    0.5    6.0    1.5   0.0    0.0   0.3
+# VXX options (American)
+vxx P 2027-01-15 26
+vxx P 2027-01-15 30
+vxx C 2027-01-15 30
+vxx C 2027-01-15 36
+vxx C 2027-01-15 45
+vxx P 2027-03-19 24
+vxx P 2027-03-19 30
+vxx C 2027-03-19 30
+vxx C 2027-03-19 40
+vxx C 2027-03-19 55
