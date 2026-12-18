@@ -4,10 +4,14 @@
 !   dv   = kappa1 (v' - v) dt + eta1 v^alpha dW1,
 !   dv'  = kappa2 (theta - v') dt + eta2 v'^beta dW2,
 ! with d<Z, W1> = rho1 dt, d<Z, W2> = rho2 dt, d<W1, W2> = rho12 dt and
-! alpha, beta in [1/2, 1]. v reverts fast to a level v' that itself reverts
-! slowly to theta. alpha = beta = 1/2 is a double Heston-type square-root
-! model; alpha = beta = 1 is double lognormal, Gatheral's choice for the
-! upward VIX smile.
+! alpha, beta in [1/2, 3/2]. v reverts fast to a level v' that itself
+! reverts slowly to theta. alpha = beta = 1/2 is a double Heston-type
+! square-root model; alpha = beta = 1 is double lognormal, Gatheral's choice
+! for the upward VIX smile (with eta2 = 0 and v'0 = theta, the mean-reverting
+! lognormal "GARCH diffusion" variance of Hull-White type); alpha up to 3/2
+! makes the volatility of log v rise with v, as 3/2-type models do. Gatheral
+! took [1/2, 1]; the wider range lets a fit choose the elasticity, which on
+! VIX history is about 1.2 (qf_cev_elasticity).
 !
 ! VIX: the drifts are linear, so E_T[v_{T+s}] is linear in (v_T, v'_T) for
 ! any alpha and beta, and
@@ -82,8 +86,8 @@ contains
         det = 1 - m%rho12**2 - m%rho1**2 - m%rho2**2 + 2*m%rho12*m%rho1*m%rho2
         dmr_valid = m%v0 > 0 .and. m%vp0 > 0 .and. m%theta > 0 .and. m%kappa1 > 1.0e-6_dp .and. &
             m%kappa1 < 1.0e4_dp .and. m%kappa2 > 1.0e-6_dp .and. m%kappa2 < 1.0e4_dp .and. m%eta1 >= 0 .and. &
-            m%eta1 < 100 .and. m%eta2 >= 0 .and. m%eta2 < 100 .and. m%alpha >= 0.5_dp .and. m%alpha <= 1 .and. &
-            m%beta >= 0.5_dp .and. m%beta <= 1 .and. abs(m%rho1) <= 1 .and. abs(m%rho2) <= 1 .and. &
+            m%eta1 < 100 .and. m%eta2 >= 0 .and. m%eta2 < 100 .and. m%alpha >= 0.5_dp .and. m%alpha <= 1.5_dp &
+            .and. m%beta >= 0.5_dp .and. m%beta <= 1.5_dp .and. abs(m%rho1) <= 1 .and. abs(m%rho2) <= 1 .and. &
             abs(m%rho12) < 1 .and. det >= -1.0e-12_dp
     end function dmr_valid
 

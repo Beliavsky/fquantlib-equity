@@ -7,7 +7,7 @@
     dv   = κ1 (v′ − v) dt + η1 v^α dW1,
     dv′  = κ2 (θ − v′) dt + η2 v′^β dW2,
 
-with d⟨Z, W1⟩ = ρ1 dt, d⟨Z, W2⟩ = ρ2 dt, d⟨W1, W2⟩ = ρ12 dt and α, β in [½, 1].
+with d⟨Z, W1⟩ = ρ1 dt, d⟨Z, W2⟩ = ρ2 dt, d⟨W1, W2⟩ = ρ12 dt and α, β in [½, 3/2].
 
 - **Two speeds.** The variance v reverts quickly (κ1) to a level v′. That
   level reverts slowly (κ2) to θ. This is the fast-plus-slow structure that
@@ -16,6 +16,13 @@ with d⟨Z, W1⟩ = ρ1 dt, d⟨Z, W2⟩ = ρ2 dt, d⟨W1, W2⟩ = ρ12 dt and �
 - **The powers set the VIX smile.** α = β = ½ is a double square-root
   (Heston-type) model, and its VIX smile slopes down. α = β = 1 is
   Gatheral's double lognormal model, whose VIX smile slopes up.
+- **Elasticity.** The volatility of log v scales as v^(α−1). Gatheral used
+  α, β ∈ [½, 1]. Here the range goes up to 3/2, where volatility of
+  volatility rises with the level, as in the 3/2 model. On VIX history the
+  elasticity is about 1.1–1.3 (see [VIX_ELASTICITY.md](VIX_ELASTICITY.md)).
+  The data reject Heston's ½.
+- **Hull–White type.** With η2 = 0, v′0 = θ and α = 1, the model is the
+  mean-reverting lognormal (GARCH diffusion) variance.
 
 Parameters: `dmr_parameters(v0, vp0, kappa1, kappa2, theta, eta1, eta2,
 alpha, beta, rho1, rho2, rho12)`.
@@ -91,7 +98,8 @@ fpm run --profile release vix_joint_fit -- dmr 4096 < fixtures/vix_joint_skewed_
 ```
 
 The fixture holds ρ12 = 0 and frees the other eleven parameters, with
-α, β ∈ [½, 1].
+α, β ∈ [½, 1] (the results below). Widen the upper bounds to 1.5 to let
+the fit go past lognormal.
 
 ### Skewed market
 
@@ -166,6 +174,14 @@ VIX implied vols at five strikes:
   - α = β = 1: 0.545, 0.562, 0.595, 0.633 (slopes up);
   - α = β = ½, with the same local vol-of-vol at v0: 0.590, 0.569, 0.536,
     0.493 (slopes down).
+- **α = 3/2.** In a one-factor case (η2 = 0, v′0 = θ, η1 = 6), the model's
+  prices at T = 0.1 are compared with an independent log-Euler simulation
+  of v at 10,000 steps a year (100,000 paths):
+  - the VIX future: 19.778 against 19.781 ± 0.009;
+  - calls at 20 and 26: within 1 and 1.5 standard errors.
+
+  The VIX smile is much steeper than at α = 1 with the same local
+  vol-of-vol at v0: from F to 1.5F, 0.448 → 0.605 against 0.457 → 0.495.
 - **Joint recovery.** A small market is priced by the model: two SPX
   expiries, two futures and two VIX expiries, with 4096 paths. The
   residuals vanish at the truth. From a start about 3% off, with α, β and

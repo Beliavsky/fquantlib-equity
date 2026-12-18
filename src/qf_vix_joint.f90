@@ -495,7 +495,7 @@ contains
         st = dmr_vector(start)
         if (.not. all(ieee_is_finite([lo, hi, st]))) return
         if (any(hi < lo) .or. any(lo([1, 2, 3, 4, 5]) <= 0) .or. any(lo(6:7) < 0) .or. any(lo(8:9) < 0.5_dp) .or. &
-            any(hi(8:9) > 1) .or. any(lo(10:12) < -1) .or. any(hi(10:12) > 1)) return
+            any(hi(8:9) > 1.5_dp) .or. any(lo(10:12) < -1) .or. any(hi(10:12) > 1)) return
         free = lo < hi
         nf = count(free)
         if (nf == 0) return

@@ -7,6 +7,8 @@ program test_dmr
         heston_vix_option_strip
     use qf_heston_calibration, only: heston_price_slice
     use qf_vix_joint, only: vix_option_slice, dmr_joint_fit_result, fit_dmr_spx_vix, dmr_spx_vix_residuals
+    use qf_mc_random, only: counter_pair
+    use, intrinsic :: iso_fortran_env, only: int64
     use qf_dmr, only: dmr_parameters, dmr_result, dmr_vix_result, dmr_price_strip, dmr_vix_future, &
         dmr_vix_option_strip, dmr_forward_variance, dmr_vix_coefficients
     implicit none
@@ -19,6 +21,7 @@ program test_dmr
     call deterministic_limit()
     call heston_limit()
     call parity_and_smile()
+    call elastic_variance()
     call joint_recovery()
     print '(a,es9.2)', 'test_dmr: all passed, worst relative error ', worst
 contains
@@ -177,6 +180,68 @@ contains
         if (.not. (iv(4, 1) > iv(2, 1))) error stop 'lognormal DMR: the VIX smile should slope up'
         if (.not. (iv(4, 1) - iv(2, 1) > iv(4, 2) - iv(2, 2))) error stop 'alpha = 1 should be steeper than 1/2'
     end subroutine parity_and_smile
+
+    ! alpha = 3/2 (vol of log v rising with v), one factor (eta2 = 0, v'0 =
+    ! theta): the VIX future and two calls against an independent log-Euler
+    ! simulation of v with 10,000 steps a year. And the VIX smile at alpha =
+    ! 3/2 is steeper than at alpha = 1 with the same local vol-of-vol at v0.
+    subroutine elastic_variance()
+        integer, parameter :: npath = 100000, nstep = 1000
+        real(dp), parameter :: t = 0.1_dp
+        type(dmr_parameters) :: m, m1
+        type(dmr_vix_result) :: o(2), f, s(2)
+        type(iv_result) :: ivr
+        real(dp) :: c0, c1, c2, dt, x, v, z1, z2, vix, y(3), s1(3), s2(3), mean, se, ref(3), kk(2), iv(2, 2), mk(2)
+        integer :: p, i, l, j
+
+        m = dmr_parameters(0.04_dp, 0.04_dp, 3.0_dp, 1.0_dp, 0.04_dp, 6.0_dp, 0.0_dp, 1.5_dp, 1.0_dp, -0.7_dp, &
+            0.0_dp, 0.0_dp)
+        f = dmr_vix_future(m, t, paths=65536, steps_per_year=2000)
+        kk = [20.0_dp, 26.0_dp]
+        call dmr_vix_option_strip([qf_call, qf_call], m, kk, t, 0.0_dp, o, paths=65536, steps_per_year=2000)
+        call dmr_vix_coefficients(m, vix_term_30d, c0, c1, c2)
+        dt = t/nstep
+        s1 = 0
+        s2 = 0
+        do p = 1, npath
+            x = log(m%v0)
+            do i = 0, nstep - 1, 2
+                call counter_pair(int(p - 1, int64)*nstep + i, 88_int64, 4242_int64, z1, z2)
+                v = exp(x)
+                x = x + (m%kappa1*(m%theta - v)/v - 0.5_dp*m%eta1**2*v**(2*m%alpha - 2))*dt + &
+                    m%eta1*v**(m%alpha - 1)*sqrt(dt)*z1
+                v = exp(x)
+                x = x + (m%kappa1*(m%theta - v)/v - 0.5_dp*m%eta1**2*v**(2*m%alpha - 2))*dt + &
+                    m%eta1*v**(m%alpha - 1)*sqrt(dt)*z2
+            end do
+            vix = 100*sqrt(c0 + c1*exp(x) + c2*m%theta)
+            y = [vix, max(vix - kk(1), 0.0_dp), max(vix - kk(2), 0.0_dp)]
+            s1 = s1 + y
+            s2 = s2 + y*y
+        end do
+        ref = [f%future, o(1)%price, o(2)%price]
+        do l = 1, 3
+            mean = s1(l)/npath
+            se = sqrt(max(s2(l)/npath - mean**2, 0.0_dp)/npath)
+            print '(a,i2,3f10.5)', 'alpha = 3/2, item (future, calls 20, 26): DMR, log-Euler, se:', l, ref(l), mean, se
+            if (abs(ref(l) - mean) > 4*se + 3.0e-3_dp*abs(mean)) error stop 'alpha = 3/2 VIX'
+        end do
+        do j = 1, 2
+            m1 = m
+            if (j == 2) then
+                m1%alpha = 1
+                m1%eta1 = m%eta1*sqrt(m%v0)        ! same local vol-of-vol at v0
+            end if
+            mk = [1.0_dp, 1.5_dp]*f%future
+            call dmr_vix_option_strip([qf_call, qf_call], m1, mk, t, 0.0_dp, s, paths=32768, steps_per_year=1000)
+            do i = 1, 2
+                ivr = vix_option_implied_vol(qf_call, s(i)%future, mk(i), t, 0.0_dp, s(i)%price)
+                iv(i, j) = ivr%vol
+            end do
+        end do
+        print '(a,2f8.4,a,2f8.4)', 'VIX vols at F and 1.5 F: alpha = 3/2', iv(:, 1), ', alpha = 1', iv(:, 2)
+        if (.not. (iv(2, 1) - iv(1, 1) > iv(2, 2) - iv(1, 2))) error stop 'alpha = 3/2 should be steeper than 1'
+    end subroutine elastic_variance
 
     function dmr_vix_option_strip_future(m) result(v)
         type(dmr_parameters), intent(in) :: m
