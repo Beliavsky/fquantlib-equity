@@ -15,10 +15,16 @@
 !            gamma, on the whole sample and on 1990-2007, 2008-2019, 2020-,
 !            from daily data (dt = 1/252) and from Wednesdays (dt = 1/52).
 ! gamma = 1/2 is Heston, 1 lognormal (Hull-White, Bergomi), 3/2 the 3/2 model.
+!   displaced maximum-likelihood fit of VIX = c + exp(x), x Ornstein-Uhlenbeck
+!            (qf_vix_displaced): the floor c with a 95% interval, kappa, the
+!            median level c + exp(mu), sigma, the half-life in days and the
+!            log-likelihood gain over c = 0, on the same periods and samplings;
+!            then the volatility of log(VIX - c) by VIX level at the weekly c.
 program vix_elasticity
     use iso_fortran_env, only: output_unit
     use qf_equity, only: dp
     use qf_cev_elasticity, only: cev_fit_result, cev_fit
+    use qf_vix_displaced, only: displaced_fit_result, displaced_fit
     implicit none
     character(len=4096) :: line
     character(len=64) :: column, fields(64)
@@ -87,6 +93,18 @@ program vix_elasticity
     call fit_period('1990-2007', '1990', '2007', .true.)
     call fit_period('2008-2019', '2008', '2019', .true.)
     call fit_period('2020-', '2020', '9999', .true.)
+    write(output_unit, '(a)') ''
+    write(output_unit, '(a)') 'displaced,sampling,period,steps,c,c_lo,c_hi,kappa,median_level,sigma,' &
+        //'half_life_days,loglik_gain_over_c0'
+    call fit_displaced('all', '0000', '9999', .false.)
+    call fit_displaced('1990-2007', '1990', '2007', .false.)
+    call fit_displaced('2008-2019', '2008', '2019', .false.)
+    call fit_displaced('2020-', '2020', '9999', .false.)
+    call fit_displaced('all', '0000', '9999', .true.)
+    call fit_displaced('1990-2007', '1990', '2007', .true.)
+    call fit_displaced('2008-2019', '2008', '2019', .true.)
+    call fit_displaced('2020-', '2020', '9999', .true.)
+    call displaced_buckets()
 contains
     ! Days since 1970-01-01 (proleptic Gregorian).
     pure integer function day_number(d) result(z)
@@ -241,6 +259,66 @@ contains
             wednesdays)), name, f%n, f%gamma, f%gamma_lo, f%gamma_hi, f%kappa, 100*sqrt(max(f%theta, 0.0_dp)), &
             f%sigma, (40.0_dp/15)**(2*f%gamma - 2)
     end subroutine fit_period
+
+    ! Rows whose year lies in [y0, y1], every day or Wednesdays only.
+    subroutine period_rows(y0, y1, wednesdays, v)
+        character(*), intent(in) :: y0, y1
+        logical, intent(in) :: wednesdays
+        real(dp), allocatable, intent(out) :: v(:)
+        logical :: keep(n)
+
+        do i = 1, n
+            keep(i) = date(i)(1:4) >= y0 .and. date(i)(1:4) <= y1
+            if (wednesdays) keep(i) = keep(i) .and. weekday(day(i)) == 2
+        end do
+        v = pack(vix(:n), keep)
+    end subroutine period_rows
+
+    subroutine fit_displaced(name, y0, y1, wednesdays)
+        character(*), intent(in) :: name, y0, y1
+        logical, intent(in) :: wednesdays
+        type(displaced_fit_result) :: f
+        real(dp), allocatable :: v(:)
+        real(dp) :: dt
+
+        call period_rows(y0, y1, wednesdays, v)
+        if (size(v) < 20) return
+        dt = merge(1.0_dp/52, 1.0_dp/252, wednesdays)
+        f = displaced_fit(v, dt)
+        write(output_unit, '(a,",",a,",",a,",",i0,8(",",f0.4))') 'displaced', trim(merge('wednesday', &
+            'daily    ', wednesdays)), name, f%n, f%c, f%c_lo, f%c_hi, f%kappa, f%c + exp(f%mu), f%sigma, &
+            365*log(2.0_dp)/f%kappa, f%loglik - f%loglik_c0
+    end subroutine fit_displaced
+
+    ! Weekly volatility of log(VIX - c) by VIX level, c from the weekly fit.
+    subroutine displaced_buckets()
+        type(displaced_fit_result) :: f
+        real(dp), allocatable :: v(:)
+        real(dp) :: s(7), c(7), r
+        integer :: b, k
+
+        call period_rows('0000', '9999', .true., v)
+        f = displaced_fit(v, 1.0_dp/52)
+        s = 0
+        c = 0
+        do k = 2, size(v)
+            r = log((v(k) - f%c)/(v(k-1) - f%c))
+            do b = 1, 7
+                if (v(k-1) >= edges(b) .and. v(k-1) < edges(b+1)) then
+                    s(b) = s(b) + r*r
+                    c(b) = c(b) + 1
+                end if
+            end do
+        end do
+        write(output_unit, '(a)') ''
+        write(output_unit, '(a,f0.2)') 'weekly volatility of log(VIX - c) by VIX level, c = ', f%c
+        write(output_unit, '(a)') 'displaced_bucket,vix_lo,vix_hi,weeks,vol_log_vix_minus_c'
+        do b = 1, 7
+            if (c(b) < 2) cycle
+            write(output_unit, '(a,2(",",f0.1),",",i0,",",f0.4)') 'displaced_bucket', edges(b), &
+                min(edges(b+1), 999.0_dp), nint(c(b)), sqrt(52*s(b)/c(b))
+        end do
+    end subroutine displaced_buckets
 
     subroutine split(text, out, count)
         character(*), intent(in) :: text

@@ -1,12 +1,14 @@
 ! Historical VIX futures with no option data (qf_vix_futures_history).
 !
-!   vix_futures_history panel.csv indices.csv [sigma [series.csv]]
+!   vix_futures_history panel.csv indices.csv [sigma [series.csv [c [sigma_d]]]]
 !
 ! panel.csv: tools/vx_panel.py output (date, expiry, monthly, days, price,
 ! open, high, low, close, volume, open_interest). indices.csv: a Date column
 ! and VIX and VVIX columns (spy_gspc_vix_indices.csv). sigma (default 0.6)
 ! is the Heston volatility of variance held fixed in the daily curve fits;
-! series.csv receives one row per day of those fits.
+! series.csv receives one row per day of those fits ('-' for none). c (default
+! 6.2) and sigma_d (default 1.5) are the floor and the volatility of
+! log(VIX - c) held in the displaced curve fits.
 !
 ! Output:
 !   bucket   volatility of daily log returns by days to expiry (close to close
@@ -18,11 +20,18 @@
 !            the following 30 days to its expiry
 !   heston   daily Heston fits of the monthly futures curve and spot VIX:
 !            quantiles of v0, kappa, theta and the RMSE
+!   displaced daily fits of the same days with VIX = c + exp(x), x
+!            Ornstein-Uhlenbeck (qf_vix_displaced), spot VIX the initial
+!            value: quantiles of kappa, the median level c + exp(mu), the
+!            futures RMSE, and the Heston futures-only RMSE on the same days
 program vix_futures_history_app
     use iso_fortran_env, only: output_unit
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
     use qf_equity, only: dp, qf_ok
     use qf_vix_futures_history
+    use qf_vix_displaced, only: displaced_curve_result, displaced_fit_curve
+    use qf_heston, only: heston_parameters
+    use qf_vix_futures, only: heston_vix_future, heston_vix_future_result
     implicit none
     integer, allocatable :: date(:), expiry(:), monthly(:), volume(:), order(:), cal(:), rank(:)
     real(dp), allocatable :: days(:), price(:), high(:), low(:)
@@ -30,7 +39,7 @@ program vix_futures_history_app
     real(dp), allocatable :: ivix(:), ivvix(:)
     real(dp), allocatable :: rdays(:), rret(:), rrange(:)
     integer, allocatable :: rdate(:), rmonthly(:)
-    real(dp) :: sigma
+    real(dp) :: sigma, c_floor, sigma_d
     character(len=1024) :: arg, panel_file, index_file, series_file
     real(dp), parameter :: edges(16) = [1, 4, 8, 15, 22, 29, 36, 50, 64, 85, 106, 127, 155, 183, 245, 310]
     integer :: n, nargs, split_date
@@ -46,6 +55,17 @@ program vix_futures_history_app
     end if
     series_file = ''
     if (nargs >= 4) call get_command_argument(4, series_file)
+    if (series_file == '-') series_file = ''
+    c_floor = 6.2_dp
+    sigma_d = 1.5_dp
+    if (nargs >= 5) then
+        call get_command_argument(5, arg)
+        read(arg, *) c_floor
+    end if
+    if (nargs >= 6) then
+        call get_command_argument(6, arg)
+        read(arg, *) sigma_d
+    end if
 
     call read_panel(trim(panel_file))
     call read_indices(trim(index_file))
@@ -168,13 +188,17 @@ contains
     ! spot VIX; warm start from the previous day.
     subroutine heston_report()
         type(vx_heston_fit) :: f
-        real(dp), allocatable :: tau(:), fut(:), kap(:), the(:), v0(:), rm(:)
+        real(dp), allocatable :: tau(:), fut(:), kap(:), the(:), v0(:), rm(:), dk(:), dlev(:), drm(:), hrm(:)
+        type(displaced_curve_result) :: g
+        integer :: cntd
         real(dp) :: start(3), spot
         integer :: d, i, k, u, cnt, lo, hi
         logical :: have_start
 
-        allocate(kap(size(cal)), the(size(cal)), v0(size(cal)), rm(size(cal)))
+        allocate(kap(size(cal)), the(size(cal)), v0(size(cal)), rm(size(cal)), dk(size(cal)), dlev(size(cal)), &
+            drm(size(cal)), hrm(size(cal)))
         cnt = 0
+        cntd = 0
         have_start = .false.
         if (len_trim(series_file) > 0) then
             open(newunit=u, file=trim(series_file), status='replace', action='write')
@@ -221,6 +245,14 @@ contains
             rm(cnt) = f%rmse
             start = [f%v0, f%kappa, f%theta]
             have_start = .true.
+            g = displaced_fit_curve(spot, tau, fut, c_floor, sigma_d)
+            if (g%status == qf_ok) then
+                cntd = cntd + 1
+                dk(cntd) = g%kappa
+                dlev(cntd) = c_floor + exp(g%mu)
+                drm(cntd) = g%rmse
+                hrm(cntd) = heston_futures_rmse(f, tau, fut)
+            end if
         end do
         if (len_trim(series_file) > 0) close(u)
         write(output_unit, '(a)') ''
@@ -231,18 +263,49 @@ contains
         call quantiles('vol_theta', 100*sqrt(the(:cnt)))
         call quantiles('vol_v0', 100*sqrt(v0(:cnt)))
         call quantiles('rmse', rm(:cnt))
+        write(output_unit, '(a)') ''
+        write(output_unit, '(a,f0.2,a,f0.3,a)') 'displaced curve fits, c = ', c_floor, ', sigma = ', sigma_d, &
+            ' (same days; rmse over futures only, spot exact)'
+        write(output_unit, '(a)') 'displaced,quantity,days,q10,q25,median,q75,q90'
+        if (cntd == 0) return
+        call quantiles('kappa', dk(:cntd), 'displaced')
+        call quantiles('median_level', dlev(:cntd), 'displaced')
+        call quantiles('rmse', drm(:cntd), 'displaced')
+        call quantiles('heston_futures_rmse', hrm(:cntd), 'displaced')
+        call quantiles('rmse_minus_heston', drm(:cntd) - hrm(:cntd), 'displaced')
     end subroutine heston_report
 
-    subroutine quantiles(name, x)
+    ! RMSE of the Heston fit over the futures alone, VIX points.
+    real(dp) function heston_futures_rmse(f, tau, fut) result(r)
+        type(vx_heston_fit), intent(in) :: f
+        real(dp), intent(in) :: tau(:), fut(:)
+        type(heston_vix_future_result) :: h
+        type(heston_parameters) :: hp
+        integer :: i
+
+        hp = heston_parameters(v0=f%v0, kappa=f%kappa, theta=f%theta, sigma=f%sigma, rho=0.0_dp)
+        r = 0
+        do i = 1, size(tau)
+            h = heston_vix_future(hp, tau(i))
+            r = r + (h%price - fut(i))**2
+        end do
+        r = sqrt(r/size(tau))
+    end function heston_futures_rmse
+
+    subroutine quantiles(name, x, prefix)
         character(*), intent(in) :: name
+        character(*), intent(in), optional :: prefix
         real(dp), intent(in) :: x(:)
         real(dp) :: s(size(x))
         integer :: m
+        character(len=:), allocatable :: tag
 
+        tag = 'heston'
+        if (present(prefix)) tag = prefix
         s = x
         call sort_real(s)
         m = size(s)
-        write(output_unit, '(a,",",a,",",i0,5(",",f0.4))') 'heston', name, m, s(max(1, nint(0.1_dp*m))), &
+        write(output_unit, '(a,",",a,",",i0,5(",",f0.4))') tag, name, m, s(max(1, nint(0.1_dp*m))), &
             s(max(1, nint(0.25_dp*m))), s(max(1, nint(0.5_dp*m))), s(max(1, nint(0.75_dp*m))), &
             s(max(1, nint(0.9_dp*m)))
     end subroutine quantiles

@@ -171,6 +171,9 @@ Monday and lowest on Friday:
 Whether VIX futures price these and annual effects, and what that means for
 carry, is in [VIX_FUTURES_SEASONALITY.md](VIX_FUTURES_SEASONALITY.md).
 
+A floor on VIX, VIX = c + lognormal, makes the volatility of log(VIX − c)
+flat across levels for c ≈ 6; see [VIX_DISPLACED.md](VIX_DISPLACED.md).
+
 ## Use in pricing
 
 [DMR](DMR.md) takes powers α, β ∈ [½, 3/2], so a joint fit can choose the

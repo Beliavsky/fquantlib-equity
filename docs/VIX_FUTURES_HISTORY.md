@@ -33,11 +33,16 @@ Spot VIX and VVIX come from `spy_gspc_vix_indices.csv`.
 ## Usage
 
 ```
-fpm run --profile release vix_futures_history -- vx_panel.csv spy_gspc_vix_indices.csv [sigma [series.csv]]
+fpm run --profile release vix_futures_history -- vx_panel.csv spy_gspc_vix_indices.csv [sigma [series.csv [c [sigma_d]]]]
 ```
 
-`sigma` (default 0.6) is the Heston volatility of variance held fixed in the
-daily curve fits. `series.csv` receives one row per day of those fits.
+- `sigma` (default 0.6) is the Heston volatility of variance held fixed in
+  the daily curve fits.
+- `series.csv` receives one row per day of those fits (`-` for none).
+- `c` (default 6.2) and `sigma_d` (default 1.5) are the floor and the
+  volatility of log(VIX − c) held in the displaced curve fits on the same
+  days (see [VIX_DISPLACED.md](VIX_DISPLACED.md)). Those fits are printed
+  as the `displaced` rows.
 
 ## Methods
 
