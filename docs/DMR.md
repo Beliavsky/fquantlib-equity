@@ -19,8 +19,9 @@ with d⟨Z, W1⟩ = ρ1 dt, d⟨Z, W2⟩ = ρ2 dt, d⟨W1, W2⟩ = ρ12 dt and �
 - **Elasticity.** The volatility of log v scales as v^(α−1). Gatheral used
   α, β ∈ [½, 1]. Here the range goes up to 3/2, where volatility of
   volatility rises with the level, as in the 3/2 model. On VIX history the
-  elasticity is about 1.1–1.3 (see [VIX_ELASTICITY.md](VIX_ELASTICITY.md)).
-  The data reject Heston's ½.
+  elasticity is close to lognormal: about 0.94 from weekly changes,
+  against 1.13 from daily changes, which include short-lived noise (see
+  [VIX_ELASTICITY.md](VIX_ELASTICITY.md)). The data reject Heston's ½.
 - **Hull–White type.** With η2 = 0, v′0 = θ and α = 1, the model is the
   mean-reverting lognormal (GARCH diffusion) variance.
 

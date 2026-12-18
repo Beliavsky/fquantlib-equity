@@ -11,7 +11,7 @@
 ! lognormal "GARCH diffusion" variance of Hull-White type); alpha up to 3/2
 ! makes the volatility of log v rise with v, as 3/2-type models do. Gatheral
 ! took [1/2, 1]; the wider range lets a fit choose the elasticity, which on
-! VIX history is about 1.2 (qf_cev_elasticity).
+! VIX history is close to 1 from weekly changes (qf_cev_elasticity).
 !
 ! VIX: the drifts are linear, so E_T[v_{T+s}] is linear in (v_T, v'_T) for
 ! any alpha and beta, and

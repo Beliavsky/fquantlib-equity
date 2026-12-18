@@ -1,12 +1,19 @@
-! How the volatility of VIX moves with its level, from daily history.
+! How the volatility of VIX moves with its level, and its calendar effects,
+! from daily history.
 !   vix_elasticity indices.csv [column]
 ! indices.csv has a Date column (YYYY-MM-DD) and the column (default VIX);
 ! rows with a missing value are skipped. With v = (VIX/100)^2:
-!   bucket   realized volatility of daily log VIX changes by VIX level at the
-!            start of the day, and the mean VVIX there when a VVIX column exists;
+!   calendar mean daily change of log VIX (percent, with t statistics) by
+!            weekday over ordinary gaps (Friday to Monday, else one day), on
+!            the day before a 3-day (or longer) weekend and over it; and the
+!            mean level by weekday relative to a centered 21-day mean of log VIX;
+!   bucket   realized volatility of log VIX changes by VIX level at the start,
+!            from daily changes and from Wednesday-to-Wednesday changes, and
+!            the mean VVIX there when a VVIX column exists;
 !   cev      quasi-maximum-likelihood fit of dv = kappa(theta - v)dt +
 !            sigma v^gamma dW (qf_cev_elasticity) with a 95% interval for
-!            gamma, on the whole sample and on 1990-2007, 2008-2019, 2020-.
+!            gamma, on the whole sample and on 1990-2007, 2008-2019, 2020-,
+!            from daily data (dt = 1/252) and from Wednesdays (dt = 1/52).
 ! gamma = 1/2 is Heston, 1 lognormal (Hull-White, Bergomi), 3/2 the 3/2 model.
 program vix_elasticity
     use iso_fortran_env, only: output_unit
@@ -17,6 +24,7 @@ program vix_elasticity
     character(len=64) :: column, fields(64)
     character(len=10), allocatable :: date(:)
     real(dp), allocatable :: vix(:), vvix(:)
+    integer, allocatable :: day(:)
     real(dp), parameter :: edges(8) = [0.0_dp, 13.0_dp, 16.0_dp, 20.0_dp, 25.0_dp, 30.0_dp, 40.0_dp, 1000.0_dp]
     character(len=1024) :: file
     integer :: u, io, nf, cd, cv, cvv, n, i
@@ -61,17 +69,104 @@ program vix_elasticity
     end do
     close(u)
     write(output_unit, '(a,i0,a,a,a,a)') 'rows ', n, ', ', date(1), ' to ', date(n)
+    allocate(day(n))
+    do i = 1, n
+        day(i) = day_number(date(i))
+    end do
+    call calendar()
+    write(output_unit, '(a)') ''
     call buckets()
     write(output_unit, '(a)') ''
-    write(output_unit, '(a)') 'cev,period,days,gamma,gamma_lo,gamma_hi,kappa,theta_vol,sigma,vol_log_vix_ratio_40_over_15'
-    call fit_period('all', '0000', '9999')
-    call fit_period('1990-2007', '1990', '2007')
-    call fit_period('2008-2019', '2008', '2019')
-    call fit_period('2020-', '2020', '9999')
+    write(output_unit, '(a)') 'cev,sampling,period,steps,gamma,gamma_lo,gamma_hi,kappa,theta_vol,sigma,' &
+        //'vol_log_vix_ratio_40_over_15'
+    call fit_period('all', '0000', '9999', .false.)
+    call fit_period('1990-2007', '1990', '2007', .false.)
+    call fit_period('2008-2019', '2008', '2019', .false.)
+    call fit_period('2020-', '2020', '9999', .false.)
+    call fit_period('all', '0000', '9999', .true.)
+    call fit_period('1990-2007', '1990', '2007', .true.)
+    call fit_period('2008-2019', '2008', '2019', .true.)
+    call fit_period('2020-', '2020', '9999', .true.)
 contains
+    ! Days since 1970-01-01 (proleptic Gregorian).
+    pure integer function day_number(d) result(z)
+        character(*), intent(in) :: d
+        integer :: y, m, dd, era, yoe, doy, doe
+
+        read(d(1:4), *) y
+        read(d(6:7), *) m
+        read(d(9:10), *) dd
+        if (m <= 2) y = y - 1
+        era = merge(y, y - 399, y >= 0)/400
+        yoe = y - era*400
+        doy = (153*(m + merge(-3, 9, m > 2)) + 2)/5 + dd - 1
+        doe = yoe*365 + yoe/4 - yoe/100 + doy
+        z = era*146097 + doe - 719468
+    end function day_number
+
+    ! Monday = 0, ..., Sunday = 6.
+    pure integer function weekday(z)
+        integer, intent(in) :: z
+
+        weekday = modulo(z + 3, 7)
+    end function weekday
+
+    subroutine calendar()
+        character(len=3), parameter :: names(5) = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+        real(dp) :: s1(8), s2(8), c(8), r, lv(n), dev, l1(5), l2(5), lc(5)
+        integer :: k, gap, nxt, wd, j
+
+        s1 = 0
+        s2 = 0
+        c = 0
+        do i = 2, n
+            r = 100*log(vix(i)/vix(i-1))
+            gap = day(i) - day(i-1)
+            wd = weekday(day(i))
+            k = 0
+            if (gap >= 4) then
+                k = 7                                         ! over a 3-day weekend
+            else if (wd <= 4 .and. ((wd == 0 .and. gap == 3) .or. (wd > 0 .and. gap == 1))) then
+                k = wd + 1
+                if (i < n) then
+                    nxt = day(i+1) - day(i)
+                    if (nxt >= 4) k = 6                       ! the day before one
+                end if
+            end if
+            if (k == 0) cycle
+            s1(k) = s1(k) + r
+            s2(k) = s2(k) + r*r
+            c(k) = c(k) + 1
+        end do
+        write(output_unit, '(a)') 'calendar,days,count,mean_change_pct,t'
+        do k = 1, 7
+            if (c(k) < 3) cycle
+            write(output_unit, '(a,a,",",i0,2(",",f0.3))') 'calendar,', trim(merge(names(min(k, 5)) // '      ', &
+                merge('pre_long ', 'over_long', k == 6), k <= 5)), nint(c(k)), s1(k)/c(k), &
+                s1(k)/c(k)/sqrt(max(s2(k)/c(k) - (s1(k)/c(k))**2, 1.0e-300_dp)/c(k))
+        end do
+        lv = log(vix(:n))
+        l1 = 0
+        l2 = 0
+        lc = 0
+        do i = 11, n - 10
+            wd = weekday(day(i))
+            if (wd > 4) cycle
+            dev = 100*(lv(i) - sum(lv(i-10:i+10))/21)
+            l1(wd+1) = l1(wd+1) + dev
+            l2(wd+1) = l2(wd+1) + dev*dev
+            lc(wd+1) = lc(wd+1) + 1
+        end do
+        write(output_unit, '(a)') 'level,weekday,count,mean_vs_centered_21d_pct,t'
+        do j = 1, 5
+            write(output_unit, '(a,a,",",i0,2(",",f0.3))') 'level,', names(j), nint(lc(j)), l1(j)/lc(j), &
+                l1(j)/lc(j)/sqrt(max(l2(j)/lc(j) - (l1(j)/lc(j))**2, 1.0e-300_dp)/lc(j))
+        end do
+    end subroutine calendar
+
     subroutine buckets()
-        real(dp) :: s(7), c(7), sv(7), cvn(7), r
-        integer :: b
+        real(dp) :: s(7), c(7), sv(7), cvn(7), r, sw(7), cw(7)
+        integer :: b, prev
 
         s = 0
         c = 0
@@ -90,18 +185,38 @@ contains
                 end if
             end do
         end do
-        write(output_unit, '(a)') 'bucket,vix_lo,vix_hi,days,vol_log_vix,mean_vvix'
+        ! Wednesday to the next Wednesday, seven days on.
+        sw = 0
+        cw = 0
+        prev = 0
+        do i = 1, n
+            if (weekday(day(i)) /= 2) cycle
+            if (prev > 0) then
+                if (day(i) - day(prev) == 7) then
+                    r = log(vix(i)/vix(prev))
+                    do b = 1, 7
+                        if (vix(prev) >= edges(b) .and. vix(prev) < edges(b+1)) then
+                            sw(b) = sw(b) + r*r
+                            cw(b) = cw(b) + 1
+                        end if
+                    end do
+                end if
+            end if
+            prev = i
+        end do
+        write(output_unit, '(a)') 'bucket,vix_lo,vix_hi,days,vol_log_vix_daily,weeks,vol_log_vix_weekly,mean_vvix'
         do b = 1, 7
             if (c(b) < 2) cycle
-            write(output_unit, '(a,2(",",f0.1),",",i0,",",f0.4,",",f0.2)') 'bucket', edges(b), &
-                min(edges(b+1), 999.0_dp), nint(c(b)), sqrt(252*s(b)/c(b)), merge(sv(b)/max(cvn(b), 1.0_dp), &
-                -1.0_dp, cvn(b) > 0)
+            write(output_unit, '(a,2(",",f0.1),",",i0,",",f0.4,",",i0,",",f0.4,",",f0.2)') 'bucket', edges(b), &
+                min(edges(b+1), 999.0_dp), nint(c(b)), sqrt(252*s(b)/c(b)), nint(cw(b)), &
+                sqrt(52*sw(b)/max(cw(b), 1.0_dp)), merge(sv(b)/max(cvn(b), 1.0_dp), -1.0_dp, cvn(b) > 0)
         end do
     end subroutine buckets
 
-    ! A fit on the rows whose year lies in [y0, y1].
-    subroutine fit_period(name, y0, y1)
+    ! A fit on the rows whose year lies in [y0, y1], every day or Wednesdays only.
+    subroutine fit_period(name, y0, y1, wednesdays)
         character(*), intent(in) :: name, y0, y1
+        logical, intent(in) :: wednesdays
         type(cev_fit_result) :: f
         real(dp), allocatable :: v(:)
         integer :: i0, i1
@@ -115,10 +230,16 @@ contains
             end if
         end do
         if (i0 == 0 .or. i1 - i0 < 20) return
-        v = (vix(i0:i1)/100)**2
-        f = cev_fit(v, 1.0_dp/252)
-        write(output_unit, '(a,",",a,",",i0,7(",",f0.4))') 'cev', name, f%n, f%gamma, f%gamma_lo, f%gamma_hi, &
-            f%kappa, 100*sqrt(max(f%theta, 0.0_dp)), f%sigma, (40.0_dp/15)**(2*f%gamma - 2)
+        if (wednesdays) then
+            v = pack((vix(i0:i1)/100)**2, [(weekday(day(i)) == 2, i = i0, i1)])
+            f = cev_fit(v, 1.0_dp/52)
+        else
+            v = (vix(i0:i1)/100)**2
+            f = cev_fit(v, 1.0_dp/252)
+        end if
+        write(output_unit, '(a,",",a,",",a,",",i0,7(",",f0.4))') 'cev', trim(merge('wednesday', 'daily    ', &
+            wednesdays)), name, f%n, f%gamma, f%gamma_lo, f%gamma_hi, f%kappa, 100*sqrt(max(f%theta, 0.0_dp)), &
+            f%sigma, (40.0_dp/15)**(2*f%gamma - 2)
     end subroutine fit_period
 
     subroutine split(text, out, count)
