@@ -1,0 +1,235 @@
+! Double Heston, NIG, CGMY and Meixner European options (qf_cf_models):
+! - calls against the R scripts in c:/rcode/option_pricing (S = 100,
+!   K = 80..120, r = 0.05, q = 0, T = 1; R integrate with rel.tol 1e-8);
+! - E[S_T/F] = 1 (phi(-i) = 1) for every family;
+! - double Heston with a zero second factor is Heston (qf_heston), and two
+!   factors with the same kappa, sigma, rho are Heston with summed v0, theta;
+! - CGMY with Y = 0 is variance gamma (qf_variance_gamma); Y = 1 is
+!   continuous with its neighbours;
+! - calibration: double Heston recovers the R-generated chain
+!   (fixtures/cf_models_chain.txt); Heston, NIG, CGMY and Meixner fit it
+!   worse; NIG recovers its own prices.
+program test_cf_models
+    use, intrinsic :: iso_fortran_env, only: int64
+    use qf_equity, only: dp, qf_ok, qf_call, qf_put
+    use qf_cf_models
+    use qf_heston, only: heston_parameters, heston_result, heston_price
+    use qf_variance_gamma, only: vg_parameters, vg_result, variance_gamma_price
+    implicit none
+    real(dp), parameter :: ks(9) = [80, 85, 90, 95, 100, 105, 110, 115, 120]
+    real(dp) :: f, d
+
+    f = 100*exp(0.05_dp)
+    d = exp(-0.05_dp)
+    call against_r()
+    call martingale()
+    call heston_limits()
+    call cgmy_limits()
+    call calibration()
+    print '(a)', 'test_cf_models: all passed'
+contains
+    subroutine against_r()
+        real(dp), parameter :: r_nig(9) = [24.084212200924227_dp, 19.534872133680224_dp, 15.178887086534246_dp, &
+            11.151916633301084_dp, 7.633545714560000_dp, 4.805914492879275_dp, 2.769957381837074_dp, &
+            1.474622618675891_dp, 0.740379900174876_dp]
+        real(dp), parameter :: r_cgmy(9) = [25.35866859156124_dp, 21.31852436704460_dp, 17.54434309754174_dp, &
+            14.09833810819868_dp, 11.04121415897544_dp, 8.42284678290883_dp, 6.27015229423353_dp, &
+            4.57574780390817_dp, 3.29489496216446_dp]
+        real(dp), parameter :: r_meixner(9) = [24.09536108983478_dp, 19.58471290357545_dp, 15.31252666197908_dp, &
+            11.43097492799104_dp, 8.11139854817653_dp, 5.48188943900634_dp, 3.56141166444303_dp, &
+            2.25387368753582_dp, 1.40692963414258_dp]
+        real(dp), parameter :: r_dh(9) = [24.92274397051132_dp, 20.76741192721722_dp, 16.88566235532555_dp, &
+            13.35253745981177_dp, 10.23797879400735_dp, 7.59456341353477_dp, 5.44590347336794_dp, &
+            3.77981366871514_dp, 2.54950684204280_dp]
+
+        call check('nig', cfm_model(cfm_nig, [15.0_dp, -5.0_dp, 0.2_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp]), r_nig)
+        call check('cgmy', cfm_model(cfm_cgmy, [0.5_dp, 5.0_dp, 10.0_dp, 0.5_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp]), r_cgmy)
+        call check('meixner', cfm_model(cfm_meixner, [0.2_dp, -0.1_dp, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp, 0.0_dp]), r_meixner)
+        call check('double_heston', cfm_model(cfm_double_heston, [0.025_dp, 3.0_dp, 0.025_dp, 0.25_dp, -0.6_dp, &
+            0.015_dp, 0.8_dp, 0.015_dp, 0.5_dp, -0.3_dp]), r_dh)
+    end subroutine against_r
+
+    subroutine check(name, m, ref)
+        character(*), intent(in) :: name
+        type(cfm_model), intent(in) :: m
+        real(dp), intent(in) :: ref(9)
+        real(dp) :: pr(9)
+        integer :: st(9), j
+
+        call cfm_price_strip(m, 1.0_dp, f, d, [(qf_call, j = 1, 9)], ks, pr, st)
+        if (any(st /= qf_ok)) error stop 'price status'
+        print '(a,a,a,es10.2)', 'against R, ', name, ': largest difference', maxval(abs(pr - ref))
+        if (maxval(abs(pr - ref)) > 2.0e-6_dp) error stop 'R reference'
+    end subroutine check
+
+    subroutine martingale()
+        type(cfm_model) :: ms(5)
+        complex(dp) :: phi
+        integer :: i, st
+
+        ms(1) = cfm_model(cfm_nig, [15.0_dp, -5.0_dp, 0.2_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        ms(2) = cfm_model(cfm_cgmy, [0.5_dp, 5.0_dp, 10.0_dp, 1.4_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        ms(3) = cfm_model(cfm_cgmy, [0.5_dp, 5.0_dp, 10.0_dp, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        ms(4) = cfm_model(cfm_meixner, [0.2_dp, -0.1_dp, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        ms(5) = cfm_model(cfm_double_heston, [0.025_dp, 3.0_dp, 0.025_dp, 0.25_dp, -0.6_dp, 0.015_dp, 0.8_dp, &
+            0.015_dp, 0.5_dp, -0.3_dp])
+        do i = 1, 5
+            call cfm_cf(ms(i), (0.0_dp, -1.0_dp), 2.0_dp, phi, st)
+            if (st /= qf_ok .or. abs(phi - 1) > 1.0e-12_dp) error stop 'phi(-i) /= 1'
+            call cfm_cf(ms(i), (0.0_dp, 0.0_dp), 2.0_dp, phi, st)
+            if (st /= qf_ok .or. abs(phi - 1) > 1.0e-12_dp) error stop 'phi(0) /= 1'
+        end do
+    end subroutine martingale
+
+    subroutine heston_limits()
+        type(heston_parameters) :: h
+        type(heston_result) :: hr(9)
+        type(cfm_model) :: m
+        real(dp) :: pr(9), e1, e2
+        integer :: st(9), j
+
+        h = heston_parameters(0.03_dp, 2.0_dp, 0.04_dp, 0.7_dp, -0.7_dp)
+        hr = heston_price(qf_put, 100.0_dp, ks, 1.5_dp, 0.05_dp, 0.02_dp, h, 1.0e-10_dp)
+        m = cfm_model(cfm_double_heston, [0.03_dp, 2.0_dp, 0.04_dp, 0.7_dp, -0.7_dp, 0.0_dp, 1.0_dp, 0.0_dp, &
+            0.5_dp, 0.0_dp])
+        call cfm_price_strip(m, 1.5_dp, 100*exp(0.045_dp), exp(-0.075_dp), [(qf_put, j = 1, 9)], ks, pr, st)
+        e1 = maxval(abs(pr - hr%price))
+        m = cfm_model(cfm_double_heston, [0.01_dp, 2.0_dp, 0.015_dp, 0.7_dp, -0.7_dp, 0.02_dp, 2.0_dp, 0.025_dp, &
+            0.7_dp, -0.7_dp])
+        call cfm_price_strip(m, 1.5_dp, 100*exp(0.045_dp), exp(-0.075_dp), [(qf_put, j = 1, 9)], ks, pr, st)
+        e2 = maxval(abs(pr - hr%price))
+        print '(a,2es10.2)', 'double Heston against Heston: zero second factor, split factors', e1, e2
+        if (e1 > 1.0e-8_dp .or. e2 > 1.0e-8_dp) error stop 'Heston limit'
+    end subroutine heston_limits
+
+    subroutine cgmy_limits()
+        type(vg_parameters) :: v
+        type(vg_result) :: vr
+        type(cfm_model) :: m
+        real(dp) :: s, g, mm, pr(9), pa(9), pb(9), e
+        integer :: st(9), j
+
+        v = vg_parameters(0.2_dp, 0.3_dp, -0.15_dp)
+        s = sqrt(v%theta**2*v%nu**2/4 + v%sigma**2*v%nu/2)
+        g = 1/(s - v%theta*v%nu/2)
+        mm = 1/(s + v%theta*v%nu/2)
+        m = cfm_model(cfm_cgmy, [1/v%nu, g, mm, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.75_dp, 100*exp(0.03_dp*0.75_dp), exp(-0.04_dp*0.75_dp), [(qf_call, j = 1, 9)], &
+            ks, pr, st)
+        e = 0
+        do j = 1, 9
+            vr = variance_gamma_price(qf_call, 100.0_dp, ks(j), 0.75_dp, 0.04_dp, 0.01_dp, v, 1.0e-10_dp)
+            e = max(e, abs(vr%price - pr(j)))
+        end do
+        print '(a,es10.2)', 'CGMY with Y = 0 against variance gamma:', e
+        if (e > 1.0e-7_dp) error stop 'CGMY Y = 0'
+        m = cfm_model(cfm_cgmy, [0.5_dp, 5.0_dp, 10.0_dp, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 1.0_dp, f, d, [(qf_call, j = 1, 9)], ks, pr, st)
+        m%p(4) = 1 - 1.0e-4_dp
+        call cfm_price_strip(m, 1.0_dp, f, d, [(qf_call, j = 1, 9)], ks, pa, st)
+        m%p(4) = 1 + 1.0e-4_dp
+        call cfm_price_strip(m, 1.0_dp, f, d, [(qf_call, j = 1, 9)], ks, pb, st)
+        e = maxval(abs(pr - (pa + pb)/2))
+        print '(a,es10.2)', 'CGMY at Y = 1 against the mean of Y = 1 -+ 0.0001:', e
+        if (e > 1.0e-6_dp) error stop 'CGMY Y = 1'
+    end subroutine cgmy_limits
+
+    subroutine calibration()
+        type(cfm_slice), allocatable :: sl(:)
+        type(cfm_fit_result) :: fit
+        type(cfm_model) :: nig
+        real(dp), parameter :: dh_true(10) = [0.02_dp, 6.0_dp, 0.012_dp, 0.6_dp, -0.8_dp, 0.015_dp, 0.4_dp, &
+            0.025_dp, 0.3_dp, -0.5_dp]
+        real(dp) :: dh_rmse, other
+        integer :: i, st(9)
+
+        call read_chain('fixtures/cf_models_chain.txt', sl)
+        fit = cfm_calibrate(cfm_double_heston, sl, [0.025_dp, 4.0_dp, 0.02_dp, 0.5_dp, -0.6_dp, 0.01_dp, 0.6_dp, &
+            0.02_dp, 0.4_dp, -0.4_dp], [1.0e-4_dp, 1.0_dp, 1.0e-4_dp, 0.05_dp, -0.99_dp, 1.0e-4_dp, 0.01_dp, &
+            1.0e-4_dp, 0.05_dp, -0.99_dp], [0.5_dp, 40.0_dp, 0.5_dp, 3.0_dp, 0.99_dp, 0.5_dp, 1.5_dp, 0.5_dp, &
+            3.0_dp, 0.99_dp], 200)
+        dh_rmse = fit%rmse_vol
+        print '(a,i0,a,es10.2)', 'double Heston on its R chain: ', fit%iterations, ' iterations, rmse vol', dh_rmse
+        print '(a,10f8.4)', '  fitted', fit%model%p
+        print '(a,10f8.4)', '  true  ', dh_true
+        if (fit%status /= qf_ok .or. dh_rmse > 1.0e-5_dp) error stop 'double Heston calibration'
+        if (maxval(abs(fit%model%p - dh_true)/[0.02_dp, 6.0_dp, 0.012_dp, 0.6_dp, 1.0_dp, 0.015_dp, 0.4_dp, &
+            0.025_dp, 0.3_dp, 1.0_dp]) > 0.05_dp) error stop 'double Heston parameters'
+        fit = cfm_calibrate(cfm_double_heston, sl, [0.02_dp, 2.0_dp, 0.03_dp, 0.5_dp, -0.7_dp, 0.0_dp, 1.0_dp, &
+            0.0_dp, 0.5_dp, 0.0_dp], [1.0e-4_dp, 0.05_dp, 1.0e-4_dp, 0.05_dp, -0.99_dp, 0.0_dp, 1.0_dp, 0.0_dp, &
+            0.5_dp, 0.0_dp], [0.5_dp, 20.0_dp, 0.5_dp, 3.0_dp, 0.99_dp, 0.0_dp, 1.0_dp, 0.0_dp, 0.5_dp, 0.0_dp], 200)
+        print '(a,es10.2)', 'Heston on the double Heston chain: rmse vol', fit%rmse_vol
+        other = fit%rmse_vol
+        fit = cfm_calibrate(cfm_nig, sl, [10.0_dp, -4.0_dp, 0.2_dp], [0.5_dp, -50.0_dp, 0.005_dp], &
+            [100.0_dp, 50.0_dp, 5.0_dp], 200)
+        print '(a,es10.2,a,3f9.4)', 'NIG: rmse vol', fit%rmse_vol, ', alpha beta delta', fit%model%p(1:3)
+        other = min(other, fit%rmse_vol)
+        nig = fit%model
+        fit = cfm_calibrate(cfm_cgmy, sl, [0.5_dp, 5.0_dp, 10.0_dp, 0.5_dp], [1.0e-3_dp, 0.1_dp, 1.01_dp, 0.0_dp], &
+            [50.0_dp, 100.0_dp, 100.0_dp, 1.95_dp], 200)
+        print '(a,es10.2,a,4f9.4)', 'CGMY: rmse vol', fit%rmse_vol, ', C G M Y', fit%model%p(1:4)
+        other = min(other, fit%rmse_vol)
+        fit = cfm_calibrate(cfm_meixner, sl, [0.2_dp, -0.5_dp, 1.0_dp], [0.01_dp, -3.1_dp, 0.01_dp], &
+            [3.0_dp, 3.1_dp, 50.0_dp], 200)
+        print '(a,es10.2,a,3f9.4)', 'Meixner: rmse vol', fit%rmse_vol, ', alpha beta delta', fit%model%p(1:3)
+        other = min(other, fit%rmse_vol)
+        if (other < 100*dh_rmse) error stop 'one-factor models should fit the two-factor chain worse'
+        ! NIG recovers its own prices
+        do i = 1, size(sl)
+            call cfm_price_strip(nig, sl(i)%maturity, sl(i)%forward, sl(i)%discount, sl(i)%side, sl(i)%strike, &
+                sl(i)%price, st(1:size(sl(i)%strike)))
+        end do
+        fit = cfm_calibrate(cfm_nig, sl, [10.0_dp, -4.0_dp, 0.2_dp], [0.5_dp, -50.0_dp, 0.005_dp], &
+            [100.0_dp, 50.0_dp, 5.0_dp], 200)
+        print '(a,es10.2,a,es10.2)', 'NIG on its own prices: rmse vol', fit%rmse_vol, ', parameter error', &
+            maxval(abs(fit%model%p(1:3) - nig%p(1:3))/abs(nig%p(1:3)))
+        if (fit%rmse_vol > 1.0e-7_dp .or. maxval(abs(fit%model%p(1:3) - nig%p(1:3))/abs(nig%p(1:3))) > 1.0e-4_dp) &
+            error stop 'NIG recovery'
+    end subroutine calibration
+
+    ! "spot", "rate", "yield" and "option T C|P K price" lines.
+    subroutine read_chain(file, sl)
+        character(*), intent(in) :: file
+        type(cfm_slice), allocatable, intent(out) :: sl(:)
+        character(len=256) :: line, key
+        character(len=8) :: kind
+        real(dp) :: spot, rate, yield, t, k, p
+        real(dp), allocatable :: ts(:), kk(:), pp(:)
+        integer, allocatable :: sd(:)
+        integer :: u, io, i, n
+
+        allocate(ts(0), kk(0), pp(0), sd(0))
+        open(newunit=u, file=file, status='old', action='read')
+        do
+            read(u, '(a)', iostat=io) line
+            if (io /= 0) exit
+            if (len_trim(line) == 0 .or. line(1:1) == '#') cycle
+            read(line, *) key
+            select case (trim(key))
+            case ('spot')
+                read(line, *) key, spot
+            case ('rate')
+                read(line, *) key, rate
+            case ('yield')
+                read(line, *) key, yield
+            case ('option')
+                read(line, *) key, t, kind, k, p
+                ts = [ts, t]
+                kk = [kk, k]
+                pp = [pp, p]
+                sd = [sd, merge(qf_call, qf_put, kind == 'C')]
+            end select
+        end do
+        close(u)
+        allocate(sl(0))
+        do i = 1, size(ts)
+            if (any(ts(1:i-1) == ts(i))) cycle
+            n = count(ts == ts(i))
+            sl = [sl, cfm_slice(ts(i), spot*exp((rate - yield)*ts(i)), exp(-rate*ts(i)), pack(sd, ts == ts(i)), &
+                pack(kk, ts == ts(i)), pack(pp, ts == ts(i)))]
+        end do
+    end subroutine read_chain
+end program test_cf_models

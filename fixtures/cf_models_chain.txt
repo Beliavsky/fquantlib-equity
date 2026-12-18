@@ -1,0 +1,54 @@
+# Synthetic S&P-like option chain: double Heston prices computed by
+# c:/rcode/option_pricing/xdouble_heston.r (R integrate, rel.tol 1e-8) with
+# v01 0.02 kappa1 6 theta1 0.012 sigma1 0.6 rho1 -0.8
+# v02 0.015 kappa2 0.4 theta2 0.025 sigma2 0.3 rho2 -0.5.
+# Out-of-the-money puts and calls; puts by put-call parity.
+spot 100
+rate 0.04
+yield 0.015
+# option maturity(years) C|P strike present_value
+option 0.08 P 89 0.0724029760
+option 0.08 P 92 0.2016729371
+option 0.08 P 94 0.3795607909
+option 0.08 P 96 0.6840108269
+option 0.08 P 98 1.1764049599
+option 0.08 P 100 1.9235099885
+option 0.08 C 102 1.1843109864
+option 0.08 C 105 0.3663637081
+option 0.08 C 107 0.1322953965
+option 0.25 P 82 0.1602974972
+option 0.25 P 86 0.3366727137
+option 0.25 P 89 0.5695063851
+option 0.25 P 93 1.1010512725
+option 0.25 P 97 2.0256686135
+option 0.25 C 101 3.1615402944
+option 0.25 C 105 1.4570529356
+option 0.25 C 109 0.5275510105
+option 0.25 C 113 0.1545057279
+option 0.5 P 76 0.2257993753
+option 0.5 P 81 0.4500784462
+option 0.5 P 85 0.7541232283
+option 0.5 P 90 1.3789699002
+option 0.5 P 96 2.6846202651
+option 0.5 P 101 4.4587271158
+option 0.5 C 107 2.0689673813
+option 0.5 C 113 0.7046956920
+option 0.5 C 120 0.1675762030
+option 1 P 69 0.3241029285
+option 1 P 74 0.5519958977
+option 1 P 81 1.0938368030
+option 1 P 87 1.8713502312
+option 1 P 95 3.6008100327
+option 1 C 103 6.0396160667
+option 1 C 111 2.7726055642
+option 1 C 120 0.9298489854
+option 1 C 130 0.2594285408
+option 2 P 60 0.4274678437
+option 2 P 67 0.7657292324
+option 2 P 75 1.4005031735
+option 2 P 84 2.5879294657
+option 2 P 94 4.7764189709
+option 2 P 105 8.6663836633
+option 2 C 118 3.8528861137
+option 2 C 132 1.3177221599
+option 2 C 148 0.3889023804
