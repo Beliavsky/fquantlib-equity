@@ -24,6 +24,12 @@
 !   Meixner (alpha, beta, delta):
 !     psi(u) = 2 delta [ln cos(beta/2) - ln cosh((alpha u - i beta)/2)],
 !     needs |beta| < pi and |alpha + beta| < pi.
+!   Kou (sigma, lambda, p, eta1, eta2): Brownian motion plus compound
+!     Poisson jumps of intensity lambda whose log sizes are Exp(eta1) up with
+!     probability p and -Exp(eta2) down,
+!     psi(u) = -sigma^2 u^2/2 + lambda (p eta1/(eta1 - i u)
+!              + (1 - p) eta2/(eta2 + i u) - 1),
+!     needs eta1 > 1 (E[e^J] finite); lambda = 0 is Black-Scholes.
 !   Levy parameters are per year; the smile of every maturity follows from
 !   one distribution, so the skew decays like 1/sqrt(T).
 !
@@ -41,7 +47,7 @@ module qf_cf_models
 
     real(dp), parameter :: pi = acos(-1.0_dp)
     complex(dp), parameter :: ci = (0.0_dp, 1.0_dp)
-    integer, parameter, public :: cfm_double_heston = 1, cfm_nig = 2, cfm_cgmy = 3, cfm_meixner = 4
+    integer, parameter, public :: cfm_double_heston = 1, cfm_nig = 2, cfm_cgmy = 3, cfm_meixner = 4, cfm_kou = 5
     integer, parameter, public :: cfm_nparam = 10
 
     type, public :: cfm_model
@@ -75,6 +81,8 @@ contains
             cfm_count = 3
         case (cfm_cgmy)
             cfm_count = 4
+        case (cfm_kou)
+            cfm_count = 5
         case default
             cfm_count = 0
         end select
@@ -93,6 +101,8 @@ contains
             s = 'cgmy'
         case (cfm_meixner)
             s = 'meixner'
+        case (cfm_kou)
+            s = 'kou'
         case default
             s = 'unknown'
         end select
@@ -116,6 +126,9 @@ contains
                 cfm_valid = p(1) > 0 .and. p(2) > 0 .and. p(3) > 1 .and. p(4) >= 0 .and. p(4) < 2
             case (cfm_meixner)
                 cfm_valid = p(1) > 0 .and. p(3) > 0 .and. abs(p(2)) < pi .and. abs(p(1) + p(2)) < pi
+            case (cfm_kou)
+                cfm_valid = p(1) >= 0 .and. p(2) >= 0 .and. p(3) >= 0 .and. p(3) <= 1 .and. p(4) > 1 .and. &
+                    p(5) > 0 .and. (p(1) > 0 .or. p(2) > 0)
             end select
         end associate
     contains
@@ -141,6 +154,8 @@ contains
                 v = p(1)*gamma(2 - p(4))*(p(3)**(p(4) - 2) + p(2)**(p(4) - 2))
             case (cfm_meixner)
                 v = p(1)**2*p(3)/(2*cos(p(2)/2)**2)
+            case (cfm_kou)
+                v = p(1)**2 + p(2)*(2*p(3)/p(4)**2 + 2*(1 - p(3))/p(5)**2)
             case default
                 v = ieee_value(0.0_dp, ieee_quiet_nan)
             end select
@@ -217,6 +232,8 @@ contains
             case (cfm_meixner)
                 z = (p(1)*u - ci*p(2))/2
                 s = 2*p(3)*(log(cos(p(2)/2)) - log_cosh(z))
+            case (cfm_kou)
+                s = 0.5_dp*p(1)**2*iu*iu + p(2)*(p(3)*p(4)/(p(4) - iu) + (1 - p(3))*p(5)/(p(5) + iu) - 1)
             case default
                 s = 0
             end select

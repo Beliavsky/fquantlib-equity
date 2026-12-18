@@ -1,4 +1,4 @@
-! Double Heston, NIG, CGMY and Meixner European options (qf_cf_models):
+! Double Heston, NIG, CGMY, Meixner and Kou European options (qf_cf_models):
 ! - calls against the R scripts in c:/rcode/option_pricing (S = 100,
 !   K = 80..120, r = 0.05, q = 0, T = 1; R integrate with rel.tol 1e-8);
 ! - E[S_T/F] = 1 (phi(-i) = 1) for every family;
@@ -15,6 +15,8 @@ program test_cf_models
     use qf_cf_models
     use qf_heston, only: heston_parameters, heston_result, heston_price
     use qf_variance_gamma, only: vg_parameters, vg_result, variance_gamma_price
+    use qf_heston, only: bates_double_exp_jumps, bates_double_exp_price
+    use qf_equity, only: black_price
     implicit none
     real(dp), parameter :: ks(9) = [80, 85, 90, 95, 100, 105, 110, 115, 120]
     real(dp) :: f, d
@@ -25,6 +27,7 @@ program test_cf_models
     call martingale()
     call heston_limits()
     call cgmy_limits()
+    call kou_limits()
     call calibration()
     print '(a)', 'test_cf_models: all passed'
 contains
@@ -38,6 +41,9 @@ contains
         real(dp), parameter :: r_meixner(9) = [24.09536108983478_dp, 19.58471290357545_dp, 15.31252666197908_dp, &
             11.43097492799104_dp, 8.11139854817653_dp, 5.48188943900634_dp, 3.56141166444303_dp, &
             2.25387368753582_dp, 1.40692963414258_dp]
+        real(dp), parameter :: r_kou(9) = [24.92369285590213_dp, 20.89311531526282_dp, 17.19665738110039_dp, &
+            13.89187957492166_dp, 11.01447989208591_dp, 8.57473116751142_dp, 6.55877051935891_dp, &
+            4.93346539894281_dp, 3.65301719753814_dp]
         real(dp), parameter :: r_dh(9) = [24.92274397051132_dp, 20.76741192721722_dp, 16.88566235532555_dp, &
             13.35253745981177_dp, 10.23797879400735_dp, 7.59456341353477_dp, 5.44590347336794_dp, &
             3.77981366871514_dp, 2.54950684204280_dp]
@@ -48,6 +54,8 @@ contains
             0.0_dp, 0.0_dp]), r_cgmy)
         call check('meixner', cfm_model(cfm_meixner, [0.2_dp, -0.1_dp, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
             0.0_dp, 0.0_dp, 0.0_dp]), r_meixner)
+        call check('kou', cfm_model(cfm_kou, [0.2_dp, 0.5_dp, 0.3_dp, 25.0_dp, 10.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp]), r_kou)
         call check('double_heston', cfm_model(cfm_double_heston, [0.025_dp, 3.0_dp, 0.025_dp, 0.25_dp, -0.6_dp, &
             0.015_dp, 0.8_dp, 0.015_dp, 0.5_dp, -0.3_dp]), r_dh)
     end subroutine against_r
@@ -137,6 +145,29 @@ contains
         if (e > 1.0e-6_dp) error stop 'CGMY Y = 1'
     end subroutine cgmy_limits
 
+    subroutine kou_limits()
+        type(heston_result) :: hr(9)
+        type(cfm_model) :: m
+        real(dp) :: pr(9), e
+        integer :: st(9), j
+
+        ! lambda = 0: Black-Scholes
+        m = cfm_model(cfm_kou, [0.25_dp, 0.0_dp, 0.3_dp, 25.0_dp, 10.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, 100*exp(0.0125_dp), exp(-0.02_dp), [(qf_put, j = 1, 9)], ks, pr, st)
+        e = maxval(abs(pr - black_price(qf_put, 100*exp(0.0125_dp), ks, exp(-0.02_dp), 0.25_dp*sqrt(0.5_dp))))
+        print '(a,es10.2)', 'Kou with no jumps against Black-Scholes:', e
+        if (e > 1.0e-9_dp) error stop 'Kou lambda = 0'
+        ! Bates with double-exponential jumps and constant variance
+        m = cfm_model(cfm_kou, [0.18_dp, 1.5_dp, 0.35_dp, 12.0_dp, 6.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, 100*exp(0.0125_dp), exp(-0.02_dp), [(qf_put, j = 1, 9)], ks, pr, st)
+        hr = bates_double_exp_price(qf_put, 100.0_dp, ks, 0.5_dp, 0.04_dp, 0.015_dp, &
+            heston_parameters(0.18_dp**2, 1.0_dp, 0.18_dp**2, 0.0_dp, 0.0_dp), &
+            bates_double_exp_jumps(1.5_dp, 1/12.0_dp, 1/6.0_dp, 0.35_dp), 1.0e-10_dp)
+        e = maxval(abs(pr - hr%price))
+        print '(a,es10.2)', 'Kou against Bates double-exponential with constant variance:', e
+        if (any(hr%status /= qf_ok) .or. e > 1.0e-7_dp) error stop 'Kou against Bates'
+    end subroutine kou_limits
+
     subroutine calibration()
         type(cfm_slice), allocatable :: sl(:)
         type(cfm_fit_result) :: fit
@@ -175,6 +206,10 @@ contains
         fit = cfm_calibrate(cfm_meixner, sl, [0.2_dp, -0.5_dp, 1.0_dp], [0.01_dp, -3.1_dp, 0.01_dp], &
             [3.0_dp, 3.1_dp, 50.0_dp], 200)
         print '(a,es10.2,a,3f9.4)', 'Meixner: rmse vol', fit%rmse_vol, ', alpha beta delta', fit%model%p(1:3)
+        other = min(other, fit%rmse_vol)
+        fit = cfm_calibrate(cfm_kou, sl, [0.15_dp, 1.0_dp, 0.3_dp, 20.0_dp, 8.0_dp], [0.01_dp, 0.0_dp, 0.0_dp, &
+            1.5_dp, 0.5_dp], [1.0_dp, 20.0_dp, 1.0_dp, 200.0_dp, 100.0_dp], 200)
+        print '(a,es10.2,a,5f9.4)', 'Kou: rmse vol', fit%rmse_vol, ', sigma lambda p eta1 eta2', fit%model%p(1:5)
         other = min(other, fit%rmse_vol)
         if (other < 100*dh_rmse) error stop 'one-factor models should fit the two-factor chain worse'
         ! NIG recovers its own prices
