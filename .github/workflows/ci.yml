@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / GNU Fortran ${{ matrix.gcc }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GNU Fortran 16 where setup-fortran provides it; 14 elsewhere.
+          - os: ubuntu-latest
+            gcc: '16'
+          - os: macos-latest
+            gcc: '14'
+          - os: windows-latest
+            gcc: '14'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: ${{ matrix.gcc }}
+
+      - name: Show compiler version
+        shell: bash
+        run: '"$FC" --version'
+
+      - uses: fortran-lang/setup-fpm@v11
+        if: runner.os != 'macOS'
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # 0.14 passes archive members directly, avoiding Linux's shell-argument limit.
+          fpm-version: 'v0.14.0'
+
+      # The downloaded macOS binary can require an unavailable GCC runtime;
+      # Homebrew installs fpm with its runtime dependencies.
+      - name: Install fpm on macOS
+        if: runner.os == 'macOS'
+        run: brew install fpm
+
+      - name: Show fpm version
+        run: fpm --version
+
+      - name: Build
+        run: fpm build --profile release
+
+      - name: Test
+        run: fpm test --profile release
