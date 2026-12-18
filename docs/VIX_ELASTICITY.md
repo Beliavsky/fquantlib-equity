@@ -168,6 +168,9 @@ Monday and lowest on Friday:
   - Alternatively, model the log level as a seasonal pattern (weekday and
     holiday dummies) plus the stochastic part.
 
+Whether VIX futures price these and annual effects, and what that means for
+carry, is in [VIX_FUTURES_SEASONALITY.md](VIX_FUTURES_SEASONALITY.md).
+
 ## Use in pricing
 
 [DMR](DMR.md) takes powers α, β ∈ [½, 3/2], so a joint fit can choose the
