@@ -19,12 +19,23 @@
 !            (qf_vix_displaced): the floor c with a 95% interval, kappa, the
 !            median level c + exp(mu), sigma, the half-life in days and the
 !            log-likelihood gain over c = 0, on the same periods and samplings;
-!            then the volatility of log(VIX - c) by VIX level at the weekly c.
+!            then the volatility of log(VIX - c) by VIX level at the weekly c;
+!   nig      the same with NIG innovations (qf_vix_nig): c and its interval,
+!            kappa, c + exp(mu), sigma, alpha, beta, alpha - beta (moments
+!            E[(VIX - c)^p] finite for p below it), alpha delta of one step
+!            (small: heavy tails) and the log-likelihood gain over the
+!            Gaussian displaced fit at the same c;
+!   nig_level the NIG fit with skew depending on the level at the start of
+!            each step (qf_vix_nig_level), at the NIG floor: alpha, r0, r1,
+!            the skewness of one step's shock at VIX 12, 20 and 40, and the
+!            likelihood-ratio statistic against a constant skew (chi2(1)).
 program vix_elasticity
     use iso_fortran_env, only: output_unit
     use qf_equity, only: dp
     use qf_cev_elasticity, only: cev_fit_result, cev_fit
     use qf_vix_displaced, only: displaced_fit_result, displaced_fit
+    use qf_vix_nig, only: nig_fit_result, nig_fit
+    use qf_vix_nig_level, only: nig_level_fit_result, nig_level_fit, nig_level_skewness
     implicit none
     character(len=4096) :: line
     character(len=64) :: column, fields(64)
@@ -105,6 +116,28 @@ program vix_elasticity
     call fit_displaced('2008-2019', '2008', '2019', .true.)
     call fit_displaced('2020-', '2020', '9999', .true.)
     call displaced_buckets()
+    write(output_unit, '(a)') ''
+    write(output_unit, '(a)') 'nig,sampling,period,steps,c,c_lo,c_hi,kappa,c_plus_exp_mu,sigma,alpha,beta,' &
+        //'alpha_minus_beta,step_alpha_delta,loglik_gain_over_gaussian'
+    call fit_nig('all', '0000', '9999', .false.)
+    call fit_nig('1990-2007', '1990', '2007', .false.)
+    call fit_nig('2008-2019', '2008', '2019', .false.)
+    call fit_nig('2020-', '2020', '9999', .false.)
+    call fit_nig('all', '0000', '9999', .true.)
+    call fit_nig('1990-2007', '1990', '2007', .true.)
+    call fit_nig('2008-2019', '2008', '2019', .true.)
+    call fit_nig('2020-', '2020', '9999', .true.)
+    write(output_unit, '(a)') ''
+    write(output_unit, '(a)') 'nig_level,sampling,period,steps,c,kappa,alpha,r0,r1,skew_vix12,skew_vix20,skew_vix40,' &
+        //'lr_against_constant_skew'
+    call fit_nig_level('all', '0000', '9999', .false.)
+    call fit_nig_level('1990-2007', '1990', '2007', .false.)
+    call fit_nig_level('2008-2019', '2008', '2019', .false.)
+    call fit_nig_level('2020-', '2020', '9999', .false.)
+    call fit_nig_level('all', '0000', '9999', .true.)
+    call fit_nig_level('1990-2007', '1990', '2007', .true.)
+    call fit_nig_level('2008-2019', '2008', '2019', .true.)
+    call fit_nig_level('2020-', '2020', '9999', .true.)
 contains
     ! Days since 1970-01-01 (proleptic Gregorian).
     pure integer function day_number(d) result(z)
@@ -289,6 +322,37 @@ contains
             'daily    ', wednesdays)), name, f%n, f%c, f%c_lo, f%c_hi, f%kappa, f%c + exp(f%mu), f%sigma, &
             365*log(2.0_dp)/f%kappa, f%loglik - f%loglik_c0
     end subroutine fit_displaced
+
+    subroutine fit_nig(name, y0, y1, wednesdays)
+        character(*), intent(in) :: name, y0, y1
+        logical, intent(in) :: wednesdays
+        type(nig_fit_result) :: f
+        real(dp), allocatable :: v(:)
+
+        call period_rows(y0, y1, wednesdays, v)
+        if (size(v) < 30) return
+        f = nig_fit(v, merge(1.0_dp/52, 1.0_dp/252, wednesdays))
+        write(output_unit, '(a,",",a,",",a,",",i0,11(",",f0.4))') 'nig', trim(merge('wednesday', &
+            'daily    ', wednesdays)), name, f%n, f%c, f%c_lo, f%c_hi, f%kappa, f%c + exp(f%mu), f%sigma, &
+            f%alpha, f%beta, f%alpha - f%beta, f%step_alpha_delta, f%loglik - f%loglik_gauss
+    end subroutine fit_nig
+
+    subroutine fit_nig_level(name, y0, y1, wednesdays)
+        character(*), intent(in) :: name, y0, y1
+        logical, intent(in) :: wednesdays
+        type(nig_level_fit_result) :: f
+        real(dp), allocatable :: v(:)
+        real(dp) :: sk(3)
+
+        call period_rows(y0, y1, wednesdays, v)
+        if (size(v) < 30) return
+        f = nig_level_fit(v, merge(1.0_dp/52, 1.0_dp/252, wednesdays))
+        if (f%status /= 0) return
+        sk = nig_level_skewness(f%model, [12.0_dp, 20.0_dp, 40.0_dp])
+        write(output_unit, '(a,",",a,",",a,",",i0,9(",",f0.4))') 'nig_level', trim(merge('wednesday', &
+            'daily    ', wednesdays)), name, f%n, f%model%c, f%model%kappa, f%model%alpha, f%model%r0, &
+            f%model%r1, sk, 2*(f%loglik - f%loglik_constant)
+    end subroutine fit_nig_level
 
     ! Weekly volatility of log(VIX - c) by VIX level, c from the weekly fit.
     subroutine displaced_buckets()

@@ -113,7 +113,8 @@ the same days as the Heston fits. RMSE is over the futures in VIX points:
   [VIX_FUTURES_HISTORY.md](VIX_FUTURES_HISTORY.md)).
 - **Upper wing.** It flattens at high strikes: the local Black volatility
   levels off at σ. Steep upper wings need stochastic vol-of-vol or upward
-  jumps.
+  jumps. [VIX_NIG.md](VIX_NIG.md) drives the same model with NIG shocks,
+  which steepens the upper wing while keeping the future finite.
 - **No link to the SPX.** For joint SPX/VIX work use the variance models
   ([DMR](DMR.md), [Cont–Kokholm](CONT_KOKHOLM.md)), where the floor comes
   from θ and κ.
