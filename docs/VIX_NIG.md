@@ -163,6 +163,57 @@ skew, χ²(1), with 3.84 at 5%. Skewness is that of one step's shock:
   constant skew. After a spike it flattens the smile, since the skew is
   smaller then.
 
+### Is it in S&P 500 and VIX futures returns?
+
+`tools/level_skew.py` repeats the test on two series:
+
+- **S&P 500 (^GSPC, 1990–2026) and SPY (1993–2026):** log returns divided
+  by the VIX-implied volatility over the interval.
+- **Monthly VIX futures (2013–2025):** daily changes of log(F − 6.2)
+  divided by the volatility of their maturity bucket.
+
+The scale of both standardized series moves with the level: for the S&P,
+returns are smaller than VIX implies by a different amount at each level.
+So the NIG fits let the scale and the skew depend on the level, and test
+them in turn.
+
+| series | LR: scale varies | LR: skew varies, given scale | skew at VIX 12 / 20 / 40 |
+|---|---|---|---|
+| S&P 500, daily | 176 | 0.6 | −0.42 / −0.41 / −0.38 |
+| S&P 500, weekly | 8.1 | 0.0 | −0.84 / −0.80 / −0.75 |
+| SPY, daily | 182 | 0.5 | −0.50 / −0.47 / −0.42 |
+| VIX futures, front (5–35 days) | 155 | 1.2 | +1.17 / +1.05 / +0.88 |
+| VIX futures, middle (36–119 days) | 532 | 21 | +0.77 / +0.95 / +0.99 |
+| VIX futures, back (120–250 days) | 1006 | 40 | +0.31 / +0.57 / +0.66 |
+| VIX futures, daily mean across contracts | 238 | 7.5 | +0.61 / +0.77 / +0.79 |
+
+- **S&P 500: no level-dependent skew.** The skew is the same at every
+  level: about −0.4 daily and −0.8 weekly. Moment skewness by bucket looks
+  less negative at high VIX (−0.67 below 13, −0.28 above 40), but the
+  standard errors are large. A fit with only the skew free reports a
+  significant effect, of the wrong sign, which is the scale variation
+  leaking into β.
+- **VIX futures: not the spot pattern.** Front contracts have a positive
+  skew of about +1 at every level. Longer contracts, and the daily mean
+  across contracts, are slightly more skewed at high VIX, the opposite of
+  spot VIX. That effect is modest: the likelihood ratios of 21 and 40 count
+  each contract-day as independent, and same-day contracts are highly
+  correlated. The scale effect is far stronger, so a floor of 6.2 does not
+  flatten the futures' volatility across levels. A floor near 9 does
+  better on 2013–2025.
+- **So the level-dependent skew is a feature of spot VIX.** The overall
+  signs mirror each other: VIX is skewed up and the S&P down, through their
+  negative correlation. But the S&P's skew does not move with the level,
+  so spot VIX's falling skew is not an image of equity returns. It most
+  likely comes from spot VIX's own dynamics near its floor (a fast,
+  short-lived component). That component is averaged out in the futures,
+  which are expectations of VIX over a month or more.
+- **For pricing VIX options and futures**, which settle on VIX but are
+  priced off the futures curve, use a constant skew (`qf_vix_nig`) with a
+  level-dependent scale or floor. The level-dependent skew of
+  `qf_vix_nig_level` belongs to models of spot VIX itself, such as
+  short-dated VIX options near settlement or risk on spot VIX.
+
 ### Verification of the level model
 
 `test/test_vix_nig_level.f90`:
