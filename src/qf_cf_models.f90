@@ -30,6 +30,14 @@
 !     psi(u) = -sigma^2 u^2/2 + lambda (p eta1/(eta1 - i u)
 !              + (1 - p) eta2/(eta2 + i u) - 1),
 !     needs eta1 > 1 (E[e^J] finite); lambda = 0 is Black-Scholes.
+!   Displaced diffusion (sigma, d) and displaced Merton (sigma, d, lambda,
+!     mu_J, sigma_J): Y = S_T + d, in price units, is lognormal, or Merton
+!     (Brownian motion plus compound Poisson N(mu_J, sigma_J^2) log jumps,
+!     psi(u) = -sigma^2 u^2/2 + lambda (exp(i u mu_J - sigma_J^2 u^2/2) - 1)),
+!     with E[Y] = F + d; an option on S at K is one on Y at K + d (a call
+!     with K + d <= 0 is the forward D (F - K), the put 0). cfm_cf gives
+!     the characteristic function of ln(Y/(F + d)). d > 0 adds downside skew
+!     (S >= -d); d < 0 upside skew.
 !   Levy parameters are per year; the smile of every maturity follows from
 !   one distribution, so the skew decays like 1/sqrt(T).
 !
@@ -47,7 +55,8 @@ module qf_cf_models
 
     real(dp), parameter :: pi = acos(-1.0_dp)
     complex(dp), parameter :: ci = (0.0_dp, 1.0_dp)
-    integer, parameter, public :: cfm_double_heston = 1, cfm_nig = 2, cfm_cgmy = 3, cfm_meixner = 4, cfm_kou = 5
+    integer, parameter, public :: cfm_double_heston = 1, cfm_nig = 2, cfm_cgmy = 3, cfm_meixner = 4, cfm_kou = 5, &
+        cfm_displaced = 6, cfm_displaced_merton = 7
     integer, parameter, public :: cfm_nparam = 10
 
     type, public :: cfm_model
@@ -81,8 +90,10 @@ contains
             cfm_count = 3
         case (cfm_cgmy)
             cfm_count = 4
-        case (cfm_kou)
+        case (cfm_kou, cfm_displaced_merton)
             cfm_count = 5
+        case (cfm_displaced)
+            cfm_count = 2
         case default
             cfm_count = 0
         end select
@@ -103,6 +114,10 @@ contains
             s = 'meixner'
         case (cfm_kou)
             s = 'kou'
+        case (cfm_displaced)
+            s = 'displaced'
+        case (cfm_displaced_merton)
+            s = 'displaced_merton'
         case default
             s = 'unknown'
         end select
@@ -129,6 +144,10 @@ contains
             case (cfm_kou)
                 cfm_valid = p(1) >= 0 .and. p(2) >= 0 .and. p(3) >= 0 .and. p(3) <= 1 .and. p(4) > 1 .and. &
                     p(5) > 0 .and. (p(1) > 0 .or. p(2) > 0)
+            case (cfm_displaced)
+                cfm_valid = p(1) > 0
+            case (cfm_displaced_merton)
+                cfm_valid = p(1) >= 0 .and. p(3) >= 0 .and. p(5) >= 0 .and. (p(1) > 0 .or. (p(3) > 0 .and. p(5) > 0))
             end select
         end associate
     contains
@@ -156,6 +175,10 @@ contains
                 v = p(1)**2*p(3)/(2*cos(p(2)/2)**2)
             case (cfm_kou)
                 v = p(1)**2 + p(2)*(2*p(3)/p(4)**2 + 2*(1 - p(3))/p(5)**2)
+            case (cfm_displaced)
+                v = p(1)**2
+            case (cfm_displaced_merton)
+                v = p(1)**2 + p(3)*(p(4)**2 + p(5)**2)
             case default
                 v = ieee_value(0.0_dp, ieee_quiet_nan)
             end select
@@ -234,6 +257,10 @@ contains
                 s = 2*p(3)*(log(cos(p(2)/2)) - log_cosh(z))
             case (cfm_kou)
                 s = 0.5_dp*p(1)**2*iu*iu + p(2)*(p(3)*p(4)/(p(4) - iu) + (1 - p(3))*p(5)/(p(5) + iu) - 1)
+            case (cfm_displaced)
+                s = 0.5_dp*p(1)**2*iu*iu
+            case (cfm_displaced_merton)
+                s = 0.5_dp*p(1)**2*iu*iu + p(3)*(exp(iu*p(4) + 0.5_dp*p(5)**2*iu*iu) - 1)
             case default
                 s = 0
             end select
@@ -258,12 +285,15 @@ contains
         real(dp), intent(out) :: price(:)
         integer, intent(out) :: status(:)
         real(dp), intent(in), optional :: tolerance
-        real(dp) :: tol, err(size(strike))
-        integer :: nev, j
+        real(dp) :: tol, err(size(strike)), shift, ks(size(strike))
+        integer :: nev, j, sd(size(strike))
 
         price = ieee_value(0.0_dp, ieee_quiet_nan)
         status = qf_invalid
         if (.not. cfm_valid(m) .or. .not. (maturity >= 0) .or. .not. (forward > 0) .or. .not. (discount > 0)) return
+        shift = 0
+        if (m%family == cfm_displaced .or. m%family == cfm_displaced_merton) shift = m%p(2)
+        if (.not. (forward + shift > 0)) return
         if (maturity == 0) then
             do j = 1, size(strike)
                 if (side(j) == qf_call) price(j) = discount*max(forward - strike(j), 0.0_dp)
@@ -274,8 +304,18 @@ contains
         end if
         tol = 1.0e-9_dp
         if (present(tolerance)) tol = tolerance
-        call lewis_strip(cf, side, forward, discount, strike, 1/sqrt(maturity*cfm_variance(m)), tol, price, err, &
+        ks = strike + shift
+        sd = side
+        where (.not. (ks > 0)) sd = 0
+        call lewis_strip(cf, sd, forward + shift, discount, ks, 1/sqrt(maturity*cfm_variance(m)), tol, price, err, &
             status, nev)
+        do j = 1, size(strike)
+            if (sd(j) /= 0 .or. .not. (strike(j) == strike(j))) cycle
+            ! Y > 0 >= K + d: the call is the forward, the put worthless
+            if (side(j) == qf_call) price(j) = discount*(forward - strike(j))
+            if (side(j) == qf_put) price(j) = 0
+            if (side(j) == qf_call .or. side(j) == qf_put) status(j) = qf_ok
+        end do
     contains
         pure subroutine cf(u, phi, st)
             complex(dp), intent(in) :: u

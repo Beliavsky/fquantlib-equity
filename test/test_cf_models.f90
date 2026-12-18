@@ -1,4 +1,5 @@
-! Double Heston, NIG, CGMY, Meixner and Kou European options (qf_cf_models):
+! Double Heston, NIG, CGMY, Meixner, Kou, displaced diffusion and displaced
+! Merton European options (qf_cf_models):
 ! - calls against the R scripts in c:/rcode/option_pricing (S = 100,
 !   K = 80..120, r = 0.05, q = 0, T = 1; R integrate with rel.tol 1e-8);
 ! - E[S_T/F] = 1 (phi(-i) = 1) for every family;
@@ -17,6 +18,7 @@ program test_cf_models
     use qf_variance_gamma, only: vg_parameters, vg_result, variance_gamma_price
     use qf_heston, only: bates_double_exp_jumps, bates_double_exp_price
     use qf_equity, only: black_price
+    use qf_merton, only: merton_parameters, merton_result, merton_european
     implicit none
     real(dp), parameter :: ks(9) = [80, 85, 90, 95, 100, 105, 110, 115, 120]
     real(dp) :: f, d
@@ -28,6 +30,7 @@ program test_cf_models
     call heston_limits()
     call cgmy_limits()
     call kou_limits()
+    call displaced_limits()
     call calibration()
     print '(a)', 'test_cf_models: all passed'
 contains
@@ -44,6 +47,12 @@ contains
         real(dp), parameter :: r_kou(9) = [24.92369285590213_dp, 20.89311531526282_dp, 17.19665738110039_dp, &
             13.89187957492166_dp, 11.01447989208591_dp, 8.57473116751142_dp, 6.55877051935891_dp, &
             4.93346539894281_dp, 3.65301719753814_dp]
+        real(dp), parameter :: r_dd(9) = [26.68921723669877_dp, 23.10239894666318_dp, 19.80920487627228_dp, &
+            16.82631519892724_dp, 14.16067599484819_dp, 11.80984649969003_dp, 9.76308682613432_dp, &
+            8.00293204899856_dp, 6.50699498006647_dp]
+        real(dp), parameter :: r_dm(9) = [29.51588025486524_dp, 26.15458423794635_dp, 23.03309161446014_dp, &
+            20.16323978326094_dp, 17.55108566697959_dp, 15.19679076617082_dp, 13.09497448522708_dp, &
+            11.23543169317440_dp, 9.60408485859807_dp]
         real(dp), parameter :: r_dh(9) = [24.92274397051132_dp, 20.76741192721722_dp, 16.88566235532555_dp, &
             13.35253745981177_dp, 10.23797879400735_dp, 7.59456341353477_dp, 5.44590347336794_dp, &
             3.77981366871514_dp, 2.54950684204280_dp]
@@ -56,6 +65,10 @@ contains
             0.0_dp, 0.0_dp, 0.0_dp]), r_meixner)
         call check('kou', cfm_model(cfm_kou, [0.2_dp, 0.5_dp, 0.3_dp, 25.0_dp, 10.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
             0.0_dp, 0.0_dp]), r_kou)
+        call check('displaced', cfm_model(cfm_displaced, [0.2_dp, 50.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp, 0.0_dp]), r_dd)
+        call check('displaced_merton', cfm_model(cfm_displaced_merton, [0.2_dp, 50.0_dp, 0.5_dp, -0.1_dp, 0.25_dp, &
+            0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp]), r_dm)
         call check('double_heston', cfm_model(cfm_double_heston, [0.025_dp, 3.0_dp, 0.025_dp, 0.25_dp, -0.6_dp, &
             0.015_dp, 0.8_dp, 0.015_dp, 0.5_dp, -0.3_dp]), r_dh)
     end subroutine against_r
@@ -168,6 +181,53 @@ contains
         if (any(hr%status /= qf_ok) .or. e > 1.0e-7_dp) error stop 'Kou against Bates'
     end subroutine kou_limits
 
+    subroutine displaced_limits()
+        type(merton_result) :: mr
+        type(cfm_model) :: m
+        real(dp) :: pr(9), pb(9), e, fw, df
+        integer :: st(9), j
+
+        fw = 100*exp(0.0125_dp)
+        df = exp(-0.02_dp)
+        ! d = 0: Black-Scholes
+        m = cfm_model(cfm_displaced, [0.25_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, fw, df, [(qf_put, j = 1, 9)], ks, pr, st)
+        e = maxval(abs(pr - black_price(qf_put, fw, ks, df, 0.25_dp*sqrt(0.5_dp))))
+        print '(a,es10.2)', 'displaced with d = 0 against Black-Scholes:', e
+        if (e > 1.0e-9_dp) error stop 'displaced d = 0'
+        ! d = 40: Black on F + d, K + d
+        m%p(2) = 40
+        call cfm_price_strip(m, 0.5_dp, fw, df, [(qf_put, j = 1, 9)], ks, pr, st)
+        e = maxval(abs(pr - black_price(qf_put, fw + 40, ks + 40, df, 0.25_dp*sqrt(0.5_dp))))
+        print '(a,es10.2)', 'displaced with d = 40 against shifted Black:', e
+        if (e > 1.0e-9_dp) error stop 'displaced d = 40'
+        ! displaced Merton with no jumps is displaced
+        m = cfm_model(cfm_displaced_merton, [0.25_dp, 40.0_dp, 0.0_dp, -0.1_dp, 0.2_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, fw, df, [(qf_put, j = 1, 9)], ks, pb, st)
+        e = maxval(abs(pr - pb))
+        print '(a,es10.2)', 'displaced Merton with no jumps against displaced:', e
+        if (e > 1.0e-9_dp) error stop 'displaced Merton lambda = 0'
+        ! d = 0: Merton (qf_merton)
+        m = cfm_model(cfm_displaced_merton, [0.2_dp, 0.0_dp, 0.8_dp, -0.12_dp, 0.18_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, fw, df, [(qf_call, j = 1, 9)], ks, pr, st)
+        e = 0
+        do j = 1, 9
+            mr = merton_european(qf_call, 100.0_dp, ks(j), 0.5_dp, 0.04_dp, 0.015_dp, &
+                merton_parameters(0.2_dp, 0.8_dp, -0.12_dp, 0.18_dp))
+            e = max(e, abs(mr%price - pr(j)))
+        end do
+        print '(a,es10.2)', 'displaced Merton with d = 0 against qf_merton:', e
+        if (e > 1.0e-8_dp) error stop 'displaced Merton d = 0'
+        ! strikes at or below -d: calls are forwards, puts worthless
+        m = cfm_model(cfm_displaced, [0.25_dp, -60.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, fw, df, [qf_call, qf_put], [50.0_dp, 60.0_dp], pr(1:2), st(1:2))
+        if (any(st(1:2) /= qf_ok) .or. abs(pr(1) - df*(fw - 50)) > 1.0e-12_dp .or. pr(2) /= 0) &
+            error stop 'displaced strikes below the floor'
+    end subroutine displaced_limits
+
     subroutine calibration()
         type(cfm_slice), allocatable :: sl(:)
         type(cfm_fit_result) :: fit
@@ -210,6 +270,14 @@ contains
         fit = cfm_calibrate(cfm_kou, sl, [0.15_dp, 1.0_dp, 0.3_dp, 20.0_dp, 8.0_dp], [0.01_dp, 0.0_dp, 0.0_dp, &
             1.5_dp, 0.5_dp], [1.0_dp, 20.0_dp, 1.0_dp, 200.0_dp, 100.0_dp], 200)
         print '(a,es10.2,a,5f9.4)', 'Kou: rmse vol', fit%rmse_vol, ', sigma lambda p eta1 eta2', fit%model%p(1:5)
+        other = min(other, fit%rmse_vol)
+        fit = cfm_calibrate(cfm_displaced, sl, [0.1_dp, 100.0_dp], [0.005_dp, -50.0_dp], [2.0_dp, 500.0_dp], 200)
+        print '(a,es10.2,a,2f9.4)', 'displaced: rmse vol', fit%rmse_vol, ', sigma d', fit%model%p(1:2)
+        other = min(other, fit%rmse_vol)
+        fit = cfm_calibrate(cfm_displaced_merton, sl, [0.1_dp, 100.0_dp, 0.5_dp, -0.1_dp, 0.15_dp], &
+            [0.001_dp, -50.0_dp, 0.0_dp, -1.0_dp, 0.01_dp], [2.0_dp, 500.0_dp, 20.0_dp, 0.5_dp, 1.0_dp], 200)
+        print '(a,es10.2,a,5f9.4)', 'displaced Merton: rmse vol', fit%rmse_vol, ', sigma d lambda muJ sigmaJ', &
+            fit%model%p(1:5)
         other = min(other, fit%rmse_vol)
         if (other < 100*dh_rmse) error stop 'one-factor models should fit the two-factor chain worse'
         ! NIG recovers its own prices
