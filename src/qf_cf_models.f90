@@ -30,6 +30,17 @@
 !     psi(u) = -sigma^2 u^2/2 + lambda (p eta1/(eta1 - i u)
 !              + (1 - p) eta2/(eta2 + i u) - 1),
 !     needs eta1 > 1 (E[e^J] finite); lambda = 0 is Black-Scholes.
+!   Generalized hyperbolic (lambda, alpha, beta, delta), as in the R script
+!     xgen_hyp_options.r: the log return to T is GH(lambda, alpha, beta,
+!     delta T) shifted to E[S_T] = F, with moment generating function
+!       M(s) = (gamma/gamma_s)^lambda K_lambda(delta T gamma_s)/K_lambda(delta T gamma),
+!     gamma_s = sqrt(alpha^2 - (beta + s)^2); needs |beta| < alpha and
+!     |beta + 1| < alpha. lambda = -1/2 is NIG, lambda = 1 hyperbolic. For
+!     lambda /= -1/2 the laws at different T are not those of one Levy
+!     process (GH is not closed under convolution); each maturity is its own
+!     distribution. K_lambda(z) at complex z, Re z > 0, is
+!       e^{-z} int_0^inf exp(-z (cosh t - 1)) cosh(lambda t) dt
+!     by the trapezoid rule (cfm_bessel_kve), exponentially convergent.
 !   Displaced diffusion (sigma, d) and displaced Merton (sigma, d, lambda,
 !     mu_J, sigma_J): Y = S_T + d, in price units, is lognormal, or Merton
 !     (Brownian motion plus compound Poisson N(mu_J, sigma_J^2) log jumps,
@@ -56,7 +67,7 @@ module qf_cf_models
     real(dp), parameter :: pi = acos(-1.0_dp)
     complex(dp), parameter :: ci = (0.0_dp, 1.0_dp)
     integer, parameter, public :: cfm_double_heston = 1, cfm_nig = 2, cfm_cgmy = 3, cfm_meixner = 4, cfm_kou = 5, &
-        cfm_displaced = 6, cfm_displaced_merton = 7
+        cfm_displaced = 6, cfm_displaced_merton = 7, cfm_gh = 8
     integer, parameter, public :: cfm_nparam = 10
 
     type, public :: cfm_model
@@ -78,7 +89,7 @@ module qf_cf_models
     end type cfm_fit_result
 
     public :: cfm_count, cfm_name, cfm_valid, cfm_cf, cfm_variance, cfm_price_strip, cfm_slice_vols, &
-        cfm_calibrate, cfm_black_vol
+        cfm_calibrate, cfm_black_vol, cfm_bessel_kve
 contains
     pure integer function cfm_count(family)
         integer, intent(in) :: family
@@ -88,7 +99,7 @@ contains
             cfm_count = 10
         case (cfm_nig, cfm_meixner)
             cfm_count = 3
-        case (cfm_cgmy)
+        case (cfm_cgmy, cfm_gh)
             cfm_count = 4
         case (cfm_kou, cfm_displaced_merton)
             cfm_count = 5
@@ -118,6 +129,8 @@ contains
             s = 'displaced'
         case (cfm_displaced_merton)
             s = 'displaced_merton'
+        case (cfm_gh)
+            s = 'gh'
         case default
             s = 'unknown'
         end select
@@ -146,6 +159,9 @@ contains
                     p(5) > 0 .and. (p(1) > 0 .or. p(2) > 0)
             case (cfm_displaced)
                 cfm_valid = p(1) > 0
+            case (cfm_gh)
+                cfm_valid = abs(p(1)) <= 50 .and. p(2) > 0 .and. p(4) > 0 .and. abs(p(3)) < p(2) .and. &
+                    abs(p(3) + 1) < p(2)
             case (cfm_displaced_merton)
                 cfm_valid = p(1) >= 0 .and. p(3) >= 0 .and. p(5) >= 0 .and. (p(1) > 0 .or. (p(3) > 0 .and. p(5) > 0))
             end select
@@ -177,6 +193,8 @@ contains
                 v = p(1)**2 + p(2)*(2*p(3)/p(4)**2 + 2*(1 - p(3))/p(5)**2)
             case (cfm_displaced)
                 v = p(1)**2
+            case (cfm_gh)
+                v = p(4)*p(2)**2/sqrt(p(2)**2 - p(3)**2)**3
             case (cfm_displaced_merton)
                 v = p(1)**2 + p(3)*(p(4)**2 + p(5)**2)
             case default
@@ -202,6 +220,12 @@ contains
             select case (m%family)
             case (cfm_double_heston)
                 e = heston_log_cf(u, maturity, p(1:5)) + heston_log_cf(u, maturity, p(6:10))
+            case (cfm_gh)
+                if (maturity == 0) then
+                    e = 0
+                else
+                    e = gh_log_mgf(ci*u) - ci*u*real(gh_log_mgf((1.0_dp, 0.0_dp)), dp)
+                end if
             case default
                 e = maturity*(levy_psi(m, u) - ci*u*real(levy_psi(m, -ci), dp))
             end select
@@ -209,7 +233,53 @@ contains
         if (.not. (ieee_is_finite(real(e)) .and. ieee_is_finite(aimag(e)))) return
         phi = exp(e)
         status = qf_ok
+    contains
+        ! ln M(s) of GH(lambda, alpha, beta, delta T), up to 2 pi i.
+        pure complex(dp) function gh_log_mgf(s) result(l)
+            complex(dp), intent(in) :: s
+            complex(dp) :: gs, zs
+            real(dp) :: g0, z0
+
+            associate(p => m%p)
+                g0 = sqrt(p(2)**2 - p(3)**2)
+                gs = sqrt(p(2)**2 - (p(3) + s)**2)
+                zs = p(4)*maturity*gs
+                z0 = p(4)*maturity*g0
+                l = p(1)*log(g0/gs) + log(cfm_bessel_kve(p(1), zs)) - zs - log(cfm_bessel_kve(p(1), cmplx(z0, &
+                    0.0_dp, dp))) + z0
+            end associate
+        end function gh_log_mgf
     end subroutine cfm_cf
+
+    ! e^z K_nu(z) for real nu and Re z > 0: the trapezoid rule on
+    ! int_0^inf exp(-z (cosh t - 1)) cosh(nu t) dt, whose integrand is
+    ! analytic in the strip |Im t| < pi/2 - |arg z|; the step is set from
+    ! that width (error about exp(-2 pi width/h) < 1e-20).
+    pure elemental complex(dp) function cfm_bessel_kve(nu, z) result(k)
+        real(dp), intent(in) :: nu
+        complex(dp), intent(in) :: z
+        real(dp) :: h, t, width, peak, mag
+        complex(dp) :: term
+        integer :: j
+
+        if (.not. (real(z) > 0)) then
+            k = cmplx(ieee_value(0.0_dp, ieee_quiet_nan), 0.0_dp, dp)
+            return
+        end if
+        width = pi/2 - abs(atan2(aimag(z), real(z)))
+        h = min(0.1_dp, 2*pi*width/46)
+        ! the integrand peaks where sinh t = |nu|/Re z
+        peak = asinh(abs(nu)/real(z))
+        k = 0.5_dp
+        do j = 1, 2000000
+            t = j*h
+            mag = -real(z)*(cosh(t) - 1) + abs(nu)*t
+            term = exp(-z*(cosh(t) - 1))*cosh(nu*t)
+            k = k + term
+            if (t > peak .and. mag < log(1.0e-18_dp*abs(k)) ) exit
+        end do
+        k = h*k
+    end function cfm_bessel_kve
 
     pure complex(dp) function heston_log_cf(u, t, h) result(e)
         complex(dp), intent(in) :: u

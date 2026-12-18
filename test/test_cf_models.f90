@@ -1,5 +1,5 @@
-! Double Heston, NIG, CGMY, Meixner, Kou, displaced diffusion and displaced
-! Merton European options (qf_cf_models):
+! Double Heston, NIG, CGMY, Meixner, Kou, generalized hyperbolic, displaced
+! diffusion and displaced Merton European options (qf_cf_models):
 ! - calls against the R scripts in c:/rcode/option_pricing (S = 100,
 !   K = 80..120, r = 0.05, q = 0, T = 1; R integrate with rel.tol 1e-8);
 ! - E[S_T/F] = 1 (phi(-i) = 1) for every family;
@@ -21,6 +21,7 @@ program test_cf_models
     use qf_merton, only: merton_parameters, merton_result, merton_european
     implicit none
     real(dp), parameter :: ks(9) = [80, 85, 90, 95, 100, 105, 110, 115, 120]
+    real(dp), parameter :: pi_ = acos(-1.0_dp)
     real(dp) :: f, d
 
     f = 100*exp(0.05_dp)
@@ -31,6 +32,7 @@ program test_cf_models
     call cgmy_limits()
     call kou_limits()
     call displaced_limits()
+    call gh_checks()
     call calibration()
     print '(a)', 'test_cf_models: all passed'
 contains
@@ -228,6 +230,58 @@ contains
             error stop 'displaced strikes below the floor'
     end subroutine displaced_limits
 
+    subroutine gh_checks()
+        real(dp), parameter :: r_hyp(9) = [24.37404100182289_dp, 20.00949892823837_dp, 15.89410449638295_dp, &
+            12.13259125073129_dp, 8.83818117730041_dp, 6.10918294065373_dp, 3.99736526203484_dp, &
+            2.48297900994228_dp, 1.47642737550129_dp]
+        real(dp), parameter :: r_gh(9) = [24.25733880053630_dp, 19.82590856257631_dp, 15.62758152429236_dp, &
+            11.77827810425498_dp, 8.41142510925151_dp, 5.64893737388196_dp, 3.55681375921936_dp, &
+            2.10875066086773_dp, 1.19098645514183_dp]
+        real(dp), parameter :: r_gh2(9) = [21.96373550313317_dp, 17.80128115908752_dp, 13.97658109229485_dp, &
+            10.57741378823841_dp, 7.68358539610090_dp, 5.34799812574029_dp, 3.57590658115850_dp, &
+            2.31442787707733_dp, 1.46544643807337_dp]
+        complex(dp) :: z(6), exact
+        type(cfm_model) :: m, nig
+        real(dp), parameter :: ts3(3) = [0.1_dp, 0.5_dp, 2.0_dp]
+        real(dp) :: pr(9), pn(9), e, t
+        integer :: st(9), j, l
+
+        ! K_{1/2} and K_{3/2} in closed form at complex arguments
+        z = [(0.003_dp, 0.0_dp), (0.2_dp, 0.15_dp), (1.0_dp, -2.0_dp), (3.0_dp, 25.0_dp), (40.0_dp, -7.0_dp), &
+            (0.05_dp, 3.0_dp)]
+        e = 0
+        do j = 1, 6
+            exact = sqrt(pi_/(2*z(j)))
+            e = max(e, abs(cfm_bessel_kve(0.5_dp, z(j))/exact - 1), abs(cfm_bessel_kve(-0.5_dp, z(j))/exact - 1), &
+                abs(cfm_bessel_kve(1.5_dp, z(j))/(exact*(1 + 1/z(j))) - 1))
+        end do
+        print '(a,es10.2)', 'Bessel K_{1/2}, K_{3/2} at complex z against closed form: largest relative error', e
+        if (e > 1.0e-12_dp) error stop 'Bessel K'
+        ! against R: hyperbolic (lambda = 1) and lambda = 1/2 at T = 1
+        call check('hyperbolic', cfm_model(cfm_gh, [1.0_dp, 15.0_dp, -5.0_dp, 0.2_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp, 0.0_dp]), r_hyp)
+        call check('gh lambda = 1/2', cfm_model(cfm_gh, [0.5_dp, 15.0_dp, -5.0_dp, 0.2_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+            0.0_dp, 0.0_dp, 0.0_dp]), r_gh)
+        ! lambda = 3/2 at T = 1/2, r = 0.03, q = 0.01 (delta scales with T)
+        m = cfm_model(cfm_gh, [1.5_dp, 12.0_dp, -4.0_dp, 0.3_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        call cfm_price_strip(m, 0.5_dp, 100*exp(0.01_dp), exp(-0.015_dp), [(qf_call, j = 1, 9)], ks, pr, st)
+        print '(a,es10.2)', 'against R, gh lambda = 3/2, T = 1/2: largest difference', maxval(abs(pr - r_gh2))
+        if (any(st /= qf_ok) .or. maxval(abs(pr - r_gh2)) > 2.0e-6_dp) error stop 'GH at T = 1/2'
+        ! lambda = -1/2 is NIG
+        e = 0
+        do l = 1, 3
+            t = ts3(l)
+            m = cfm_model(cfm_gh, [-0.5_dp, 12.0_dp, -4.0_dp, 0.3_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+            nig = cfm_model(cfm_nig, [12.0_dp, -4.0_dp, 0.3_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, &
+                0.0_dp])
+            call cfm_price_strip(m, t, 100*exp(0.02_dp*t), exp(-0.03_dp*t), [(qf_put, j = 1, 9)], ks, pr, st)
+            call cfm_price_strip(nig, t, 100*exp(0.02_dp*t), exp(-0.03_dp*t), [(qf_put, j = 1, 9)], ks, pn, st)
+            e = max(e, maxval(abs(pr - pn)))
+        end do
+        print '(a,es10.2)', 'GH with lambda = -1/2 against NIG at T = 0.1, 0.5, 2:', e
+        if (e > 1.0e-9_dp) error stop 'GH lambda = -1/2'
+    end subroutine gh_checks
+
     subroutine calibration()
         type(cfm_slice), allocatable :: sl(:)
         type(cfm_fit_result) :: fit
@@ -278,6 +332,10 @@ contains
             [0.001_dp, -50.0_dp, 0.0_dp, -1.0_dp, 0.01_dp], [2.0_dp, 500.0_dp, 20.0_dp, 0.5_dp, 1.0_dp], 200)
         print '(a,es10.2,a,5f9.4)', 'displaced Merton: rmse vol', fit%rmse_vol, ', sigma d lambda muJ sigmaJ', &
             fit%model%p(1:5)
+        other = min(other, fit%rmse_vol)
+        fit = cfm_calibrate(cfm_gh, sl, [1.0_dp, 10.0_dp, -4.0_dp, 0.2_dp], [-5.0_dp, 0.5_dp, -50.0_dp, 0.005_dp], &
+            [5.0_dp, 100.0_dp, 50.0_dp, 5.0_dp], 200)
+        print '(a,es10.2,a,4f9.4)', 'GH: rmse vol', fit%rmse_vol, ', lambda alpha beta delta', fit%model%p(1:4)
         other = min(other, fit%rmse_vol)
         if (other < 100*dh_rmse) error stop 'one-factor models should fit the two-factor chain worse'
         ! NIG recovers its own prices

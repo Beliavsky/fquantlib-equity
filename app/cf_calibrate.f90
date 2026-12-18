@@ -1,11 +1,11 @@
-! Fit Heston, double Heston, NIG, CGMY, Meixner, Kou, displaced diffusion and
-! displaced Merton to a European option chain
+! Fit Heston, double Heston, NIG, CGMY, Meixner, Kou, displaced diffusion,
+! displaced Merton and generalized hyperbolic to a European option chain
 ! and compare their implied volatilities.
 !
 !   cf_calibrate chain.txt [family ...]
 !
 ! family: heston, double_heston, nig, cgmy, meixner, kou, displaced,
-! displaced_merton (default: all). The displacement d is in price units.
+! displaced_merton, gh (default: all). The displacement d is in price units.
 ! chain.txt, one item a line ('#' starts a comment):
 !   spot S
 !   rate r                   continuously compounded
@@ -19,12 +19,12 @@ program cf_calibrate_app
     use qf_equity, only: dp, qf_ok, qf_call, qf_put
     use qf_cf_models
     implicit none
-    character(len=*), parameter :: names(8) = [character(len=16) :: 'heston', 'double_heston', 'nig', 'cgmy', &
-        'meixner', 'kou', 'displaced', 'displaced_merton']
+    character(len=*), parameter :: names(9) = [character(len=16) :: 'heston', 'double_heston', 'nig', 'cgmy', &
+        'meixner', 'kou', 'displaced', 'displaced_merton', 'gh']
     character(len=1024) :: file, arg, line
     type(cfm_slice), allocatable :: sl(:)
-    type(cfm_fit_result) :: fit(8)
-    logical :: use(8)
+    type(cfm_fit_result) :: fit(9)
+    logical :: use(9)
     real(dp), allocatable :: mv(:), pv(:, :)
     integer :: i, j, q, n, fam
     real(dp) :: spot
@@ -35,14 +35,14 @@ program cf_calibrate_app
     do i = 2, command_argument_count()
         call get_command_argument(i, arg)
         j = findloc(names, trim(arg), 1)
-        if (j == 0) error stop 'family must be heston, double_heston, nig, cgmy, meixner, kou, displaced or displaced_merton'
+        if (j == 0) error stop 'family must be heston, double_heston, nig, cgmy, meixner, kou, displaced, displaced_merton or gh'
         use(j) = .true.
     end do
     call read_chain(trim(file), sl)
     n = sum([(size(sl(q)%strike), q = 1, size(sl))])
     write(output_unit, '(i0,a,i0,a)') n, ' options, ', size(sl), ' maturities'
     write(output_unit, '(a)') 'family,rmse_vol,iterations,parameters'
-    do i = 1, 8
+    do i = 1, 9
         if (.not. use(i)) cycle
         fit(i) = run(i)
         fam = fit(i)%model%family
@@ -60,23 +60,23 @@ program cf_calibrate_app
     end do
     write(output_unit, '(a)') '# heston, double_heston: v0 kappa theta sigma rho (per factor); nig, meixner: ' // &
         'alpha beta delta; cgmy: C G M Y; kou: sigma lambda p eta1 eta2; ' // &
-        'displaced: sigma d; displaced_merton: sigma d lambda muJ sigmaJ'
+        'displaced: sigma d; displaced_merton: sigma d lambda muJ sigmaJ; gh: lambda alpha beta delta'
     write(output_unit, '(a)') ''
     write(output_unit, '(a)', advance='no') 'maturity,kind,strike,market_vol'
-    do i = 1, 8
+    do i = 1, 9
         if (use(i)) write(output_unit, '(a)', advance='no') ',' // trim(names(i))
     end do
     write(output_unit, '(a)') ''
     do q = 1, size(sl)
         n = size(sl(q)%strike)
-        allocate(mv(n), pv(n, 8))
-        do i = 1, 8
+        allocate(mv(n), pv(n, 9))
+        do i = 1, 9
             if (use(i)) call cfm_slice_vols(fit(i)%model, sl(q), mv, pv(:, i))
         end do
         do j = 1, n
             write(output_unit, '(a,",",a,",",a,",",f0.4)', advance='no') num(sl(q)%maturity), &
                 merge('C', 'P', sl(q)%side(j) == qf_call), num(sl(q)%strike(j)), mv(j)
-            do i = 1, 8
+            do i = 1, 9
                 if (use(i)) write(output_unit, '(",",f0.4)', advance='no') pv(j, i)
             end do
             write(output_unit, '(a)') ''
@@ -146,6 +146,9 @@ contains
         case (8)
             out = cfm_calibrate(cfm_displaced_merton, sl, [0.1_dp, spot, 0.5_dp, -0.1_dp, 0.15_dp], &
                 [0.001_dp, -0.5_dp*spot, 0.0_dp, -1.0_dp, 0.01_dp], [2.0_dp, 5*spot, 20.0_dp, 0.5_dp, 1.0_dp], 300)
+        case (9)
+            out = cfm_calibrate(cfm_gh, sl, [1.0_dp, 10.0_dp, -4.0_dp, 0.2_dp], [-5.0_dp, 0.5_dp, -50.0_dp, 0.005_dp], &
+                [5.0_dp, 100.0_dp, 50.0_dp, 5.0_dp], 300)
         end select
     end function run
 

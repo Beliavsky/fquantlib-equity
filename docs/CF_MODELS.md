@@ -1,13 +1,13 @@
-# Double Heston, NIG, CGMY, Meixner, Kou and displaced options
+# Double Heston, NIG, CGMY, Meixner, Kou, generalized hyperbolic and displaced options
 
-`qf_cf_models` prices European options under seven models that are known
+`qf_cf_models` prices European options under eight models that are known
 through the characteristic function of x = ln(S_T/F). Prices come from the
 Lewis formula (`qf_lewis`), and `cfm_calibrate` fits any of the models to
 a chain. These are Fortran translations of the R scripts in
 `c:\rcode\option_pricing` (`xdouble_heston.r`, `xnig_options.r`, `xcgmy.r`,
 `xmeixner.r`, `xkou_double_exponential_jump_diffusion.r`,
-`xdisplaced_diffusion.r`, `xmerton_displaced_jump_diffusion.r`), and they
-agree with them to 4e-11 or better.
+`xdisplaced_diffusion.r`, `xmerton_displaced_jump_diffusion.r`,
+`xgen_hyp_options.r`), and they agree with them to 4e-11 or better.
 
 The parameters are stored in `cfm_model%p`:
 
@@ -18,6 +18,7 @@ The parameters are stored in `cfm_model%p`:
 | `cfm_cgmy` | C, G, M, Y | C, G > 0, M > 1, 0 ≤ Y < 2 |
 | `cfm_meixner` | α, β, δ | \|β\| < π, \|α + β\| < π |
 | `cfm_kou` | σ, λ, p, η1, η2 | σ, λ ≥ 0, 0 ≤ p ≤ 1, η1 > 1, η2 > 0 |
+| `cfm_gh` | λ, α, β, δ | \|λ\| ≤ 50, \|β\| < α, \|β + 1\| < α, δ > 0 |
 | `cfm_displaced` | σ, d | σ > 0, F + d > 0 |
 | `cfm_displaced_merton` | σ, d, λ, μJ, σJ | σ, λ, σJ ≥ 0, F + d > 0 |
 
@@ -49,6 +50,24 @@ The parameters are stored in `cfm_model%p`:
   With λ = 0 it is Black–Scholes. It is the constant-variance case of
   `qf_heston`'s Bates with double-exponential jumps.
 
+- **Generalized hyperbolic.** This follows the R script: the log return
+  to T is GH(λ, α, β, δT), shifted so that E[S_T] = F. Its moment
+  generating function is
+
+      M(s) = (γ/γ_s)^λ K_λ(δTγ_s)/K_λ(δTγ),   γ_s = √(α² − (β + s)²),
+
+  - λ = −½ gives NIG and λ = 1 the hyperbolic model.
+  - GH is not closed under convolution. For λ ≠ −½, the laws at different
+    maturities therefore don't come from one Lévy process: each maturity
+    is its own distribution.
+  - The characteristic function needs K_λ at complex arguments with
+    Re z > 0. `cfm_bessel_kve` computes e^z K_ν(z) as the trapezoid rule
+    on ∫₀^∞ exp(−z(cosh t − 1)) cosh(νt) dt.
+    - The integrand is analytic in the strip |Im t| < π/2 − |arg z|, and
+      the step is set from that strip's width, so the error is about
+      e^{−46}.
+    - It needs no dependency. scifort's `kve_complex` covers the whole
+      plane but would pull in its Hankel and Bessel modules.
 - **Displaced diffusion and displaced Merton.** Here Y = S_T + d is
   lognormal (displaced) or Merton (displaced Merton), with E[Y] = F + d.
   - The displacement d is in price units, as in the R scripts. An option
@@ -84,7 +103,7 @@ Levenberg–Marquardt on Black–Scholes implied-volatility residuals.
 ## CLI
 
 ```
-fpm run --profile release cf_calibrate -- chain.txt [heston double_heston nig cgmy meixner kou displaced displaced_merton]
+fpm run --profile release cf_calibrate -- chain.txt [heston double_heston nig cgmy meixner kou displaced displaced_merton gh]
 ```
 
 The chain file has lines `spot S`, `rate r`, `yield q` and
@@ -105,6 +124,7 @@ priced by the R double Heston script with a fast and a slow factor
 | displaced Merton | 0.0090 | d at its bound 5S; λ = 1.2 small jumps |
 | CGMY | 0.0127 | M at its upper bound of 100; Y = 1.73 |
 | Kou | 0.0139 | down jumps only (p = 0), λ = 0.29, mean jump −16%, σ = 0.14 |
+| GH | 0.0154 | λ = −0.43, close to NIG |
 | NIG | 0.0156 | |
 | Meixner | 0.0163 | |
 | displaced | 0.0193 | d at its bound 5S, σ = 0.03: the normal (Bachelier) limit |
@@ -143,6 +163,13 @@ implemented.
   - At Y = 1 its price equals the mean of the prices at Y = 1 ± 1e-4 to
     1.9e-7. That gap falls 100-fold from the gap at a step of 1e-3, the h²
     rate expected from curvature in Y.
+- **Generalized hyperbolic.**
+  - The Bessel function matches the closed forms of K_{±1/2} and K_{3/2}
+    at six complex arguments, from 0.003 to 40 − 7i and 0.05 + 3i, to a
+    relative 3e-13.
+  - GH matches R to 7e-13 (hyperbolic, λ = 1), 6e-14 (λ = ½) and 6e-14
+    (λ = 3/2 at T = ½, which checks the δT scaling).
+  - With λ = −½ it matches NIG to 9e-14 at T = 0.1, 0.5 and 2.
 - **Displaced.**
   - With d = 0 it is Black–Scholes to 4e-14; with d = 40 it is Black on
     F + d, K + d to 8e-14.
@@ -154,6 +181,6 @@ implemented.
 - **Calibration.**
   - Double Heston recovers its R chain from a perturbed start, all 10
     parameters to 4 digits, in 14 iterations.
-  - Heston, the four Lévy models and the two displaced models fit that chain at least 100 times
+  - Heston, the four Lévy models, GH and the two displaced models fit that chain at least 100 times
     worse.
   - NIG recovers its own prices to a relative parameter error of 6e-13.
