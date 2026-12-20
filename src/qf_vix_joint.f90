@@ -95,10 +95,14 @@ module qf_vix_joint
         ck_vix_option_strip, ck_valid, ck_default_paths
     use qf_dmr, only: dmr_parameters, dmr_result, dmr_price_strip, dmr_vix_result, dmr_vix_future, &
         dmr_vix_option_strip, dmr_valid, dmr_default_paths, dmr_default_steps
+    use qf_garch_options, only: garch_q_parameters, garch_q_result, garch_q_vix_result, garch_q_price_strip, &
+        garch_q_vix_future, garch_q_vix_option_strip, garch_q_valid, garch_q_vector, garch_q_model, &
+        garch_default_paths, garch_nagarch, garch_hn
     implicit none
     private
     integer, parameter :: heston_kind = 1, three_halves_kind = 2, four_two_kind = 3, svvj_kind = 4, sz_kind = 5, quintic_kind = 6, bergomi_kind = 7, &
-        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11, dmr_kind = 12, ck_kind = 13
+        pdv_kind = 8, qrh_kind = 9, rbergomi_kind = 10, lrh_kind = 11, dmr_kind = 12, ck_kind = 13, &
+        garch_nag_kind = 14, garch_hn_kind = 15
 
     ! One VIX option expiry. futures is the quoted futures price, used only to
     ! scale this slice's residuals; premiums are present values in index points.
@@ -163,6 +167,7 @@ module qf_vix_joint
     public :: fit_lrh_spx_vix, lrh_spx_vix_residuals
     public :: fit_dmr_spx_vix, dmr_spx_vix_residuals
     public :: fit_ck_spx_vix, ck_spx_vix_residuals
+    public :: fit_garch_spx_vix
 
     type, public :: ck_joint_fit_result
         type(ck_parameters) :: model
@@ -171,6 +176,13 @@ module qf_vix_joint
         logical :: at_bound
         real(dp) :: reference_intensity      ! of the variance jumps in the SPX Monte Carlo
     end type ck_joint_fit_result
+
+    type, public :: garch_joint_fit_result
+        type(garch_q_parameters) :: model
+        real(dp) :: rmse, spx_rmse, futures_rmse, options_rmse
+        integer :: status, iterations, rank, evaluations
+        logical :: at_bound
+    end type garch_joint_fit_result
 
     type, public :: dmr_joint_fit_result
         type(dmr_parameters) :: model
@@ -519,6 +531,62 @@ contains
         out%futures_rmse = blocks(2)
         out%options_rmse = blocks(3)
     end function fit_dmr_spx_vix
+
+    ! GARCH under the pricing measure (qf_garch_options): NAGARCH or
+    ! Heston-Nandi by start%kind, seven parameters (h1, omega, alpha, beta,
+    ! asym, nig_alpha, nig_beta); a parameter with lower = upper is held
+    ! (nig_alpha held at 0: normal shocks). Positive parameters move on a log
+    ! scale. paths sets the Monte Carlo (default garch_default_paths); its
+    ! random numbers are fixed, so the residuals are smooth in the parameters.
+    function fit_garch_spx_vix(spx, futures_maturity, futures_price, vix, start, lower, upper, weights, &
+            max_iterations, paths) result(out)
+        type(heston_price_slice), intent(in) :: spx(:)
+        real(dp), intent(in) :: futures_maturity(:), futures_price(:), weights(3)
+        type(vix_option_slice), intent(in) :: vix(:)
+        type(garch_q_parameters), intent(in) :: start, lower, upper
+        integer, intent(in), optional :: max_iterations, paths
+        type(garch_joint_fit_result) :: out
+        real(dp) :: lo(7), hi(7), st(7), nan, blocks(3), fixed(14)
+        real(dp), allocatable :: x(:)
+        logical :: free(7)
+        integer :: limit, mc(2), nf, kind
+
+        nan = ieee_value(0.0_dp, ieee_quiet_nan)
+        out = garch_joint_fit_result(garch_q_model(start%kind, [(nan, nf = 1, 7)]), nan, nan, nan, nan, &
+            qf_invalid, 0, 0, 0, .false.)
+        if (start%kind == garch_nagarch) then
+            kind = garch_nag_kind
+        else if (start%kind == garch_hn) then
+            kind = garch_hn_kind
+        else
+            return
+        end if
+        lo = garch_q_vector(lower)
+        hi = garch_q_vector(upper)
+        st = garch_q_vector(start)
+        if (.not. all(ieee_is_finite([lo, hi, st]))) return
+        if (any(hi < lo) .or. any(lo(1:3) <= 0) .or. lo(4) < 0) return
+        free = lo < hi
+        nf = count(free)
+        if (nf == 0) return
+        if (.not. garch_q_valid(garch_q_model(start%kind, st))) return
+        fixed(1:7) = merge(0.0_dp, 1.0_dp, free)
+        fixed(8:14) = st
+        mc = [garch_default_paths, 252]
+        if (present(paths)) mc(1) = paths
+        if (mc(1) < 2) return
+        limit = 100
+        if (present(max_iterations)) limit = max_iterations
+        allocate(x(nf))
+        call fit_core(kind, spx, futures_maturity, futures_price, vix, pack(st, free), pack(lo, free), &
+            pack(hi, free), weights, limit, x, out%rmse, blocks, out%status, out%iterations, out%rank, &
+            out%evaluations, out%at_bound, mc, fixed)
+        if (out%status == qf_invalid) return
+        out%model = garch_q_model(start%kind, unpack(x, free, st))
+        out%spx_rmse = blocks(1)
+        out%futures_rmse = blocks(2)
+        out%options_rmse = blocks(3)
+    end function fit_garch_spx_vix
 
     ! Quadratic rough Heston, seven parameters (rho, alpha, lambda, theta, a,
     ! b, c), with start's z0 and number of factors held: shifting z0, b and
@@ -996,7 +1064,8 @@ contains
         if (kind == qrh_kind) logscale([3, 5, 7]) = lo([3, 5, 7]) > 0
         if (kind == rbergomi_kind) logscale(3:6) = lo(3:6) > 0
         if (kind == lrh_kind) logscale(3:6) = lo(3:6) > 0
-        if (kind == dmr_kind .or. kind == ck_kind) logscale = lo > 0
+        if (kind == dmr_kind .or. kind == ck_kind .or. kind == garch_nag_kind .or. kind == garch_hn_kind) &
+            logscale = lo > 0
         if (kind == four_two_kind .or. kind == svvj_kind) then
             logscale(1:4) = lo(1:4) > 0
             logscale(6:7) = lo(6:7) > 0
@@ -1491,6 +1560,7 @@ contains
         type(lrh_parameters) :: lm
         type(dmr_parameters) :: dm
         type(ck_parameters) :: km
+        type(garch_q_parameters) :: wm
         real(dp) :: kref
         integer :: mcs(2)
         real(dp), allocatable :: price(:), slice_future(:), vix_res(:)
@@ -1561,6 +1631,14 @@ contains
             dm = dmr_model(dmr_full(theta))
             if (.not. dmr_valid(dm)) return
             mcs = [dmr_default_paths, dmr_default_steps]
+        end if
+        if (kind == garch_nag_kind .or. kind == garch_hn_kind) then
+            ! The free values, a mask of held parameters (1 held) and the
+            ! seven full values.
+            if (size(theta) < 15 .or. size(theta) > 21) return
+            wm = garch_q_model(merge(garch_nagarch, garch_hn, kind == garch_nag_kind), garch_full(theta))
+            if (.not. garch_q_valid(wm)) return
+            mcs = [garch_default_paths, 252]
         end if
         if (kind == ck_kind) then
             ! The free values, a mask of held parameters, the eleven full
@@ -1698,6 +1776,7 @@ contains
             type(lrh_result) :: lv(size(p))
             type(dmr_result) :: dv(size(p))
             type(ck_result) :: kv(size(p))
+            type(garch_q_result) :: wv(size(p))
             integer :: nf, calls
             integer(int64) :: ne
 
@@ -1748,6 +1827,11 @@ contains
                     mcs(1), mcs(2))
                 success = all(pv%status == qf_ok)
                 p = pv%price
+            else if (kind == garch_nag_kind .or. kind == garch_hn_kind) then
+                call garch_q_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, wm, wv, &
+                    mcs(1))
+                success = all(wv%status == qf_ok)
+                p = wv%price
             else if (kind == bergomi_kind) then
                 call bergomi2f_price_strip(s%side, s%spot, s%strike, s%maturity, s%rate, s%dividend_yield, bm, bv, &
                     mcs(1), mcs(2))
@@ -1788,6 +1872,7 @@ contains
             type(lrh_vix_result) :: lf
             type(dmr_vix_result) :: df
             type(ck_vix_result) :: kf
+            type(garch_q_vix_result) :: wf
 
             if (kind == heston_kind) then
                 hf = heston_vix_future(hm, t)
@@ -1825,6 +1910,10 @@ contains
                 pf = pdv_vix_future(pm, t, paths=mcs(1), steps_per_year=mcs(2))
                 success = pf%status == qf_ok
                 value = pf%future
+            else if (kind == garch_nag_kind .or. kind == garch_hn_kind) then
+                wf = garch_q_vix_future(wm, t, paths=mcs(1))
+                success = wf%status == qf_ok
+                value = wf%future
             else if (kind == bergomi_kind) then
                 bf = bergomi2f_vix_future(bm, t)
                 success = bf%status == qf_ok
@@ -1860,6 +1949,7 @@ contains
             type(rbergomi_vix_result) :: go(size(p))
             type(lrh_vix_result) :: lw(size(p))
             type(dmr_vix_result) :: dw(size(p))
+            type(garch_q_vix_result) :: ww(size(p))
             type(ck_vix_result) :: kw(size(p))
 
             if (kind == heston_kind) then
@@ -1920,6 +2010,12 @@ contains
                 p = po%price
                 fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
                 if (size(p) > 0) fut_price = po(1)%future
+            else if (kind == garch_nag_kind .or. kind == garch_hn_kind) then
+                call garch_q_vix_option_strip(s%side, wm, s%strike, s%maturity, s%rate, ww, paths=mcs(1))
+                success = all(ww%status == qf_ok)
+                p = ww%price
+                fut_price = ieee_value(0.0_dp, ieee_quiet_nan)
+                if (size(p) > 0) fut_price = ww(1)%future
             else if (kind == bergomi_kind) then
                 call bergomi2f_vix_option_strip(s%side, bm, s%strike, s%maturity, s%rate, bo)
                 success = all(bo%status == qf_ok)
@@ -2093,6 +2189,24 @@ contains
 
     ! [free values, mask(12), values(12)] to the twelve parameters: where
     ! mask is 1 the value is held, elsewhere the next free value is used.
+    ! The seven GARCH values from the free ones, the mask and the full values.
+    pure function garch_full(theta) result(x)
+        real(dp), intent(in) :: theta(:)
+        real(dp) :: x(7)
+        integer :: nf, i, j
+
+        nf = size(theta) - 14
+        j = 0
+        do i = 1, 7
+            if (theta(nf + i) > 0.5_dp .or. j >= nf) then
+                x(i) = theta(nf + 7 + i)
+            else
+                j = j + 1
+                x(i) = theta(j)
+            end if
+        end do
+    end function garch_full
+
     pure function dmr_full(theta) result(x)
         real(dp), intent(in) :: theta(:)
         real(dp) :: x(12)

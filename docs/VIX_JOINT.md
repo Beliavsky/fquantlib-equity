@@ -319,6 +319,8 @@ fixture `vix_joint_skewed_pdv.txt`.
   λ2,1, θ2 and a flat time-0 state (r1, r2).
 - **With `state`:** the state (R1,0, R1,1, R2,0, R2,1) is held fixed, say from
   `pdv_with_history` on past returns, and nine parameters are fitted.
+  In the CLI, a `state` or `history prices.csv column` line after `weights`
+  sets it (see [PDV.md](PDV.md)).
 - **Pricing:** both SPX and VIX are Monte Carlo, VIX by regression on the
   state, so each evaluation is the slowest of any model here.
 

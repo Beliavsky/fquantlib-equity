@@ -16,8 +16,18 @@
 ! reverting model (argument dmr: twelve values v0 vp0 kappa1 kappa2 theta
 ! eta1 eta2 alpha beta rho1 rho2 rho12; a value with lower = upper is held),
 ! or Cont-Kokholm (argument ck: eleven values xi0 xi_inf xi_kappa sigma_z k
-! lambda_j eta_j rho lambda_s mu_s delta_s, held the same way).
-! For the Monte Carlo models (quintic, bergomi2f, pdv, qrheston, rbergomi, dmr, ck) a
+! lambda_j eta_j rho lambda_s mu_s delta_s, held the same way), or GARCH
+! under the pricing measure on a daily grid (argument nagarch or hn: seven
+! values h1 omega alpha beta asym nig_alpha nig_beta, h1 the first day's
+! variance in daily units, asym the risk-neutral NAGARCH theta or
+! Heston-Nandi gamma, nig_alpha = 0 for normal shocks; held the same way).
+! In pdv mode, optional lines after weights set the time-0 state instead of
+! the flat (r1, r2): "state R10 R11 R20 R21", or "history prices.csv column",
+! which runs the daily PDV filter (pdv_with_history, dt = 1/252) over the log
+! returns of that column with the start line's kernel speeds. The state is
+! then held; hold the lambdas too (lower = upper, say from pdv_history_fit),
+! as the state depends on them.
+! For the Monte Carlo models (quintic, bergomi2f, pdv, qrheston, rbergomi, dmr, ck, nagarch, hn) a
 ! second argument sets the number of paths (default 32768): fewer paths make
 ! the fit faster and its prices noisier (the noise is fixed, not random, as
 ! the random numbers are).
@@ -64,7 +74,7 @@ program vix_joint_fit
         bergomi2f_vix_future, bergomi2f_vix_option_strip
     use qf_vix_joint, only: bergomi2f_joint_fit_result, fit_bergomi2f_spx_vix
     use qf_pdv, only: pdv_parameters, pdv_result, pdv_price_strip, pdv_vix_result, pdv_vix_future, &
-        pdv_vix_option_strip
+        pdv_vix_option_strip, pdv_with_history
     use qf_vix_joint, only: pdv_joint_fit_result, fit_pdv_spx_vix
     use qf_qrheston, only: qrh_parameters, qrh_result, qrh_price_strip, qrh_vix_result, qrh_vix_future, &
         qrh_vix_option_strip
@@ -78,6 +88,9 @@ program vix_joint_fit
     use qf_dmr, only: dmr_parameters, dmr_result, dmr_price_strip, dmr_vix_result, dmr_vix_future, &
         dmr_vix_option_strip
     use qf_vix_joint, only: dmr_joint_fit_result, fit_dmr_spx_vix
+    use qf_garch_options, only: garch_q_parameters, garch_q_result, garch_q_vix_result, garch_q_price_strip, &
+        garch_q_vix_future, garch_q_vix_option_strip, garch_q_model, garch_nagarch, garch_hn
+    use qf_vix_joint, only: garch_joint_fit_result, fit_garch_spx_vix
     use qf_cont_kokholm, only: ck_parameters, ck_result, ck_price_strip, ck_vix_result, ck_vix_future, &
         ck_vix_option_strip
     use qf_vix_joint, only: ck_joint_fit_result, fit_ck_spx_vix
@@ -102,12 +115,16 @@ program vix_joint_fit
     type(lrh_joint_fit_result) :: lfit
     type(dmr_joint_fit_result) :: dfit
     type(ck_joint_fit_result) :: cfit
+    type(garch_joint_fit_result) :: wfit
+    integer :: gkind
     real(dp) :: ck_ref(2)
     type(svcj_staged_result) :: staged(2)
     integer :: fit_status(2), fit_iterations(2), npar, nstart, fit_start(2)
     character(len=2000) :: line
-    logical :: fit_bound(2), three_halves, four_two, svvj, svcj, sz, quintic, bergomi, pdv, qrh, rberg, lrh, dmr, ck
-    real(dp) :: weights(3)
+    logical :: fit_bound(2), three_halves, four_two, svvj, svcj, sz, quintic, bergomi, pdv, qrh, rberg, lrh, dmr, ck, garch
+    real(dp) :: weights(3), pstate(4)
+    logical :: have_state
+    character(len=1024) :: hfile, hcol
     character(len=16) :: word, mode
     integer :: n, m, i, j, io, k, npaths
 
@@ -144,14 +161,16 @@ program vix_joint_fit
     if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj' .and. &
         mode /= 'svcj' .and. mode /= 'schobel_zhu' .and. mode /= 'quintic' .and. mode /= 'bergomi2f' .and. &
         mode /= 'pdv' .and. mode /= 'qrheston' .and. mode /= 'rbergomi' .and. mode /= 'lheston' .and. &
-        mode /= 'dmr' .and. mode /= 'ck') &
+        mode /= 'dmr' .and. mode /= 'ck' .and. mode /= 'nagarch' .and. mode /= 'hn') &
         error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj|svcj|schobel_zhu|quintic|bergomi2f|pdv|' &
-        //'qrheston|rbergomi|lheston|dmr|ck] [paths] < input'
+        //'qrheston|rbergomi|lheston|dmr|ck|nagarch|hn] [paths] < input'
     qrh = mode == 'qrheston'
     rberg = mode == 'rbergomi'
     lrh = mode == 'lheston'
     dmr = mode == 'dmr'
     ck = mode == 'ck'
+    garch = mode == 'nagarch' .or. mode == 'hn'
+    gkind = merge(garch_hn, garch_nagarch, mode == 'hn')
     npaths = 32768
     if (command_argument_count() >= 2) then
         call get_command_argument(2, word)
@@ -175,6 +194,7 @@ program vix_joint_fit
     if (rberg .or. lrh) npar = 6
     if (dmr) npar = 12
     if (ck) npar = 11
+    if (garch) npar = 7
     start = 0
     lower = 0
     upper = 0
@@ -199,6 +219,30 @@ program vix_joint_fit
     call model_line('upper', upper)
     read(input_unit, *, iostat=io) word, weights
     if (io /= 0 .or. word /= 'weights') error stop 'expected: weights spx futures options'
+    have_state = .false.
+    do
+        read(input_unit, '(a)', iostat=io) line
+        if (io /= 0) exit
+        read(line, *, iostat=io) word
+        if (io /= 0) cycle
+        if (word == 'state') then
+            if (.not. pdv) error stop 'state: pdv mode only'
+            read(line, *, iostat=io) word, pstate
+            if (io /= 0) error stop 'expected: state R10 R11 R20 R21'
+            have_state = .true.
+        else if (word == 'history') then
+            if (.not. pdv) error stop 'history: pdv mode only'
+            read(line, *, iostat=io) word, hfile, hcol
+            if (io /= 0) error stop 'expected: history prices.csv column'
+            call history_state(trim(hfile), trim(hcol))
+            have_state = .true.
+        end if
+    end do
+    if (have_state) then
+        write(*, '(a,4es13.5)') 'pdv time-0 state R10 R11 R20 R21:', pstate
+        if (any(lower(4:5) /= upper(4:5)) .or. any(lower(7:8) /= upper(7:8))) write(*, '(a)') &
+            'warning: the state is held while the lambdas move; hold them (lower = upper) for consistency'
+    end if
 
     fit_start = 1
     do k = 1, 2
@@ -240,6 +284,15 @@ program vix_joint_fit
             fit_status(k) = cfit%status
             fit_iterations(k) = cfit%iterations
             fit_bound(k) = cfit%at_bound
+        else if (garch) then
+            wfit = fit_garch_spx_vix(spx, fut_t, fut_p, vix, gq(start), gq(lower), gq(upper), &
+                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths)
+            fitted(1:7,k) = [wfit%model%h1, wfit%model%omega, wfit%model%alpha, wfit%model%beta, wfit%model%asym, &
+                wfit%model%nig_alpha, wfit%model%nig_beta]
+            blocks(:,k) = [wfit%spx_rmse, wfit%futures_rmse, wfit%options_rmse]
+            fit_status(k) = wfit%status
+            fit_iterations(k) = wfit%iterations
+            fit_bound(k) = wfit%at_bound
         else if (dmr) then
             dfit = fit_dmr_spx_vix(spx, fut_t, fut_p, vix, dm(start), dm(lower), dm(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths)
@@ -278,8 +331,13 @@ program vix_joint_fit
             fit_iterations(k) = rfit%iterations
             fit_bound(k) = rfit%at_bound
         else if (pdv) then
-            pfit = fit_pdv_spx_vix(spx, fut_t, fut_p, vix, pp(start), pp(lower), pp(upper), &
-                merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths)
+            if (have_state) then
+                pfit = fit_pdv_spx_vix(spx, fut_t, fut_p, vix, pp(start), pp(lower), pp(upper), &
+                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths, state=pstate)
+            else
+                pfit = fit_pdv_spx_vix(spx, fut_t, fut_p, vix, pp(start), pp(lower), pp(upper), &
+                    merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths)
+            end if
             fitted(1:11,k) = [pfit%model%beta0, pfit%model%beta1, pfit%model%beta2, pfit%model%lambda10, &
                 pfit%model%lambda11, pfit%model%theta1, pfit%model%lambda20, pfit%model%lambda21, pfit%model%theta2, &
                 pfit%model%r10, pfit%model%r20]
@@ -347,6 +405,9 @@ program vix_joint_fit
     else if (ck) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,xi0,xi_inf,xi_kappa,sigma_z,k,lambda_j,eta_j,rho,' &
             //'lambda_s,mu_s,delta_s,spx_rmse,futures_rmse,options_rmse'
+    else if (garch) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,h1,omega,alpha,beta,asym,nig_alpha,nig_beta,' &
+            //'spx_rmse,futures_rmse,options_rmse'
     else if (dmr) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,v0,vp0,kappa1,kappa2,theta,eta1,eta2,alpha,beta,' &
             //'rho1,rho2,rho12,spx_rmse,futures_rmse,options_rmse'
@@ -432,6 +493,12 @@ contains
         ckp = ck_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(11))
     end function ckp
 
+    pure type(garch_q_parameters) function gq(x)
+        real(dp), intent(in) :: x(:)
+
+        gq = garch_q_model(gkind, x(1:7))
+    end function gq
+
     pure type(dmr_parameters) function dm(x)
         real(dp), intent(in) :: x(:)
 
@@ -459,8 +526,69 @@ contains
     pure type(pdv_parameters) function pp(x)
         real(dp), intent(in) :: x(:)
 
-        pp = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(10), x(11), x(11))
+        if (have_state) then
+            pp = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), pstate(1), pstate(2), &
+                pstate(3), pstate(4))
+        else
+            pp = pdv_parameters(x(1), x(2), x(3), x(4), x(5), x(6), x(7), x(8), x(9), x(10), x(10), x(11), x(11))
+        end if
     end function pp
+
+    ! The PDV state after the log returns of one column of a price CSV (a
+    ! Date column first), with the start line's parameters.
+    subroutine history_state(file, column)
+        character(*), intent(in) :: file, column
+        character(len=4000) :: row
+        character(len=64) :: f(64)
+        real(dp), allocatable :: px(:)
+        real(dp) :: v
+        type(pdv_parameters) :: h
+        integer :: u, ios, c, nf, j
+
+        open(newunit=u, file=file, status='old', action='read', iostat=ios)
+        if (ios /= 0) error stop 'history: cannot open the price file'
+        read(u, '(a)') row
+        call fields(row, f, nf)
+        c = 0
+        do j = 1, nf
+            if (f(j) == column) c = j
+        end do
+        if (c == 0) error stop 'history: column not found'
+        allocate(px(0))
+        do
+            read(u, '(a)', iostat=ios) row
+            if (ios /= 0) exit
+            call fields(row, f, nf)
+            if (nf < c) cycle
+            read(f(c), *, iostat=ios) v
+            if (ios == 0 .and. v > 0) px = [px, v]
+        end do
+        close(u)
+        if (size(px) < 30) error stop 'history: fewer than 30 prices'
+        h = pdv_with_history(pp(start), log(px(2:)/px(:size(px)-1)), 1.0_dp/252)
+        pstate = [h%r10, h%r11, h%r20, h%r21]
+        write(*, '(a,i0,a,a,a,a)') 'pdv state from ', size(px) - 1, ' daily returns of ', column, ' in ', file
+    end subroutine history_state
+
+    subroutine fields(row, f, nf)
+        character(*), intent(in) :: row
+        character(len=64), intent(out) :: f(:)
+        integer, intent(out) :: nf
+        integer :: i, b
+
+        nf = 0
+        b = 1
+        f = ''
+        do i = 1, len_trim(row) + 1
+            if (i > len_trim(row) .or. row(i:i) == ',') then
+                if (nf < size(f)) then
+                    nf = nf + 1
+                    if (i > b) f(nf) = adjustl(row(b:i-1))
+                end if
+                b = i + 1
+            end if
+        end do
+    end subroutine fields
 
     pure type(quintic_parameters) function qp(x)
         real(dp), intent(in) :: x(:)
@@ -548,6 +676,9 @@ contains
         type(dmr_vix_result), allocatable :: dvo(:)
         type(dmr_vix_result) :: dvf
         type(ck_result), allocatable :: cr(:)
+        type(garch_q_result), allocatable :: wr(:)
+        type(garch_q_vix_result), allocatable :: wo(:)
+        type(garch_q_vix_result) :: wf
         type(ck_vix_result), allocatable :: cvo(:)
         type(ck_vix_result) :: cvf
         real(dp), allocatable :: price(:,:), futures(:,:)
@@ -557,7 +688,7 @@ contains
 
         do i = 1, size(spx)
             m = size(spx(i)%strike)
-            allocate(price(m, 2), h(m), t(m), f(m), sv(m), zr(m), qr(m), br(m), pr(m), rr(m), gr(m), lr(m), dr(m), cr(m))
+            allocate(price(m, 2), h(m), t(m), f(m), sv(m), zr(m), qr(m), br(m), pr(m), rr(m), gr(m), lr(m), dr(m), cr(m), wr(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
@@ -572,6 +703,10 @@ contains
                         spx(i)%rate, spx(i)%dividend_yield, ckp(fitted(:,kk)), cr, npaths, &
                         reference_intensity=ck_ref(kk))
                     price(:,kk) = cr%price
+                else if (garch) then
+                    call garch_q_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
+                        spx(i)%rate, spx(i)%dividend_yield, gq(fitted(:,kk)), wr, npaths)
+                    price(:,kk) = wr%price
                 else if (dmr) then
                     call dmr_price_strip(spx(i)%side, spx(i)%spot, spx(i)%strike, spx(i)%maturity, &
                         spx(i)%rate, spx(i)%dividend_yield, dm(fitted(:,kk)), dr, npaths)
@@ -618,7 +753,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,4(",",es15.7e3),",,,")') 'spx', spx(i)%maturity, &
                     spx(i)%side(j), spx(i)%strike(j), spx(i)%price(j), price(j,:)
             end do
-            deallocate(price, h, t, f, sv, zr, qr, br, pr, rr, gr, lr, dr, cr)
+            deallocate(price, h, t, f, sv, zr, qr, br, pr, rr, gr, lr, dr, cr, wr)
         end do
         do i = 1, size(fut_t)
             do kk = 1, 2
@@ -631,6 +766,9 @@ contains
                 else if (ck) then
                     cvf = ck_vix_future(ckp(fitted(:,kk)), fut_t(i))
                     fprice(kk) = cvf%future
+                else if (garch) then
+                    wf = garch_q_vix_future(gq(fitted(:,kk)), fut_t(i), paths=npaths)
+                    fprice(kk) = wf%future
                 else if (dmr) then
                     dvf = dmr_vix_future(dm(fitted(:,kk)), fut_t(i), paths=npaths)
                     fprice(kk) = dvf%future
@@ -669,7 +807,7 @@ contains
         do i = 1, size(vix)
             m = size(vix(i)%strike)
             allocate(price(m, 2), futures(m, 2), ho(m), to(m), fo(m), so(m), zo(m), qo(m), bo(m), po(m), ro(m), go(m), &
-                lo(m), dvo(m), cvo(m))
+                lo(m), dvo(m), cvo(m), wo(m))
             do kk = 1, 2
                 if (four_two) then
                     call four_two_vix_option_strip(vix(i)%side, fp(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
@@ -686,6 +824,11 @@ contains
                         vix(i)%rate, cvo)
                     price(:,kk) = cvo%price
                     futures(:,kk) = cvo%future
+                else if (garch) then
+                    call garch_q_vix_option_strip(vix(i)%side, gq(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
+                        vix(i)%rate, wo, paths=npaths)
+                    price(:,kk) = wo%price
+                    futures(:,kk) = wo%future
                 else if (dmr) then
                     call dmr_vix_option_strip(vix(i)%side, dm(fitted(:,kk)), vix(i)%strike, vix(i)%maturity, &
                         vix(i)%rate, dvo, paths=npaths)
@@ -749,7 +892,7 @@ contains
                 write(output_unit, '(a,",",es15.7e3,",",i0,7(",",es15.7e3))') 'vix_option', vix(i)%maturity, &
                     vix(i)%side(j), vix(i)%strike(j), vix(i)%price(j), price(j,:), iv%vol
             end do
-            deallocate(price, futures, ho, to, fo, so, zo, qo, bo, po, ro, go, lo, dvo, cvo)
+            deallocate(price, futures, ho, to, fo, so, zo, qo, bo, po, ro, go, lo, dvo, cvo, wo)
         end do
     end subroutine instruments
 end program vix_joint_fit

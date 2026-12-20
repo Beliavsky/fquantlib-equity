@@ -98,6 +98,19 @@ fpm run --profile release --flag "-fopenmp" vix_joint_fit -- pdv < fixtures/vix_
 Every evaluation runs Monte Carlo for each SPX expiry and each VIX expiry, so
 this is the slowest fit in the library.
 
+**Time-0 state from history.** Optional lines after `weights` replace the
+flat (r1, r2) with a full state, which is then held:
+
+- `state R10 R11 R20 R21` gives the state directly.
+- `history prices.csv column` runs the daily filter `pdv_with_history`
+  (dt = 1/252) over the log returns of that column of a CSV whose first
+  column is the date. The start line's kernel speeds are used, and at least
+  30 prices are needed.
+
+The state depends on the λs, so hold them too (lower = upper), say at the
+values from `pdv_history_fit`. The CLI warns if they are free. The r1 and r2
+columns then only fill the slots, and the report prints the state used.
+
 ## Verification
 
 `test/test_pdv.f90` checks:
