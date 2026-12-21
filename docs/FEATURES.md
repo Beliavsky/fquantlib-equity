@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Detailed guides to pricing models, calibration, numerical methods, and benchmarks.
+Detailed guides to pricing models, calibration, numerical methods, and benchmarks. The papers behind them are listed in the [bibliography](BIBLIOGRAPHY.md).
 
 - [Futures average-price options](FUTURES_AVERAGE.md) add a targeted QuantLib Monte Carlo port with seasoned fixings and shared put/call strips.
 
@@ -43,6 +43,7 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 - [VIX futures history](VIX_FUTURES_HISTORY.md) studies 2013–2025 daily Cboe VIX futures (a 40,086-row panel): volatility by time to expiry (close-to-close and Parkinson), one- and two-factor mean-reversion fits, VVIX against realized futures volatility, and daily Heston fits of the futures curve.
 - [Pooled GARCH for VIX futures](VX_GARCH.md): one GJR or NAGARCH (NAGARCH fits better, theta about -0.7) for all monthly contracts, with a two-exponential Samuelson maturity factor, a level factor (F/20)^gamma and Student t shocks; each contract's state inherits the next shorter contract's at listing, with burn-in before 250 days; composite quasi-likelihood with date-clustered sandwich standard errors (`vx_garch_fit`). On 2013–2025: volatility half-life 1–2 weeks, up moves raise vol six times as much as down moves, vol rises with the price (gamma 1.0 alone, 0.6 with GARCH), but the level alone captures much less than GARCH clustering.
 - [What predicts VXX volatility?](VXX_VOL.md): NAGARCH with log-linear covariates (VVIX, VIX, VIX/VIX3M inversion, 30-day constant-maturity future, futures spread) on 2018–2026 VXX returns, robust standard errors, Vuong tests, forward realized-vol regressions and leave-one-episode-out refits (`vxx_vol_fit`): VXX vol is about 0.6–0.7 × VVIX, VVIX beats VIX, and holding VVIX, the level and the GARCH state fixed, an inverted curve raises VXX vol (gamma_inv 2.8, SE 0.45).
+- [Dynamic correlation of SPY and VXX](SPY_VXX_DCC.md): two-step DCC-GARCH (`qf_dcc`, `spy_vxx_dcc`) with NAGARCH marginals, an asymmetric term and a correlation target driven by VIX-curve inversion and VVIX; on 2018–2026 the correlation is strongly dynamic (LR 204 over constant, half-life about 12 days, long-run −0.79) but not asymmetric, the covariates matter only without dynamics, and in an out-of-sample hedge the GARCH and DCC betas beat a 60-day rolling beta (62.5% against 60.4% variance reduction, DM 2.1), mostly through the volatilities.
 
 - [Model-free SPX / VIX consistency](VIX_CONSISTENCY.md) checks whether SPX options, a VIX future and VIX options agree before any fit: the Jensen bound, the convexity gap between the SPX-implied and the option-implied Var(VIX_T), parity, static arbitrage in the VIX strip, and VVIX by the Cboe method, for market quotes and for a fitted model.
 
