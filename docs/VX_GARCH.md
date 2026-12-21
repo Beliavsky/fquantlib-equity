@@ -42,6 +42,8 @@ at the start of the return:
     two exponentials.
 - **h is in reference units:** the daily variance of a contract 30 days from
   expiry priced at 20.
+- **Covariates.** Up to four more covariates x_k scale the volatility by
+  exp(Σ γ_k x_k), as used in [VXX_VOL.md](VXX_VOL.md).
 - **Level factor.** γ > 0 makes returns more volatile at higher prices.
   γ = 0 gives the plain GARCH; holding h constant gives a model in which
   volatility depends only on τ and F.
@@ -208,3 +210,4 @@ and z.
 | `src/qf_vx_garch.f90` | the model, the filter, the fit and the standard errors |
 | `app/vx_garch_fit.f90` | the CLI: five fits, by maturity and price bucket, shock diagnostics |
 | `test/test_vx_garch.f90` | the checks above |
+| `app/vxx_vol_fit.f90` | the same model on VXX with covariates ([VXX_VOL.md](VXX_VOL.md)) |

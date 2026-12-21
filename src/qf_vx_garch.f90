@@ -91,12 +91,13 @@ module qf_vx_garch
 contains
     ! data from arrays in any order: sorted by (date, expiry), dates and
     ! contracts numbered; used = tau in [tau_lo, tau_hi]
-    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price, x)
+    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price, x, use)
         integer, intent(in) :: date(:), expiry(:)
         real(dp), intent(in) :: tau(:), ret(:), tau_lo, tau_hi
         type(vx_garch_data), intent(out) :: d
         real(dp), intent(in), optional :: price(:)
         real(dp), intent(in), optional :: x(:, :)
+        logical, intent(in), optional :: use(:)   ! further restriction of the likelihood
         integer, allocatable :: idx(:), ex(:)
         integer :: i, n, j
 
@@ -118,6 +119,7 @@ contains
         d%x = 0
         if (present(x)) d%x(:size(x, 1), :) = x(:, idx)
         d%used = d%tau >= tau_lo .and. d%tau <= tau_hi
+        if (present(use)) d%used = d%used .and. use(idx)
         allocate(d%day(n), d%contract(n))
         d%ndate = 0
         do i = 1, n
