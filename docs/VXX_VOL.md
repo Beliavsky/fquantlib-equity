@@ -158,6 +158,53 @@ inverted on 194 days and the futures curve on 339.
 - **The covariates take over GARCH's slow component.** With VVIX and
   inversion in the model, the GARCH half-life falls from about 7 days to 4.5.
 
+## Does S&P 500 news add to VXX's own news?
+
+SPY and VXX daily returns correlate −0.76. To test whether SPY's shock
+carries information about VXX's next-day variance beyond VXX's own shock,
+the NAGARCH recursion gets a GARCH-X term:
+
+    h_{t+1} = ω + α h_t (z_t − θ)² + β h_t + (δ₋ 1[s_t < 0] + δ₊ 1[s_t ≥ 0]) s_t² h_t
+
+- s_t is the SPY return divided by the daily volatility implied by the
+  previous VIX close.
+- The δ's are unconstrained. h is floored at 10⁻¹².
+
+| Model | Log likelihood | δ₋ (robust SE) | δ₊ (robust SE) |
+|---|---|---|---|
+| NAGARCH (own news) | 4238.9 | | |
+| NAGARCH + SPY news | 4243.6 | −0.022 (0.038) | −0.054 (0.013) |
+| SPY news only (α = 0) | 4144.5 | 0.178 (0.027) | −0.086 (0.004) |
+| NAGARCH + VVIX + VIX + inv | 4268.8 | | |
+| … + SPY news | 4273.3 | −0.083 (0.037) | −0.062 (0.029) |
+
+- **VXX's own news matters far more than SPY's.**
+  - Each model has 6 free parameters, yet the one using VXX's own shock beats
+    the one using SPY's shock by 94 log-likelihood points (likelihood ratio
+    189).
+  - Used alone, SPY news behaves like a leverage effect. Falls raise VXX
+    variance (δ₋ = 0.18) and rallies lower it (δ₊ = −0.09).
+- **Given VXX's own shock, SPY adds a little, and with a negative sign.**
+  - The likelihood ratio is 9.6 on 2 degrees of freedom (p ≈ 0.008), or 9.0
+    with the covariates.
+  - Both δ's are negative: δ₊ = −0.054 (4 SEs) in the plain model, and both
+    about −0.06 to −0.08 (2–2.3 SEs) with the covariates.
+  - So for a given VXX move, a larger simultaneous SPY move predicts lower
+    VXX variance the next day.
+- **Reading.** A VXX move that comes with a matching equity move is
+  "explained" news. A VXX move without one — volatility repricing on its
+  own — is followed by higher volatility.
+  - The effect is clearest after rallies. On a day when SPY rises 2σ and VXX
+    falls 1.5σ, the own-news term adds 0.161 × (−1.5 + 1.02)² ≈ 0.04 to
+    h_{t+1}/h_t.
+  - The SPY term subtracts 0.054 × 4 ≈ 0.22, so variance falls faster than
+    VXX's own move implies.
+  - After selloffs the SPY term is small next to the own-news term: −0.09
+    against +1.0 for a 2σ SPY fall with a 1.5σ VXX rise.
+- **Persistence.** The derived persistence assumes E s² = 1. The sample mean
+  is 0.65, because VIX overstates realized S&P volatility. So the half-lives
+  reported for the SPY models are only rough.
+
 ### Caveats
 
 - All fits are in-sample.

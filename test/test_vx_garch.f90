@@ -51,7 +51,7 @@ contains
     subroutine filter_by_hand()
         integer, parameter :: n = 9
         integer :: date(n), expiry(n)
-        real(dp) :: tau(n), ret(n), h(n), z(n), ll(n), he(n), lle(n), st(3), hbar, g, u, e
+        real(dp) :: tau(n), ret(n), h(n), z(n), ll(n), he(n), lle(n), st(3), hbar, g, u, e, sx(n)
         type(vx_garch_params) :: p
         type(vx_garch_data) :: d
         integer :: i, c(n), order(n), kind
@@ -76,7 +76,11 @@ contains
         p%rho = 1
         p%alpha = 0.12_dp
         p%theta = -0.8_dp
-        call vx_garch_set_data(date, expiry, tau, ret, 5.0_dp, 250.0_dp, d)
+        ! an external shock on each return's day (GARCH-X)
+        sx = [0.5_dp, -1.2_dp, 0.3_dp, 2.0_dp, -0.4_dp, -0.7_dp, 1.1_dp, 0.0_dp, -2.5_dp]
+        p%d_neg = 0.04_dp
+        p%d_pos = -0.01_dp
+        call vx_garch_set_data(date, expiry, tau, ret, 5.0_dp, 250.0_dp, d, s=sx)
         do kind = vxg_gjr, vxg_nagarch
         p%kind = kind
         call vx_garch_filter(p, d, h, z, ll)
@@ -84,9 +88,9 @@ contains
         order = [2, 3, 1, 5, 6, 4, 9, 7, 8]
         c = [1, 2, 1, 2, 1, 2, 3, 1, 2]
         if (kind == vxg_gjr) then
-            hbar = p%omega/(1 - p%beta - 0.5_dp*(p%a_neg + p%a_pos))
+            hbar = p%omega/(1 - p%beta - 0.5_dp*(p%a_neg + p%a_pos) - 0.5_dp*(p%d_neg + p%d_pos))
         else
-            hbar = p%omega/(1 - p%beta - p%alpha*(1 + p%theta**2))
+            hbar = p%omega/(1 - p%beta - p%alpha*(1 + p%theta**2) - 0.5_dp*(p%d_neg + p%d_pos))
         end if
         st = -1
         do i = 1, n
@@ -107,10 +111,11 @@ contains
             else
                 st(c(i)) = p%omega + p%alpha*(u - p%theta*sqrt(he(i)))**2 + p%beta*he(i)
             end if
+            st(c(i)) = st(c(i)) + merge(p%d_neg, p%d_pos, sx(order(i)) < 0)*sx(order(i))**2*he(i)
         end do
         e = maxval(abs(h - he)/he) + maxval(abs(ll - lle))
         call check(e < 1.0e-14_dp, merge('GJR    ', 'NAGARCH', kind == vxg_gjr)// &
-            ' filter = recursion by hand (sorting, inheritance, burn-in)', e)
+            ' filter = recursion by hand (sorting, inheritance, burn-in, external shock)', e)
         end do
         call check(d%ncontract == 3 .and. d%ndate == 4 .and. count(d%used) == 8, 'panel bookkeeping', 0.0_dp)
         e = abs(vx_garch_logpdf(0.3_dp, 2.0_dp, 0.0_dp) - (-0.5_dp*(log(2*acos(-1.0_dp)) + log(2.0_dp) + 0.045_dp)))
@@ -250,7 +255,7 @@ contains
         integer, intent(in) :: k
         real(dp) :: a(vxg_np)
 
-        a = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma, p%alpha, p%theta, p%gx]
+        a = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma, p%alpha, p%theta, p%gx, p%d_neg, p%d_pos]
         v = a(k)
     end function value_of
 end program test_vx_garch

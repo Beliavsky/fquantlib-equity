@@ -9,7 +9,10 @@
 ! or, with z = u/sqrt(h),
 !   h_{i,t+1} = omega + alpha h_{i,t} (z_{i,t} - theta)^2 + beta h_{i,t}             (NAGARCH),
 ! whose news impact is a parabola with its minimum at z = theta (theta < 0:
-! rises raise the variance more than falls).
+! rises raise the variance more than falls). An external shock s (for example
+! the S&P 500 return over its implied volatility) may add
+!   (delta_neg 1[s < 0] + delta_pos 1[s >= 0]) s_{i,t}^2 h_{i,t}
+! to either recursion (GARCH-X); the deltas are unconstrained.
 ! gamma > 0 makes returns more volatile at higher prices (gamma = 0: no level
 ! effect). Up to vxg_ncov further covariates x_k, known at the start of the
 ! return, scale the volatility by exp(sum_k gx_k x_k) (for example x = log of
@@ -42,14 +45,15 @@ module qf_vx_garch
     private
 
     integer, parameter, public :: vxg_ncov = 4
-    integer, parameter, public :: vxg_np = 13 + vxg_ncov
+    integer, parameter, public :: vxg_np = 15 + vxg_ncov
     integer, parameter, public :: vxg_gjr = 1, vxg_nagarch = 2
     ! positions in the parameter vector
     integer, parameter, public :: vxg_mu = 1, vxg_omega = 2, vxg_aneg = 3, vxg_apos = 4, vxg_beta = 5, &
-        vxg_nu = 6, vxg_k1 = 7, vxg_k2 = 8, vxg_b = 9, vxg_rho = 10, vxg_gamma = 11, vxg_alpha = 12, vxg_theta = 13, vxg_gx = 14
+        vxg_nu = 6, vxg_k1 = 7, vxg_k2 = 8, vxg_b = 9, vxg_rho = 10, vxg_gamma = 11, vxg_alpha = 12, vxg_theta = 13, vxg_gx = 14, &
+        vxg_dneg = 14 + vxg_ncov, vxg_dpos = 15 + vxg_ncov
     real(dp), parameter, public :: vxg_fref = 20
     character(len=6), parameter, public :: vxg_names(vxg_np) = &
-        [character(len=6) :: 'mu', 'omega', 'a_neg', 'a_pos', 'beta', 'nu', 'k1', 'k2', 'b', 'rho', 'gamma', 'alpha', 'theta', 'gx1', 'gx2', 'gx3', 'gx4']
+        [character(len=6) :: 'mu', 'omega', 'a_neg', 'a_pos', 'beta', 'nu', 'k1', 'k2', 'b', 'rho', 'gamma', 'alpha', 'theta', 'gx1', 'gx2', 'gx3', 'gx4', 'd_neg', 'd_pos']
 
     ! one return of one contract; data sorted by date, then expiry
     type, public :: vx_garch_data
@@ -61,6 +65,7 @@ module qf_vx_garch
         real(dp), allocatable :: ret(:)       ! log return
         real(dp), allocatable :: price(:)     ! price at the start (vxg_fref if not given)
         real(dp), allocatable :: x(:, :)      ! covariates (vxg_ncov, n), 0 if not given
+        real(dp), allocatable :: s(:)         ! external shock, 0 if not given
         logical, allocatable :: used(:)       ! in the likelihood
     end type vx_garch_data
 
@@ -73,6 +78,7 @@ module qf_vx_garch
         integer :: kind = vxg_gjr      ! vxg_gjr: a_neg, a_pos; vxg_nagarch: alpha, theta
         real(dp) :: alpha = 0.1_dp, theta = 0
         real(dp) :: gx(vxg_ncov) = 0   ! covariate coefficients
+        real(dp) :: d_neg = 0, d_pos = 0 ! external-shock coefficients
     end type vx_garch_params
 
     type, public :: vx_garch_result
@@ -91,13 +97,14 @@ module qf_vx_garch
 contains
     ! data from arrays in any order: sorted by (date, expiry), dates and
     ! contracts numbered; used = tau in [tau_lo, tau_hi]
-    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price, x, use)
+    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price, x, use, s)
         integer, intent(in) :: date(:), expiry(:)
         real(dp), intent(in) :: tau(:), ret(:), tau_lo, tau_hi
         type(vx_garch_data), intent(out) :: d
         real(dp), intent(in), optional :: price(:)
         real(dp), intent(in), optional :: x(:, :)
         logical, intent(in), optional :: use(:)   ! further restriction of the likelihood
+        real(dp), intent(in), optional :: s(:)    ! external shock on the return's day
         integer, allocatable :: idx(:), ex(:)
         integer :: i, n, j
 
@@ -118,6 +125,9 @@ contains
         allocate(d%x(vxg_ncov, n))
         d%x = 0
         if (present(x)) d%x(:size(x, 1), :) = x(:, idx)
+        allocate(d%s(n))
+        d%s = 0
+        if (present(s)) d%s = s(idx)
         d%used = d%tau >= tau_lo .and. d%tau <= tau_hi
         if (present(use)) d%used = d%used .and. use(idx)
         allocate(d%day(n), d%contract(n))
@@ -171,7 +181,8 @@ contains
     end function vx_garch_s
 
     ! GJR: beta + a_neg E[z^2; z < 0] + a_pos E[z^2; z >= 0], symmetric z;
-    ! NAGARCH: beta + alpha (1 + theta^2), exact for any z of mean 0
+    ! NAGARCH: beta + alpha (1 + theta^2), exact for any z of mean 0; plus
+    ! (d_neg + d_pos)/2 for an external shock with E s^2 = 1, symmetric
     pure real(dp) function vx_garch_persistence(p) result(pers)
         type(vx_garch_params), intent(in) :: p
 
@@ -182,6 +193,7 @@ contains
         else
             pers = p%beta + 0.5_dp*(p%a_neg + p%a_pos)
         end if
+        if (.not. p%constant) pers = pers + 0.5_dp*(p%d_neg + p%d_pos)
     end function vx_garch_persistence
 
     ! log density of e with variance v
@@ -250,6 +262,10 @@ contains
             else
                 state(c) = p%omega + p%a_pos*u*u + p%beta*h(i)
             end if
+            if (.not. p%constant .and. (p%d_neg /= 0 .or. p%d_pos /= 0)) then
+                state(c) = state(c) + merge(p%d_neg, p%d_pos, d%s(i) < 0)*d%s(i)**2*h(i)
+                state(c) = max(state(c), 1.0e-12_dp)
+            end if
         end do
     end subroutine vx_garch_filter
 
@@ -276,7 +292,7 @@ contains
         else
             fr([vxg_alpha, vxg_theta]) = .false.
         end if
-        if (start%constant) fr([vxg_aneg, vxg_apos, vxg_beta, vxg_alpha, vxg_theta]) = .false.
+        if (start%constant) fr([vxg_aneg, vxg_apos, vxg_beta, vxg_alpha, vxg_theta, vxg_dneg, vxg_dpos]) = .false.
         nf = count(fr)
         ns = 1
         if (present(starts)) ns = size(starts)
@@ -355,6 +371,8 @@ contains
         t(vxg_alpha) = log(max(p%alpha, 1.0e-12_dp))
         t(vxg_theta) = p%theta
         t(vxg_gx:vxg_gx + vxg_ncov - 1) = p%gx
+        t(vxg_dneg) = p%d_neg
+        t(vxg_dpos) = p%d_pos
     end function pack_params
 
     pure function unpack_params(t, like) result(p)
@@ -391,6 +409,8 @@ contains
         p%b = exp(t(vxg_b))
         p%gamma = t(vxg_gamma)
         p%gx = t(vxg_gx:vxg_gx + vxg_ncov - 1)
+        p%d_neg = t(vxg_dneg)
+        p%d_pos = t(vxg_dpos)
         if (t(vxg_rho) >= huge(1.0_dp)) then
             p%rho = 1
         else
@@ -414,7 +434,7 @@ contains
         type(vx_garch_params), intent(in) :: p
         real(dp) :: v(vxg_np)
 
-        v = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma, p%alpha, p%theta, p%gx]
+        v = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma, p%alpha, p%theta, p%gx, p%d_neg, p%d_pos]
     end function natural
 
     pure function derived(p) result(v)

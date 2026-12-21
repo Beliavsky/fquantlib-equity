@@ -31,14 +31,14 @@ program vxx_vol_fit
     character(len=1024) :: arg, index_file, panel_file
     character(len=10), allocatable :: dtext(:)
     integer, allocatable :: dnum(:)
-    real(dp), allocatable :: vxx(:), vix(:), vix3m(:), vvix(:), f30(:), finv(:)
+    real(dp), allocatable :: vxx(:), vix(:), vix3m(:), vvix(:), f30(:), finv(:), spy(:)
     ! returns
     integer :: n
     integer, allocatable :: rdate(:), one(:)
-    real(dp), allocatable :: ret(:), cov(:, :), tau(:)
+    real(dp), allocatable :: ret(:), cov(:, :), tau(:), spys(:)
     logical, allocatable :: has_panel(:)
     type(vx_garch_params) :: base
-    type(vx_garch_result) :: r(12)
+    type(vx_garch_result) :: r(12), q(6)
     integer :: i, k, last_panel
 
     if (command_argument_count() < 1) error stop 'usage: vxx_vol_fit indices.csv [panel=vx_panel.csv]'
@@ -114,6 +114,7 @@ program vxx_vol_fit
         call show(r(12), 'NAGARCH + VVIX + VIX + inv + finv')
     end if
 
+    call spy_section()
     call realized_check()
 
     write(output_unit, '(/,a)') 'NAGARCH + VVIX + VIX + inv without each episode: episode,returns,gx_VVIX,se,'// &
@@ -125,13 +126,14 @@ program vxx_vol_fit
     call episode('2024-08', iso_day('2024-08-01'), iso_day('2024-08-31'))
     call episode('2025-04', iso_day('2025-04-01'), iso_day('2025-04-30'))
 contains
-    subroutine fit_model(res, constant, cols, overlap, title, power_one, d0, d1)
+    subroutine fit_model(res, constant, cols, overlap, title, power_one, d0, d1, spy_news, no_own)
         type(vx_garch_result), intent(out) :: res
         logical, intent(in) :: constant, overlap
         integer, intent(in) :: cols(:)
         character(*), intent(in) :: title
         logical, intent(in), optional :: power_one
         integer, intent(in), optional :: d0, d1
+        logical, intent(in), optional :: spy_news, no_own
         type(vx_garch_data) :: d
         type(vx_garch_params) :: p
         logical :: free(vxg_np), use(n)
@@ -147,7 +149,7 @@ contains
         if (present(d0)) then
             if (d0 > 0) use = use .and. .not. (rdate >= d0 .and. rdate <= d1)
         end if
-        call vx_garch_set_data(rdate, one, tau, ret, 0.0_dp, 1000.0_dp, d, x=x, use=use)
+        call vx_garch_set_data(rdate, one, tau, ret, 0.0_dp, 1000.0_dp, d, x=x, use=use, s=spys)
         p = base
         p%constant = constant
         if (constant) p%omega = sum(ret**2)/n
@@ -163,10 +165,62 @@ contains
                 p%omega = sum(ret**2/exp(2*x(1, :)))/n
             end if
         end if
+        if (present(spy_news)) then
+            if (spy_news) then
+                free([vxg_dneg, vxg_dpos]) = .true.
+                p%d_neg = 0.02_dp
+                p%d_pos = 0.0_dp
+            end if
+        end if
+        if (present(no_own)) then
+            if (no_own) then
+                free([vxg_alpha, vxg_theta]) = .false.
+                p%alpha = 0
+                p%theta = 0
+                p%beta = 0.8_dp
+                p%d_neg = 0.1_dp
+                p%omega = sum(ret**2)/n*(1 - vx_garch_persistence(p))
+            end if
+        end if
         call vx_garch_fit(d, p, free, res)
         if (.not. present(d0)) write(output_unit, '(a,",",f0.1,",",i0,",",l1)') title, res%loglik, count(res%free), &
             res%converged
     end subroutine fit_model
+
+    ! Do S&P 500 shocks move VXX's next-day variance beyond VXX's own shock?
+    subroutine spy_section()
+        real(dp) :: zz(n), h(n), ll(n)
+        type(vx_garch_data) :: d
+
+        write(output_unit, '(/,a,f0.3,a)') 'S&P 500 news (s = SPY return / VIX-implied daily vol); '// &
+            'correlation of SPY and VXX returns ', corr(spys*vix_daily(), ret), ''
+        write(output_unit, '(a)') 'fit,loglik,free parameters,converged'
+        call fit_model(q(1), .false., [integer ::], .false., 'NAGARCH (own news)')
+        call fit_model(q(2), .false., [integer ::], .false., 'NAGARCH + SPY news', spy_news=.true.)
+        call fit_model(q(3), .false., [integer ::], .false., 'SPY news only (alpha = 0)', spy_news=.true., &
+            no_own=.true.)
+        call fit_model(q(4), .false., [c_vvix, c_vix, c_inv], .false., 'NAGARCH + VVIX + VIX + inv')
+        call fit_model(q(5), .false., [c_vvix, c_vix, c_inv], .false., 'NAGARCH + VVIX + VIX + inv + SPY news', &
+            spy_news=.true.)
+        write(output_unit, '(a,f0.1,a,f0.1,a,f0.1)') 'LR SPY news given own news: ', 2*(q(2)%loglik - q(1)%loglik), &
+            '; with covariates: ', 2*(q(5)%loglik - q(4)%loglik), '; own news against SPY news (same parameter '// &
+            'count): ', 2*(q(1)%loglik - q(3)%loglik)
+        call show(q(2), 'NAGARCH + SPY news')
+        call show(q(3), 'SPY news only')
+        call show(q(5), 'NAGARCH + VVIX + VIX + inv + SPY news')
+        ! correlation of the two standardized shocks under q(2)
+        call vx_garch_set_data(rdate, one, tau, ret, 0.0_dp, 1000.0_dp, d, s=spys)
+        call vx_garch_filter(q(2)%p, d, h, zz, ll)
+        write(output_unit, '(a,f0.3,a,f0.3,a,f0.3)') 'corr(z_VXX, s_SPY) ', corr(zz, spys), &
+            '; mean s^2 ', sum(spys**2)/n, '; mean s^2 on s < 0 days / all days ', &
+            sum(spys**2, mask=spys < 0)/sum(spys**2)
+    end subroutine spy_section
+
+    function vix_daily() result(v)
+        real(dp) :: v(n)
+
+        v = 0.2_dp*exp(cov(c_vix, :))/sqrt(252.0_dp)
+    end function vix_daily
 
     subroutine show(res, title)
         type(vx_garch_result), intent(in) :: res
@@ -220,7 +274,7 @@ contains
         end do
         use = .true.
         if (overlap) use = has_panel
-        call vx_garch_set_data(rdate, one, tau, ret, 0.0_dp, 1000.0_dp, d, x=x, use=use)
+        call vx_garch_set_data(rdate, one, tau, ret, 0.0_dp, 1000.0_dp, d, x=x, use=use, s=spys)
         call vx_garch_filter(res%p, d, h, z, ll)
     end subroutine loglik_vector
 
@@ -372,13 +426,15 @@ contains
             first = first + 1
         end do
         n = size(iv) - first + 1
-        allocate(rdate(n), one(n), ret(n), cov(ncol, n), tau(n), has_panel(n))
+        allocate(rdate(n), one(n), ret(n), cov(ncol, n), tau(n), has_panel(n), spys(n))
         one = 1
         tau = 30
         do j = 1, n
             associate(a => iv(first + j - 2), b => iv(first + j - 1))
                 rdate(j) = dnum(a)
                 ret(j) = log(vxx(b)/vxx(a))
+                ! S&P 500 shock: SPY return over the daily volatility VIX implied
+                spys(j) = log(spy(b)/spy(a))/(vix(a)/100/sqrt(252.0_dp))
                 cov(c_vvix, j) = log(vvix(a)/100)
                 cov(c_vix, j) = log(vix(a)/20)
                 cov(c_inv, j) = log(vix(a)/vix3m(a))
@@ -394,23 +450,23 @@ contains
         character(*), intent(in) :: file
         character(len=4096) :: line
         character(len=64) :: f(32)
-        integer :: u, io, nf, j, cap, m, ix(5)
-        character(len=5), parameter :: want(5) = [character(len=5) :: 'Date', 'VXX', 'VIX', 'VIX3M', 'VVIX']
-        real(dp) :: lastv(5), v
+        integer :: u, io, nf, j, cap, m, ix(6)
+        character(len=5), parameter :: want(6) = [character(len=5) :: 'Date', 'VXX', 'VIX', 'VIX3M', 'VVIX', 'SPY']
+        real(dp) :: lastv(6), v
 
         open(newunit=u, file=file, status='old', action='read', iostat=io)
         if (io /= 0) error stop 'cannot open the indices file'
         read(u, '(a)') line
         call split(line, f, nf)
-        do j = 1, 5
+        do j = 1, 6
             ix(j) = 0
             do m = 1, nf
                 if (trim(f(m)) == trim(want(j))) ix(j) = m
             end do
-            if (ix(j) == 0) error stop 'indices file needs Date, VXX, VIX, VIX3M and VVIX columns'
+            if (ix(j) == 0) error stop 'indices file needs Date, VXX, VIX, VIX3M, VVIX and SPY columns'
         end do
         cap = 16384
-        allocate(dtext(cap), dnum(cap), vxx(cap), vix(cap), vix3m(cap), vvix(cap))
+        allocate(dtext(cap), dnum(cap), vxx(cap), vix(cap), vix3m(cap), vvix(cap), spy(cap))
         lastv = 0
         m = 0
         do
@@ -421,7 +477,7 @@ contains
             if (m > cap) error stop 'too many rows'
             dtext(m) = f(ix(1))(1:10)
             dnum(m) = iso_day(dtext(m))
-            do j = 2, 5
+            do j = 2, 6
                 if (len_trim(f(ix(j))) > 0) then
                     read(f(ix(j)), *) v
                     if (j == 2) then
@@ -436,6 +492,7 @@ contains
             vix(m) = lastv(3)
             vix3m(m) = lastv(4)
             vvix(m) = lastv(5)
+            spy(m) = lastv(6)
         end do
         close(u)
         dtext = dtext(:m)
@@ -444,6 +501,7 @@ contains
         vix = vix(:m)
         vix3m = vix3m(:m)
         vvix = vvix(:m)
+        spy = spy(:m)
     end subroutine read_indices
 
     ! F30 (linear in days to expiry between the monthly contracts around 30

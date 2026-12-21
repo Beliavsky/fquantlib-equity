@@ -42,6 +42,9 @@ at the start of the return:
     two exponentials.
 - **h is in reference units:** the daily variance of a contract 30 days from
   expiry priced at 20.
+- **External shock (GARCH-X).** An optional shock s_t, such as the S&P 500
+  return over its implied volatility, adds
+  (δ₋ 1[s < 0] + δ₊ 1[s ≥ 0]) s² h to either recursion.
 - **Covariates.** Up to four more covariates x_k scale the volatility by
   exp(Σ γ_k x_k), as used in [VXX_VOL.md](VXX_VOL.md).
 - **Level factor.** γ > 0 makes returns more volatile at higher prices.
