@@ -81,8 +81,8 @@ the `nig` rows. The whole run takes about 30 seconds.
   Lévy, α δ for a weekly step would be about 5 times its daily value. It is
   1.25 against 1.07, and α is 6.3 weekly against 11.0 daily. Weekly changes
   are much fatter-tailed than a sum of independent daily NIG shocks. This
-  is the volatility clustering found in the futures (GARCH half-life about
-  5 days), seen through the tails. For pricing, take α and β from the
+  is the volatility clustering found in the futures (a pooled GARCH half-life
+  of 1–2 weeks, [VX_GARCH.md](VX_GARCH.md)), seen through the tails. For pricing, take α and β from the
   horizon of the options, or from option prices, not from daily data.
 
 ### Smile implications
