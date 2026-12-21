@@ -301,6 +301,23 @@ Each entry is followed by the modules and guides that use it.
   W. K. Newey and K. D. West (1987), A simple, positive semi-definite,
   heteroskedasticity and autocorrelation consistent covariance matrix,
   *Econometrica* 55(3), 703–708. The hedge test in `spy_vxx_dcc`.
+- P. R. Hansen, Z. Huang and H. H. Shek (2012), Realized GARCH: a joint model
+  for returns and realized measures of volatility, *Journal of Applied
+  Econometrics* 27(6), 877–906. `qf_realized_garch`
+  ([REALIZED_GARCH](REALIZED_GARCH.md)).
+- Z. Huang, T. Wang and P. R. Hansen (2017), Option pricing with the realized
+  GARCH model: an analytical approximation approach, *Journal of Futures
+  Markets* 37(4), 328–358 (unverified). The log-linear form and its pricing
+  measure in `qf_realized_garch`.
+- C. Tong and Z. Huang (2020), Pricing VIX options with realized volatility,
+  SSRN 3724718. The Realized GARCH fit in `realized_garch_fit`; VIX-option
+  pricing not yet implemented.
+- O. E. Barndorff-Nielsen, P. R. Hansen, A. Lunde and N. Shephard (2008),
+  Designing realised kernels to measure the ex-post variation of equity prices
+  in the presence of noise, *Econometrica* 76(6), 1481–1536; and (2009),
+  Realized kernels in practice: trades and quotes, *Econometrics Journal*
+  12(3), C1–C32. The Parzen realized kernel and bandwidth in
+  `tools/spy_realized.py`.
 - M. Parkinson (1980), The extreme value method for estimating the variance of
   the rate of return, *Journal of Business* 53(1), 61–65.
   [VIX_FUTURES_HISTORY](VIX_FUTURES_HISTORY.md).
