@@ -4,11 +4,12 @@
 log, has a fixed distribution, and fits one expiry's quotes. It is a Fortran
 version of
 [Non-lognormal-option-pricing](https://github.com/vivek-v-rao/Non-lognormal-option-pricing),
-with four additions:
+with five additions:
 
 - closed-form prices in place of quadrature;
 - a skew parameter that applies to every family;
 - right truncation for the log families, which allows a log Student t;
+- `log_t_ged`, a log price with a Student t left tail and a GED right tail;
 - calibration to market smiles.
 
 ## Families
@@ -25,6 +26,7 @@ with four additions:
 | `log_hyperbolic_secant` | hyperbolic secant | log price | — | scale · skew < 1, or truncated |
 | `log_ged` | generalized error | log price | power p | p > 1, or any p > 0 if truncated |
 | `log_student_t` | Student t | log price | ν | only if truncated |
+| `log_t_ged` | Student t left, GED right | log price | ν, power p (`shape2`) | p > 1, or p = 1 and scale · skew < 1 |
 
 **The model**
 - **Price families.** X = loc + scale · Z and S = max(X, 0). Mass below zero
@@ -45,6 +47,18 @@ with four additions:
   - a log Student t, whose untruncated mean is infinite;
   - a log GED with power p ≤ 1;
   - a log-logistic or log hyperbolic secant with scale · skew ≥ 1.
+- **Soft right tail (`log_t_ged`).** Instead of a hard cap, the log price
+  has a Student t kernel left of the mode and a GED kernel right of it,
+  joined continuously:
+  - f(z) = k · g_t(γz)/g_t(0) for z < 0 and k · g_p(z/γ)/g_p(0) for z ≥ 0,
+    with k normalizing.
+  - The right tail of the log price decays as exp(−|z/γ|^p). Calls are
+    finite for p > 1. With p = 1 they are finite if scale · γ < 1, and the
+    price then has a power tail with index 1/(scale · γ).
+  - As p → ∞ the right piece tends to a flat density ending at z = γ, so the
+    model contains a hard cap as a limit.
+  - Parameters: scale, ν, p and γ, the same count as the skewed truncated
+    log t. γ sets the ratio of the left and right widths.
 
 ## Closed forms
 
@@ -76,7 +90,9 @@ The log families need the tilted tail T(s, k) = E[e^{sZ}; Z > k]:
   puts.
 - **The two-piece versions** follow from the symmetric ones in closed form:
   H_γ, T_γ and Q_γ split at zero into pieces of H, T and Q at rescaled
-  arguments.
+  arguments. The split allows a different kernel and weight on each side,
+  which is how `log_t_ged` is priced: Student t pieces on the left, GED
+  pieces on the right. Puts use −Z, whose pieces are swapped.
 - **Where quadrature is used.** Only the log GED, and a log-logistic or log
   hyperbolic secant tilt at or below −1 (strong left skew), use quadrature.
 - **Truncated prices.** The truncated log families use
@@ -113,7 +129,8 @@ The log families need the tilted tail T(s, k) = E[e^{sZ}; Z > k]:
   fitted; the shape (ν or p) and the skew γ are fitted or held, as chosen.
   With `truncate` (always for the log Student t), the truncation point u is
   fitted too. It starts where the price cap is e^{0.5} and e^{1.5} times the
-  forward.
+  forward. For `log_t_ged` the right power p is fitted in place of the
+  truncation point, from starts p = 1.5 and 4.
 - **Objective.** Vega-weighted price errors, which approximate implied-vol
   errors.
 - **Search.** Nelder–Mead in log coordinates, run from the three best of up to
@@ -126,7 +143,8 @@ The log families need the tilted tail T(s, k) = E[e^{sZ}; Z > k]:
   - 2: some model vols could not be inverted;
   - 3: a parameter is at its bound. The bounds are γ in [e^{−5}, e^5],
     ν > 1, log GED p > 1, and GED p in [0.1, 20]; when truncated, ν in
-    [0.2, 500], p in [0.1, 20] and u in [0.5, 10⁴].
+    [0.2, 500], p in [0.1, 20] and u in [0.5, 10⁴]; for `log_t_ged`, ν in
+    [0.2, 500] and p in (1, 50].
 
 ## CLIs
 
@@ -152,9 +170,10 @@ The log families need the tilted tail T(s, k) = E[e^{sZ}; Z > k]:
   `maturity rate forward nstrikes` line followed by `side strike price` rows.
 - **What it fits.** Every family, symmetric and skewed. With `truncate 1`
   (the default) each log family is also fitted with right truncation;
-  `log_student_t` is always truncated.
+  `log_student_t` is always truncated and `log_t_ged` never is.
 - **Output.**
-  - per fit: parameters, the truncation point u (`upper`), the largest
+  - per fit: parameters (`power` is the right-tail p of `log_t_ged`), the
+    truncation point u (`upper`), the largest
     terminal price over the forward (`cap`), the moments of the fitted S,
     RMSE in vol points, price RMSE and status;
   - per slice: the best symmetric and best skewed family;
@@ -177,6 +196,9 @@ fpm run --profile release terminal_dist_fit < fixtures\terminal_dist_vix_2026121
 - **SPX:** AM-settled SPX root, 335 options, strikes 0.70F to 1.12F, 6m10s
   with the truncated fits (1m54s without them, `truncate 0`).
 - **VIX:** 87 options, strikes 0.75F to 2.5F, 3m08s (31 s without).
+- **`log_t_ged`** was added later and fitted in a separate run with
+  `families log_t_ged log_student_t student_t`: 4m01s on SPX and 1m12s on
+  VIX for those three families. `families all` now includes it.
 
 ### Implied-vol RMSE in vol points
 
@@ -188,6 +210,7 @@ fpm run --profile release terminal_dist_fit < fixtures\terminal_dist_vix_2026121
 | GED | 9.50 | 3.06 | 2.37 | 14.6 | 9.15 | 9.61 | 6.32 |
 | truncated log GED | 8.10† | 0.47 | 0.42 | 7.66 | 4.91 | 5.19 | 2.97 |
 | truncated log Student t | 0.42† | 0.41† | 0.40 | 7.74 | 5.23 | 5.47 | 3.48 |
+| log t–GED (γ = 1) | 0.45 | 0.34 | 0.33 | 14.5* | 10.5* | 9.18* | 6.38* |
 | skewed hyperbolic secant | 3.38 | 1.70 | 1.44* | 24.2* | 20.5* | 18.4* | 17.3* |
 | skewed lognormal | 8.05* | 5.05* | 4.84* | 22.5* | 16.7* | 14.2* | 11.8* |
 | skewed log hyperbolic secant | 4.32 | 2.46* | 2.28* | 9.18* | 6.77* | 5.35* | 3.47* |
@@ -195,10 +218,12 @@ fpm run --profile release terminal_dist_fit < fixtures\terminal_dist_vix_2026121
 | skewed truncated log GED | 0.75† | 0.50 | 0.39 | 2.08* | 1.20 | 0.67 | 0.65 |
 | skewed GED | 1.20 | 0.49 | 0.37 | 4.79 | 5.28* | 2.41 | 1.43 |
 | skewed Student t | **0.33** | 0.21 | 0.25 | 1.20 | 0.52 | 0.24 | 0.59 |
-| **skewed truncated log Student t** | 0.36 | **0.18** | **0.20** | **0.94** | **0.40** | **0.21** | **0.56** |
+| skewed log t–GED | 0.36 | **0.16*** | **0.195*** | 7.83* | 5.41* | 3.97* | 2.30* |
+| **skewed truncated log Student t** | 0.36 | 0.18 | 0.20 | **0.94** | **0.40** | **0.21** | **0.56** |
 
-\* At a bound (status 3): the skew, the untruncated log GED power at 1, or
-the truncation point.
+\* At a bound (status 3): the skew, the untruncated log GED power at 1, the
+truncation point, or for the log t–GED the right power p at 1 (and on VIX
+also ν at 500 or γ at e^5).
 † Some model vols could not be inverted (status 2), so the RMSE omits those
 options. Typically these are calls struck above the price cap, which the
 model prices at zero.
@@ -208,8 +233,8 @@ model prices at zero.
 | Market | Expiry | Model | ν | γ | Cap / forward | Price RMSE |
 |---|---|---|---|---|---|---|
 | SPX | Jan | skewed Student t | 3.37 | 0.61 | — | 1.30 |
-| SPX | Feb | skewed truncated log t | 2.64 | 0.59 | 1.22 | 1.72 |
-| SPX | Mar | skewed truncated log t | 2.63 | 0.52 | 4·10⁴ (not binding) | 2.46 |
+| SPX | Feb | skewed log t–GED, p = 1 | 2.69 | 0.61 | — | 1.58 |
+| SPX | Mar | skewed log t–GED, p = 1 | 2.62 | 0.60 | — | 2.46 |
 | VIX | Jan | skewed truncated log t | 3.42 | 1.81 | 29.6 | 0.016 |
 | VIX | Feb | skewed truncated log t | 3.44 | 2.12 | 29.5 | 0.011 |
 | VIX | Mar | skewed truncated log t | 3.59 | 2.88 | 25.7 | 0.007 |
@@ -222,7 +247,28 @@ model prices at zero.
   0.40–0.42 vol points with two parameters plus the cap, against 2.4–8.5
   points for every symmetric untruncated family. The fitted caps are 1.07,
   1.10 and 1.12 times the forward. Adding the skew moves the cap out (1.13,
-  1.22, and not binding in March) and gives the best February and March fits.
+  1.22, and not binding in March) and fits February and March to 0.18 and
+  0.20 points.
+- **SPX does not need a hard cap.** The log t–GED, with a Student t left
+  tail and a right tail decaying as exp(−|z/γ|^p), fits SPX as well as the
+  truncated log t, and every model vol is invertible:
+  - symmetric (γ = 1, three parameters): 0.45, 0.34 and 0.33 points, with
+    p = 1.73, 2.19 and 2.44, against 0.42, 0.41 and 0.40 for the truncated
+    log t;
+  - skewed: 0.36, 0.16 and 0.195, against 0.36, 0.18 and 0.20.
+  - The skewed fits put p at its bound 1 in February and March, an
+    exponential tail in log price. That is a power tail in price, with index
+    1/(scale · γ) ≈ 46 and 38, so very thin. ν ≈ 2.6–2.7 on the left, as for
+    the truncated log t.
+  - The data want a thin right tail, not one that ends: p never grows
+    towards the hard-cap limit.
+- **VIX needs the heavy log right tail.** The log t–GED fails on VIX
+  (2.3–14.5 points, against 0.2–0.9 for the skewed truncated log t). With
+  finite-mean right tails (p ≥ 1), it cannot match the VIX call wing, which
+  the truncated log t fits with a power tail in log price (ν ≈ 3–3.6) cut
+  far out, 12–30 times the forward. The fits degenerate: p goes to 1, and
+  either ν goes to 500 or γ to its bound, which collapses the left piece
+  into a floor.
 - **Truncated log GED with p < 1.** It fits SPX to 0.4–0.5 points in February
   and March (p ≈ 0.55–0.59, caps 1.11–1.15). Without truncation, the power
   stops at its bound p = 1 and the fit is 2–9 points.
@@ -257,7 +303,8 @@ model prices at zero.
 | Mean, and log-family std, of the matched distributions | 1.3e−11 |
 | Mean held at the forward; put–call parity | 7e−14; 1e−13 |
 | Distribution function at quantiles | 3e−15 |
-| Fit recovery: skewed Student t, log GED, hyperbolic secant, log-logistic; truncated skewed log Student t and log GED p = 0.8, with u fitted | vol RMSE 3e−9, parameters 1.3e−7 |
+| `log_t_ged` calls and puts, 5 cases × 10 prices (ν 0.8–4, p 1–8, γ 0.6–1.8), against scipy quadrature of the piecewise density; its mean | 1.1e−15, 9e−16 relative to the mean |
+| Fit recovery: skewed Student t, log GED, hyperbolic secant, log-logistic; truncated skewed log Student t and log GED p = 0.8, with u fitted; skewed `log_t_ged` (ν 3, p 2.5) | vol RMSE 3e−9, parameters 1.8e−7 |
 
 **One reference was corrected.** The Python repo's log GED scale is off by
 5e−9 relative, because scipy's `gennorm.expect` runs at its default

@@ -8,12 +8,14 @@
 !   families all | name name ...     (names as printed: normal student_t ...)
 !   truncate 0 | 1                   (optional, default 1: also fit the log
 !                                     families with Z truncated on the right;
-!                                     log_student_t is always truncated)
+!                                     log_student_t is always truncated,
+!                                     log_t_ged never)
 !   slices n
 !   maturity rate forward nstrikes   (n times)
 !   side strike price                (nstrikes times; side 1 call, -1 put)
 ! Shapes (Student t nu, GED power) are fitted. Output per slice: family,
-! skewed (0/1), truncated (0/1), loc, scale, shape, skew, upper (truncation
+! skewed (0/1), truncated (0/1), loc, scale, shape, power (the right-tail GED
+! power of log_t_ged, 0 otherwise), skew, upper (truncation
 ! point of Z) and cap (the largest terminal price over the forward), the
 ! mean, std, skewness and excess kurtosis of the fitted terminal price,
 ! implied vol RMSE in vol points and price RMSE. With the argument detail, the quotes and model vols of the best
@@ -85,7 +87,7 @@ program terminal_dist_fit
     do i = 1, n
         write(output_unit, '(/,a,i0,a,f8.5,a,f0.4,a,i0,a)') 'slice ', i, ': maturity ', sl(i)%maturity, ', forward ', &
             sl(i)%forward, ', ', size(sl(i)%strike), ' options'
-        write(output_unit, '(a)') 'family,skewed,truncated,loc,scale,shape,skew,upper,cap,mean,std,skewness,'// &
+        write(output_unit, '(a)') 'family,skewed,truncated,loc,scale,shape,power,skew,upper,cap,mean,std,skewness,'// &
             'excess_kurtosis,vol_rmse_points,price_rmse,evaluations,status'
         best = 0
         bestc = 0
@@ -93,7 +95,7 @@ program terminal_dist_fit
             if (.not. use_family(f)) cycle
             c0 = 0
             c1 = 0
-            if (td_is_log(f) .and. do_trunc) c1 = 1
+            if (td_is_log(f) .and. do_trunc .and. f /= td_logtged) c1 = 1
             if (f == td_logstudent) then
                 c0 = 1
                 c1 = 1
@@ -105,9 +107,9 @@ program terminal_dist_fit
                     cap = 0
                     if (c == 1) cap = exp(min(fit(f, g, c)%dist%loc + fit(f, g, c)%dist%scale*fit(f, g, c)%dist%upper &
                         - log(sl(i)%forward), 700.0_dp))
-                    write(output_unit, '(a,2(",",i0),",",es13.6,",",es13.6,",",f0.4,",",f0.4,",",es11.4,",",es10.3,'// &
+                    write(output_unit, '(a,2(",",i0),",",es13.6,",",es13.6,",",f0.4,",",f0.4,",",f0.4,",",es11.4,",",es10.3,'// &
                         '4(",",es12.4),",",f0.4,",",es10.3,",",i0,",",i0)') td_name(f), g, c, fit(f, g, c)%dist%loc, &
-                        fit(f, g, c)%dist%scale, fit(f, g, c)%dist%shape, fit(f, g, c)%dist%skew, &
+                        fit(f, g, c)%dist%scale, fit(f, g, c)%dist%shape, fit(f, g, c)%dist%shape2, fit(f, g, c)%dist%skew, &
                         merge(fit(f, g, c)%dist%upper, 0.0_dp, c == 1), cap, mn, sd, sk, ku, 100*fit(f, g, c)%rmse_vol, &
                         fit(f, g, c)%rmse_price, fit(f, g, c)%evaluations, fit(f, g, c)%status
                     if (best(g) == 0) then

@@ -18,6 +18,13 @@
 ! and a log-logistic or log hyperbolic secant tilt below -1 (strong left skew),
 ! use adaptive Gauss-Kronrod quadrature. td_fit fits one expiry's quotes with
 ! the mean held at the forward.
+!
+! log_t_ged joins two kernels at the mode of the log price: a Student t (nu =
+! shape) on the left and a GED (p = shape2) on the right, continuous at 0,
+!   f(z) = k exp(lt(gamma z) - lt(0)), z < 0;  k exp(lG(z/gamma) - lG(0)), z >= 0,
+! so the right tail of the log price decays as exp(-|z/gamma|^p): p > 1, or
+! p = 1 with scale*gamma < 1 (a power tail of the price), keeps the mean finite
+! without truncation, and p -> infinity approaches a hard cap.
 module qf_terminal_dist
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
     use qf_equity, only: dp, qf_call, qf_put, iv_result, bsm_implied_vol
@@ -26,13 +33,22 @@ module qf_terminal_dist
     implicit none
     private
     integer, parameter, public :: td_normal = 1, td_student = 2, td_logistic = 3, td_sech = 4, td_ged = 5, &
-        td_lognormal = 6, td_loglogistic = 7, td_logsech = 8, td_logged = 9, td_logstudent = 10, td_families = 10
+        td_lognormal = 6, td_loglogistic = 7, td_logsech = 8, td_logged = 9, td_logstudent = 10, &
+        td_logtged = 11, td_families = 11
     ! upper: right truncation of Z (log families only), Z conditioned on Z <= upper;
-    ! huge (the default) for none. The log Student t needs it.
+    ! huge (the default) for none. The log Student t needs it. shape2: the
+    ! right-tail GED power of log_t_ged (unused otherwise).
     type, public :: terminal_dist
         integer :: family = td_normal
-        real(dp) :: loc = 0, scale = 1, shape = 0, skew = 1, upper = huge(1.0_dp)
+        real(dp) :: loc = 0, scale = 1, shape = 0, skew = 1, upper = huge(1.0_dp), shape2 = 0
     end type terminal_dist
+    ! the standard two-piece Z: kernel bl (shape shl) left of 0 with weight wl,
+    ! kernel br (shape shr) right of 0 with weight wr; density
+    ! wl g_bl(g z) for z < 0 and wr g_br(z/g) for z >= 0
+    type :: zspec
+        integer :: bl = 1, br = 1
+        real(dp) :: shl = 0, shr = 0, g = 1, wl = 1, wr = 1
+    end type zspec
     type, public :: td_slice
         real(dp) :: maturity = 0, rate = 0, forward = 0
         integer, allocatable :: side(:)
@@ -64,6 +80,7 @@ contains
         case (td_logsech); name = 'log_hyperbolic_secant'
         case (td_logged); name = 'log_ged'
         case (td_logstudent); name = 'log_student_t'
+        case (td_logtged); name = 'log_t_ged'
         case default; name = 'unknown'
         end select
     end function td_name
@@ -85,28 +102,30 @@ contains
 
     pure logical function td_has_shape(family)
         integer, intent(in) :: family
-        td_has_shape = any(family == [td_student, td_ged, td_logged, td_logstudent])
+        td_has_shape = any(family == [td_student, td_ged, td_logged, td_logstudent, td_logtged])
     end function td_has_shape
 
     pure integer function base_of(family)
         integer, intent(in) :: family
-        integer, parameter :: map(td_families) = [1, 2, 3, 4, 5, 1, 3, 4, 5, 2]
+        integer, parameter :: map(td_families) = [1, 2, 3, 4, 5, 1, 3, 4, 5, 2, 2]
         base_of = map(family)
     end function base_of
 
     ! Parameters admissible and the mean finite: Student t nu > 1; GED p > 0;
     ! untruncated: log GED p > 1, log-logistic and log hyperbolic secant
-    ! scale*skew < 1, no log Student t; truncated (log families): nu, p > 0.
+    ! scale*skew < 1, no log Student t, log_t_ged p >= 1 (p = 1 with
+    ! scale*skew < 1); truncated (log families): nu, p > 0.
     pure logical function td_valid(d)
         type(terminal_dist), intent(in) :: d
 
         td_valid = .false.
         if (d%family < 1 .or. d%family > td_families) return
-        if (.not. all(ieee_is_finite([d%loc, d%scale, d%shape, d%skew]))) return
+        if (.not. all(ieee_is_finite([d%loc, d%scale, d%shape, d%skew, d%shape2]))) return
         if (d%scale <= 0 .or. d%skew <= 0 .or. ieee_is_nan_(d%upper)) return
         if (d%upper < big .and. .not. td_is_log(d%family)) return
         if (truncated(d)) then
             if (td_has_shape(d%family) .and. d%shape <= 0) return
+            if (d%family == td_logtged .and. d%shape2 <= 0) return
         else
             select case (d%family)
             case (td_student); if (d%shape <= 1) return
@@ -114,6 +133,9 @@ contains
             case (td_logged); if (d%shape <= 1) return
             case (td_loglogistic, td_logsech); if (d%scale*d%skew >= 1) return
             case (td_logstudent); return
+            case (td_logtged)
+                if (d%shape <= 0 .or. d%shape2 < 1) return
+                if (d%shape2 == 1 .and. d%scale*d%skew >= 1) return
             end select
         end if
         td_valid = .true.
@@ -266,26 +288,63 @@ contains
 
     ! ---------------------------------------------------------------- two-piece skewed Z
 
-    pure real(dp) function qg(b, sh, g, z)
+    ! Fernandez-Steel: one kernel, weights 2/(g + 1/g)
+    pure function spec_fs(b, sh, g) result(z)
         integer, intent(in) :: b
-        real(dp), intent(in) :: sh, g, z
-        real(dp) :: c
+        real(dp), intent(in) :: sh, g
+        type(zspec) :: z
 
-        c = 2/(g + 1/g)
-        if (z >= 0) then
-            qg = c*g*zq(b, sh, z/g)
+        z = zspec(b, b, sh, sh, g, 2/(g + 1/g), 2/(g + 1/g))
+    end function spec_fs
+
+    ! the standard Z of a family; log_t_ged is continuous at 0
+    pure function spec(d) result(z)
+        type(terminal_dist), intent(in) :: d
+        type(zspec) :: z
+        real(dp) :: hl, hr, k
+
+        if (d%family == td_logtged) then
+            hl = exp(zlpdf(2, d%shape, 0.0_dp))
+            hr = exp(zlpdf(5, d%shape2, 0.0_dp))
+            k = 1/(0.5_dp/(d%skew*hl) + 0.5_dp*d%skew/hr)
+            z = zspec(2, 5, d%shape, d%shape2, d%skew, k/hl, k/hr)
         else
-            qg = 1 - c/g*zq(b, sh, -g*z)
+            z = spec_fs(base_of(d%family), d%shape, d%skew)
+        end if
+    end function spec
+
+    ! the spec of -Z
+    pure function mirror(z) result(m)
+        type(zspec), intent(in) :: z
+        type(zspec) :: m
+
+        m = zspec(z%br, z%bl, z%shr, z%shl, 1/z%g, z%wr, z%wl)
+    end function mirror
+
+    ! P(Z > z)
+    pure real(dp) function qg(p, z)
+        type(zspec), intent(in) :: p
+        real(dp), intent(in) :: z
+
+        if (z >= 0) then
+            qg = p%wr*p%g*zq(p%br, p%shr, z/p%g)
+        else
+            qg = 1 - p%wl/p%g*zq(p%bl, p%shl, -p%g*z)
         end if
     end function qg
 
-    pure real(dp) function lpdfg(b, sh, g, z)
-        integer, intent(in) :: b
-        real(dp), intent(in) :: sh, g, z
+    pure real(dp) function lpdfg(p, z)
+        type(zspec), intent(in) :: p
+        real(dp), intent(in) :: z
 
-        lpdfg = log(2/(g + 1/g)) + zlpdf(b, sh, merge(z/g, g*z, z >= 0))
+        if (z >= 0) then
+            lpdfg = log(p%wr) + zlpdf(p%br, p%shr, z/p%g)
+        else
+            lpdfg = log(p%wl) + zlpdf(p%bl, p%shl, p%g*z)
+        end if
     end function lpdfg
 
+    ! E[Zg], Fernandez-Steel
     pure real(dp) function meang(b, sh, g)
         integer, intent(in) :: b
         real(dp), intent(in) :: sh, g
@@ -293,7 +352,7 @@ contains
         meang = 2/(g + 1/g)*zh(b, sh, 0.0_dp)*(g*g - 1/(g*g))
     end function meang
 
-    ! E[(Zg - z)+]
+    ! E[(Zg - z)+], Fernandez-Steel (price families)
     pure real(dp) function hg(b, sh, g, z)
         integer, intent(in) :: b
         real(dp), intent(in) :: sh, g, z
@@ -307,34 +366,33 @@ contains
         end if
     end function hg
 
-    ! E[exp(s Zg)]
-    pure real(dp) function mg(b, sh, g, s)
-        integer, intent(in) :: b
-        real(dp), intent(in) :: sh, g, s
+    ! E[exp(s Z)]
+    pure real(dp) function mg(p, s)
+        type(zspec), intent(in) :: p
+        real(dp), intent(in) :: s
         real(dp) :: u, l
 
         mg = huge(1.0_dp)
-        u = zt(b, sh, s*g, 0.0_dp)
-        l = zt(b, sh, -s/g, 0.0_dp)
+        u = zt(p%br, p%shr, s*p%g, 0.0_dp)
+        l = zt(p%bl, p%shl, -s/p%g, 0.0_dp)
         if (u >= huge(1.0_dp) .or. l >= huge(1.0_dp)) return
-        mg = 2/(g + 1/g)*(g*u + l/g)
+        mg = p%wr*p%g*u + p%wl/p%g*l
     end function mg
 
-    ! E[exp(s Zg); Zg > k]
-    pure real(dp) function tg(b, sh, g, s, k)
-        integer, intent(in) :: b
-        real(dp), intent(in) :: sh, g, s, k
-        real(dp) :: c, m, l
+    ! E[exp(s Z); Z > k]
+    pure real(dp) function tg(p, s, k)
+        type(zspec), intent(in) :: p
+        real(dp), intent(in) :: s, k
+        real(dp) :: m, l
 
-        c = 2/(g + 1/g)
         tg = huge(1.0_dp)
         if (k >= 0) then
-            m = zt(b, sh, s*g, k/g)
-            if (m < huge(1.0_dp)) tg = c*g*m
+            m = zt(p%br, p%shr, s*p%g, k/p%g)
+            if (m < huge(1.0_dp)) tg = p%wr*p%g*m
         else
-            m = mg(b, sh, g, s)
-            l = zt(b, sh, -s/g, -g*k)
-            if (m < huge(1.0_dp) .and. l < huge(1.0_dp)) tg = max(m - c/g*l, 0.0_dp)
+            m = mg(p, s)
+            l = zt(p%bl, p%shl, -s/p%g, -p%g*k)
+            if (m < huge(1.0_dp) .and. l < huge(1.0_dp)) tg = max(m - p%wl/p%g*l, 0.0_dp)
         end if
     end function tg
 
@@ -367,37 +425,37 @@ contains
         r = gk_finite(1, par, a, c)
     end function zj
 
-    ! E[exp(s Zg); k < Zg <= u] for the two-piece Zg
-    pure real(dp) function jg(b, sh, g, s, k, u) result(r)
-        integer, intent(in) :: b
-        real(dp), intent(in) :: sh, g, s, k, u
-        real(dp) :: c, lo, hi, part
+    ! E[exp(s Z); k < Z <= u] for the two-piece Z
+    pure real(dp) function jg(p, s, k, u) result(r)
+        type(zspec), intent(in) :: p
+        real(dp), intent(in) :: s, k, u
+        real(dp) :: g, lo, hi, part
 
-        c = 2/(g + 1/g)
+        g = p%g
         r = 0
         if (u <= k) return
         if (u > 0) then
             lo = max(k, 0.0_dp)
-            part = zj(b, sh, s*g, merge(lo/g, lo, lo > -big), merge(u/g, u, u < big))
+            part = zj(p%br, p%shr, s*g, merge(lo/g, lo, lo > -big), merge(u/g, u, u < big))
             if (part >= huge(1.0_dp)) then
                 r = part
                 return
             end if
-            r = c*g*part
+            r = p%wr*g*part
         end if
         if (k < 0) then
             hi = min(u, 0.0_dp)
             lo = -g*hi
             if (k <= -big) then
-                part = zj(b, sh, -s/g, lo, big)
+                part = zj(p%bl, p%shl, -s/g, lo, big)
             else
-                part = zj(b, sh, -s/g, lo, -g*k)
+                part = zj(p%bl, p%shl, -s/g, lo, -g*k)
             end if
             if (part >= huge(1.0_dp)) then
                 r = part
                 return
             end if
-            r = r + c/g*part
+            r = r + p%wl/g*part
         end if
     end function jg
 
@@ -407,14 +465,14 @@ contains
     pure real(dp) function lmom(d, s) result(m)
         type(terminal_dist), intent(in) :: d
         real(dp), intent(in) :: s
-        integer :: b
+        type(zspec) :: p
 
-        b = base_of(d%family)
+        p = spec(d)
         if (truncated(d)) then
-            m = jg(b, d%shape, d%skew, s, -big, d%upper)
-            if (m < huge(1.0_dp)) m = m/(1 - qg(b, d%shape, d%skew, d%upper))
+            m = jg(p, s, -big, d%upper)
+            if (m < huge(1.0_dp)) m = m/(1 - qg(p, d%upper))
         else
-            m = mg(b, d%shape, d%skew, s)
+            m = mg(p, s)
         end if
     end function lmom
 
@@ -422,17 +480,17 @@ contains
     pure real(dp) function zcdf(d, z) result(p)
         type(terminal_dist), intent(in) :: d
         real(dp), intent(in) :: z
-        integer :: b
+        type(zspec) :: s
         real(dp) :: qu
 
-        b = base_of(d%family)
+        s = spec(d)
         if (truncated(d)) then
             p = 1
             if (z >= d%upper) return
-            qu = qg(b, d%shape, d%skew, d%upper)
-            p = 1 - (qg(b, d%shape, d%skew, z) - qu)/(1 - qu)
+            qu = qg(s, d%upper)
+            p = 1 - (qg(s, z) - qu)/(1 - qu)
         else
-            p = 1 - qg(b, d%shape, d%skew, z)
+            p = 1 - qg(s, z)
         end if
     end function zcdf
 
@@ -458,6 +516,7 @@ contains
         real(dp), intent(in) :: strike
         integer :: b
         real(dp) :: k, t, fu
+        type(zspec) :: p
 
         c = ieee_value(0.0_dp, ieee_quiet_nan)
         if (.not. td_valid(d) .or. .not. ieee_is_finite(strike)) return
@@ -466,29 +525,31 @@ contains
             return
         end if
         b = base_of(d%family)
+        p = spec(d)
         if (truncated(d)) then
             k = (log(strike) - d%loc)/d%scale
             c = 0
             if (k >= d%upper) return
-            t = jg(b, d%shape, d%skew, d%scale, k, d%upper)
-            fu = qg(b, d%shape, d%skew, d%upper)
-            c = max((exp(d%loc)*t - strike*(qg(b, d%shape, d%skew, k) - fu))/(1 - fu), 0.0_dp)
+            t = jg(p, d%scale, k, d%upper)
+            fu = qg(p, d%upper)
+            c = max((exp(d%loc)*t - strike*(qg(p, k) - fu))/(1 - fu), 0.0_dp)
         else if (td_is_log(d%family)) then
             k = (log(strike) - d%loc)/d%scale
-            t = tg(b, d%shape, d%skew, d%scale, k)
+            t = tg(p, d%scale, k)
             if (t >= huge(1.0_dp)) return
-            c = max(exp(d%loc)*t - strike*qg(b, d%shape, d%skew, k), 0.0_dp)
+            c = max(exp(d%loc)*t - strike*qg(p, k), 0.0_dp)
         else
             c = d%scale*hg(b, d%shape, d%skew, (strike - d%loc)/d%scale)
         end if
     end function td_call
 
-    ! E[(K - S)+], undiscounted; -Zg is two-piece with skew 1/g
+    ! E[(K - S)+], undiscounted; -Z is two-piece with the pieces swapped
     pure elemental real(dp) function td_put(d, strike) result(p)
         type(terminal_dist), intent(in) :: d
         real(dp), intent(in) :: strike
         integer :: b
         real(dp) :: k, t, gi, fu
+        type(zspec) :: s, sm
 
         p = ieee_value(0.0_dp, ieee_quiet_nan)
         if (.not. td_valid(d) .or. .not. ieee_is_finite(strike)) return
@@ -498,20 +559,22 @@ contains
         end if
         b = base_of(d%family)
         gi = 1/d%skew
+        s = spec(d)
+        sm = mirror(s)
         if (truncated(d)) then
             k = (log(strike) - d%loc)/d%scale
             if (k >= d%upper) then
                 p = strike - td_mean(d)
                 return
             end if
-            t = jg(b, d%shape, d%skew, d%scale, -big, k)
-            fu = qg(b, d%shape, d%skew, d%upper)
-            p = max((strike*(1 - qg(b, d%shape, d%skew, k)) - exp(d%loc)*t)/(1 - fu), 0.0_dp)
+            t = jg(s, d%scale, -big, k)
+            fu = qg(s, d%upper)
+            p = max((strike*(1 - qg(s, k)) - exp(d%loc)*t)/(1 - fu), 0.0_dp)
         else if (td_is_log(d%family)) then
             k = (log(strike) - d%loc)/d%scale
-            t = tg(b, d%shape, gi, -d%scale, -k)
+            t = tg(sm, -d%scale, -k)
             if (t >= huge(1.0_dp)) return
-            p = max(strike*qg(b, d%shape, gi, -k) - exp(d%loc)*t, 0.0_dp)
+            p = max(strike*qg(sm, -k) - exp(d%loc)*t, 0.0_dp)
         else
             p = d%scale*(hg(b, d%shape, gi, -(strike - d%loc)/d%scale) - hg(b, d%shape, gi, d%loc/d%scale))
             p = max(p, 0.0_dp)
@@ -546,7 +609,7 @@ contains
             q = 1
             if (x > 0) q = 1 - zcdf(d, (log(x) - d%loc)/d%scale)
         else
-            q = qg(base_of(d%family), d%shape, d%skew, (x - d%loc)/d%scale)
+            q = qg(spec(d), (x - d%loc)/d%scale)
         end if
     end function td_prob_above
 
@@ -570,10 +633,10 @@ contains
         if (td_is_log(d%family)) then
             z = (log(x) - d%loc)/d%scale
             if (z > d%upper) return
-            f = exp(lpdfg(b, d%shape, d%skew, z))/(d%scale*x)
-            if (truncated(d)) f = f/(1 - qg(b, d%shape, d%skew, d%upper))
+            f = exp(lpdfg(spec(d), z))/(d%scale*x)
+            if (truncated(d)) f = f/(1 - qg(spec(d), d%upper))
         else
-            f = exp(lpdfg(b, d%shape, d%skew, (x - d%loc)/d%scale))/d%scale
+            f = exp(lpdfg(spec(d), (x - d%loc)/d%scale))/d%scale
         end if
     end function td_pdf
 
@@ -667,23 +730,26 @@ contains
     ! Non-lognormal-option-pricing: price families take the scale from the
     ! untruncated standard deviation, then re-solve loc for the mean with the
     ! mass at zero; log families solve the scale from E[S^2]/E[S]^2
-    pure function td_from_moments(family, mean, std, shape, skew) result(d)
+    pure function td_from_moments(family, mean, std, shape, skew, shape2) result(d)
         integer, intent(in) :: family
         real(dp), intent(in) :: mean, std, shape, skew
+        real(dp), intent(in), optional :: shape2
         type(terminal_dist) :: d
         real(dp) :: v, s0, s1, f0, f1, ctx(5), smax
         integer :: b, st, i
         logical :: ok
 
         d = terminal_dist(family, 0.0_dp, 1.0_dp, shape, skew)
+        if (present(shape2)) d%shape2 = shape2
         b = base_of(family)
         if (.not. td_is_log(family)) then
             v = 2/(skew + 1/skew)*zm2(b, shape)*(skew**3 + skew**(-3))/2 - meang(b, shape, skew)**2
             d%scale = std/sqrt(v)
         else
-            ctx = [real(b, dp), shape, skew, 1 + (std/mean)**2, 0.0_dp]
+            ctx = [real(family, dp), shape, skew, 1 + (std/mean)**2, d%shape2]
             smax = 10
             if (family == td_loglogistic .or. family == td_logsech) smax = (0.5_dp - 1.0e-9_dp)/max(skew, 1/skew)
+            if (family == td_logtged .and. d%shape2 <= 1) smax = (0.5_dp - 1.0e-9_dp)/skew
             s0 = 1.0e-6_dp
             f0 = ratio_gap(s0, ctx)
             s1 = min(0.1_dp, smax)
@@ -702,11 +768,11 @@ contains
     pure function ratio_gap(s, ctx) result(f)
         real(dp), intent(in) :: s, ctx(:)
         real(dp) :: f, m1, m2
-        integer :: b
+        type(zspec) :: p
 
-        b = nint(ctx(1))
-        m1 = mg(b, ctx(2), ctx(3), s)
-        m2 = mg(b, ctx(2), ctx(3), 2*s)
+        p = spec(terminal_dist(nint(ctx(1)), 0.0_dp, s, ctx(2), ctx(3), shape2=ctx(5)))
+        m1 = mg(p, s)
+        m2 = mg(p, 2*s)
         if (m2 >= huge(1.0_dp) .or. m1 >= huge(1.0_dp)) then
             f = 1.0e300_dp
         else
@@ -786,7 +852,8 @@ contains
     ! status: 0 fitted, 1 failed, 2 some model vols not invertible, 3 a
     ! parameter at its bound (skew in [exp(-5), exp(5)]; untruncated Student t
     ! nu and log GED p > 1; GED p in [0.1, 20]; nu <= 500; truncated nu in
-    ! [0.2, 500], p in [0.1, 20], upper in [0.5, 1e4]).
+    ! [0.2, 500], p in [0.1, 20], upper in [0.5, 1e4]; log_t_ged nu in
+    ! [0.2, 500] and right power p in (1, 50], never truncated).
     function td_fit(family, slice, fit_shape, fit_skew, shape, skew, max_evaluations, truncate) result(out)
         integer, intent(in) :: family
         type(td_slice), intent(in) :: slice
@@ -797,9 +864,9 @@ contains
         type(td_fit_result) :: out
         real(dp), allocatable :: vega(:), mvol(:), x(:), best(:)
         real(dp) :: df, sh0, g0, atm, s0, f, fbest, shapes(3), skews(3), sd, m, sk, ku, scales(3), reach(2)
-        real(dp) :: starts(4, 54), fstart(54)
-        integer :: n, i, j, l, nv, maxev, nev, ish, isk, isc, iup, nsh, nsk, nup, nstart, ishape, iupper
-        logical :: trunc, fsh
+        real(dp) :: starts(5, 54), fstart(54), powers(2)
+        integer :: n, i, j, l, nv, maxev, nev, ish, isk, isc, iup, nsh, nsk, nup, nstart, ishape, iupper, ipow
+        logical :: trunc, fsh, tged
         type(iv_result) :: iv
         type(terminal_dist) :: d
 
@@ -808,6 +875,8 @@ contains
         if (present(max_evaluations)) maxev = max_evaluations
         trunc = family == td_logstudent
         if (present(truncate)) trunc = trunc .or. (truncate .and. td_is_log(family))
+        tged = family == td_logtged
+        if (tged) trunc = .false.
         fsh = fit_shape .and. td_has_shape(family)
         df = exp(-slice%rate*slice%maturity)
         allocate(vega(n), mvol(n))
@@ -827,7 +896,7 @@ contains
             vega(i) = max(vega(i), 1.0e-4_dp*df*slice%forward*sqrt(slice%maturity))
         end do
         sh0 = 0
-        if (family == td_student .or. family == td_logstudent) sh0 = 5
+        if (family == td_student .or. family == td_logstudent .or. tged) sh0 = 5
         if (family == td_ged .or. family == td_logged) sh0 = 1.5_dp
         if (present(shape)) then
             if (shape > 0) sh0 = shape
@@ -845,6 +914,11 @@ contains
             nv = nv + 1
             iupper = nv
         end if
+        ipow = 0
+        if (tged) then
+            nv = nv + 1
+            ipow = nv
+        end if
         if (fit_skew) nv = nv + 1
         allocate(x(nv), best(nv))
         shapes = sh0
@@ -855,7 +929,7 @@ contains
             if (family == td_ged) shapes = [0.8_dp, 1.3_dp, 2.0_dp]
             if (family == td_logged) shapes = [1.2_dp, 1.6_dp, 2.2_dp]
             if (family == td_logged .and. trunc) shapes = [0.6_dp, 1.0_dp, 1.6_dp]
-            if (family == td_logstudent) shapes = [1.5_dp, 3.0_dp, 6.0_dp]
+            if (family == td_logstudent .or. tged) shapes = [1.5_dp, 3.0_dp, 6.0_dp]
         end if
         skews = g0
         nsk = 1
@@ -865,13 +939,14 @@ contains
         end if
         ! truncation starts: the price cap exp(scale*upper) times the forward
         ! at about exp(0.5) and exp(1.5)
-        nup = merge(2, 1, trunc)
+        nup = merge(2, 1, trunc .or. tged)
         reach = [0.5_dp, 1.5_dp]
+        powers = [1.5_dp, 4.0_dp]
         nev = 0
         nstart = 0
         do ish = 1, nsh
             do isk = 1, nsk
-                call td_std_moments(merge(td_student, family, family == td_logstudent), shapes(ish), skews(isk), &
+                call td_std_moments(merge(td_student, family, family == td_logstudent .or. tged), shapes(ish), skews(isk), &
                     m, sd, sk, ku)
                 if (.not. ieee_is_finite(sd) .or. sd > 10) sd = 2
                 if (td_is_log(family)) then
@@ -885,6 +960,7 @@ contains
                         x(1) = log(scales(isc))
                         if (fsh) x(ishape) = shape_to_x(shapes(ish))
                         if (trunc) x(iupper) = log(min(max(reach(iup)/scales(isc), 0.6_dp), 9000.0_dp))
+                        if (tged) x(ipow) = log(powers(iup) - 1)
                         if (fit_skew) x(nv) = log(skews(isk))
                         nstart = nstart + 1
                         starts(1:nv, nstart) = x
@@ -938,7 +1014,11 @@ contains
             if ((family == td_ged .or. family == td_logged) .and. (d%shape > 19 .or. d%shape < 0.11_dp)) out%status = 3
             if (.not. trunc .and. (family == td_student .or. family == td_logged) .and. d%shape < 1.001_dp) &
                 out%status = 3
-            if (trunc .and. family == td_logstudent .and. d%shape < 0.21_dp) out%status = 3
+            if ((trunc .and. family == td_logstudent .or. tged) .and. d%shape < 0.21_dp) out%status = 3
+            if (tged .and. d%shape > 450) out%status = 3
+        end if
+        if (tged) then
+            if (d%shape2 < 1.001_dp .or. d%shape2 > 49) out%status = 3
         end if
         if (trunc) then
             if (d%upper < 0.51_dp .or. d%upper > 9900) out%status = 3
@@ -966,6 +1046,7 @@ contains
                 end if
             end if
             if (trunc) dd%upper = exp(t(iupper))
+            if (tged) dd%shape2 = 1 + exp(t(ipow))
             if (fit_skew) dd%skew = exp(t(size(t)))
         end function unpack_x
 
@@ -979,8 +1060,9 @@ contains
             e = huge(1.0_dp)
             if (any(abs(t) > 30)) return
             dd = unpack_x(t)
-            if ((dd%family == td_student .or. dd%family == td_logstudent) .and. (dd%shape > 500 .or. dd%shape < 0.2_dp)) &
-                return
+            if ((dd%family == td_student .or. dd%family == td_logstudent .or. tged) .and. &
+                (dd%shape > 500 .or. dd%shape < 0.2_dp)) return
+            if (tged .and. dd%shape2 > 50) return
             if ((dd%family == td_ged .or. dd%family == td_logged) .and. (dd%shape > 20 .or. dd%shape < 0.1_dp)) return
             if (abs(t(size(t))) > 5 .and. fit_skew) return
             if (trunc) then
@@ -1273,13 +1355,13 @@ contains
         case (2)  ! u^j two-piece density
             f = 0
             if (u == 0) return
-            e = par(4)*log(abs(u)) + lpdfg(b, par(2), par(3), u)
+            e = par(4)*log(abs(u)) + lpdfg(spec_fs(b, par(2), par(3)), u)
             f = merge(-1.0_dp, 1.0_dp, u < 0 .and. mod(nint(par(4)), 2) == 1)*exp(min(e, 700.0_dp))
             return
         case default  ! (loc + scale u)^j two-piece density, u > -loc/scale
             f = 0
             if (par(5) + par(6)*u <= 0) return
-            e = par(4)*log(par(5) + par(6)*u) + lpdfg(b, par(2), par(3), u)
+            e = par(4)*log(par(5) + par(6)*u) + lpdfg(spec_fs(b, par(2), par(3)), u)
         end select
         f = exp(min(e, 700.0_dp))
     end function integrand

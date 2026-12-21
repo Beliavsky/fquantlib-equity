@@ -81,6 +81,26 @@ program test_terminal_dist
         6.0_dp, 0.0_dp, 0.6_dp, 0.1_dp, 4.605170185988092_dp, &
         22.48445905434119_dp, 5.652781668665944_dp, 1.259847959244855_dp, 0.05771124868390971_dp, 0.0_dp, &
         0.09444272883103996_dp, 3.262765343155808_dp, 8.86983163373472_dp, 17.667694923173777_dp, 37.60998367448986_dp, 1.5_dp], [16, nref])
+    ! log_t_ged: nu, p, gamma, scale, loc, calls and puts at 0.7, 0.9, 1, 1.1,
+    ! 1.3 times the mean, by scipy quadrature of the piecewise density
+    integer, parameter :: ntg = 5
+    real(dp), parameter :: tgmean(ntg) = [100.0_dp, 7000.0_dp, 50.0_dp, 20.0_dp, 100.0_dp]
+    real(dp), parameter :: tgref(15, ntg) = reshape([ &
+        3.0_dp, 2.0_dp, 1.0_dp, 0.1_dp, 4.641981340852396_dp, &
+        30.205226371455353_dp, 11.40749113186071_dp, 4.195404773265203_dp, 0.7272727729783419_dp, 0.0014208298841606182_dp, &
+        0.20522637145535327_dp, 1.4074911318607093_dp, 4.195404773265203_dp, 10.727272772978356_dp, 30.00142082988416_dp, &
+        2.5_dp, 1.5_dp, 0.7_dp, 0.06_dp, 8.91781060559503_dp, &
+        2118.3008795055466_dp, 790.8897122424214_dp, 252.4278892191278_dp, 14.67088021689267_dp, 0.00031668959144515174_dp, &
+        18.300879505546618_dp, 90.88971224242141_dp, 252.4278892191278_dp, 714.6708802168936_dp, 2100.0003166895913_dp, &
+        1.2_dp, 3.5_dp, 1.3_dp, 0.15_dp, 3.9471395324449534_dp, &
+        15.962474536560585_dp, 7.202187955880063_dp, 3.664122051847194_dp, 1.3537163820911324_dp, 0.02426624770634167_dp, &
+        0.9624745365605847_dp, 2.2021879558800634_dp, 3.664122051847194_dp, 6.3537163820911395_dp, 15.024266247706342_dp, &
+        4.0_dp, 1.0_dp, 1.8_dp, 0.2_dp, 2.681441358638037_dp, &
+        6.274775387146745_dp, 4.014755259511757_dp, 3.3289895037500106_dp, 2.8101236500721543_dp, 2.088076790828281_dp, &
+        0.2747753871467449_dp, 2.014755259511757_dp, 3.3289895037500106_dp, 4.810123650072154_dp, 8.088076790828282_dp, &
+        0.8_dp, 8.0_dp, 0.6_dp, 0.05_dp, 4.773968918806822_dp, &
+        34.424471122095255_dp, 17.438306809666358_dp, 9.765182579433997_dp, 3.3696496993332516_dp, 0.0_dp, &
+        4.424471122095255_dp, 7.438306809666358_dp, 9.765182579433997_dp, 13.369649699333266_dp, 30.0_dp], [15, ntg])
     real(dp), parameter :: strikes(5) = [70.0_dp, 90.0_dp, 100.0_dp, 110.0_dp, 130.0_dp]
     real(dp), parameter :: ti2x(5) = [0.1_dp, 0.5_dp, 0.9_dp, 2.0_dp, 10.0_dp]
     real(dp), parameter :: ti2v(5) = [0.099889286860336189581_dp, 0.48722235829452235711_dp, &
@@ -93,6 +113,7 @@ program test_terminal_dist
     call moment_matching()
     call parity_and_mean()
     call quantiles()
+    call log_t_ged()
     call recovery()
     if (failures > 0) then
         write(*, '(i0,a)') failures, ' failure(s)'
@@ -142,6 +163,27 @@ contains
         end do
         call check(emax <= 2.0e-8_dp, 'calls and puts against scipy quadrature', emax)
     end subroutine against_scipy
+
+    subroutine log_t_ged()
+        type(terminal_dist) :: d
+        real(dp) :: e, em, k(5), c(5), p(5)
+        integer :: i
+
+        e = 0
+        em = 0
+        do i = 1, ntg
+            d = terminal_dist(td_logtged, tgref(5, i), tgref(4, i), tgref(1, i), tgref(3, i), shape2=tgref(2, i))
+            k = tgmean(i)*[0.7_dp, 0.9_dp, 1.0_dp, 1.1_dp, 1.3_dp]
+            c = td_call(d, k)
+            p = td_put(d, k)
+            e = max(e, maxval(abs(c - tgref(6:10, i))/tgmean(i)), maxval(abs(p - tgref(11:15, i))/tgmean(i)))
+            em = max(em, abs(td_mean(d)/tgmean(i) - 1))
+            write(*, '(a,4f6.2,a,es9.2)') '  log_t_ged nu p gamma scale', tgref(1:4, i), ' max error', &
+                max(maxval(abs(c - tgref(6:10, i))), maxval(abs(p - tgref(11:15, i))))/tgmean(i)
+        end do
+        call check(e <= 1.0e-10_dp, 'log_t_ged calls and puts against scipy (relative to the mean)', e)
+        call check(em <= 1.0e-12_dp, 'log_t_ged mean', em)
+    end subroutine log_t_ged
 
     ! the first nine references are the Python repo's mean 100, std 10 cases
     subroutine moment_matching()
@@ -210,12 +252,14 @@ contains
 
     ! prices of a known distribution, fitted back with shape and skew free
     subroutine recovery()
-        integer, parameter :: nc = 6
-        integer, parameter :: fams(nc) = [td_student, td_logged, td_sech, td_loglogistic, td_logstudent, td_logged]
-        real(dp), parameter :: shp(nc) = [4.0_dp, 1.6_dp, 0.0_dp, 0.0_dp, 2.5_dp, 0.8_dp]
-        real(dp), parameter :: skw(nc) = [0.75_dp, 0.8_dp, 0.85_dp, 0.8_dp, 0.7_dp, 0.8_dp]
-        real(dp), parameter :: scl(nc) = [6.0_dp, 0.12_dp, 5.0_dp, 0.07_dp, 0.06_dp, 0.04_dp]
-        real(dp), parameter :: upp(nc) = [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 8.0_dp, 12.0_dp]
+        integer, parameter :: nc = 7
+        integer, parameter :: fams(nc) = [td_student, td_logged, td_sech, td_loglogistic, td_logstudent, td_logged, &
+            td_logtged]
+        real(dp), parameter :: shp(nc) = [4.0_dp, 1.6_dp, 0.0_dp, 0.0_dp, 2.5_dp, 0.8_dp, 3.0_dp]
+        real(dp), parameter :: skw(nc) = [0.75_dp, 0.8_dp, 0.85_dp, 0.8_dp, 0.7_dp, 0.8_dp, 0.75_dp]
+        real(dp), parameter :: scl(nc) = [6.0_dp, 0.12_dp, 5.0_dp, 0.07_dp, 0.06_dp, 0.04_dp, 0.05_dp]
+        real(dp), parameter :: upp(nc) = [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 8.0_dp, 12.0_dp, 0.0_dp]
+        real(dp), parameter :: pw(nc) = [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp, 2.5_dp]
         logical :: tr
         type(td_slice) :: sl
         type(terminal_dist) :: d
@@ -232,7 +276,7 @@ contains
         e = 0
         ep = 0
         do i = 1, nc
-            d = terminal_dist(fams(i), 0.0_dp, scl(i), shp(i), skw(i))
+            d = terminal_dist(fams(i), 0.0_dp, scl(i), shp(i), skw(i), shape2=pw(i))
             tr = upp(i) > 0
             if (tr) d%upper = upp(i)
             call td_with_mean(d, sl%forward, st)
@@ -245,6 +289,7 @@ contains
             ep = max(ep, abs(fit%dist%scale/scl(i) - 1), abs(fit%dist%skew - skw(i)))
             if (td_has_shape(fams(i))) ep = max(ep, abs(fit%dist%shape - shp(i)))
             if (tr) ep = max(ep, abs(fit%dist%upper/upp(i) - 1))
+            if (pw(i) > 0) ep = max(ep, abs(fit%dist%shape2 - pw(i)))
         end do
         call check(e <= 1.0e-7_dp, 'fit recovery: implied vol rmse', e)
         call check(ep <= 1.0e-4_dp, 'fit recovery: parameters', ep)
