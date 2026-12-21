@@ -1,0 +1,389 @@
+# Bibliography
+
+[Back to features](FEATURES.md)
+
+These are the papers whose models or methods are implemented in qf-equity.
+Each entry is followed by the modules and guides that use it.
+
+- Many engines are targeted ports of QuantLib (Ballabio et al.,
+  <https://github.com/lballabio/QuantLib>). For those, this list cites the
+  paper behind the method, and the guide links the QuantLib source that was
+  ported.
+- Most citations in the guides give only author and year. Venues, volumes and
+  pages were added from general knowledge and have not been checked against
+  the papers, except where a guide already gave a DOI or arXiv id.
+- **(unverified)** marks entries whose title or venue is uncertain. Check
+  these before citing them elsewhere.
+- **Not implemented** marks papers that a guide discusses but does not
+  implement.
+
+## Equity diffusions, trees and early exercise
+
+- F. Black and M. Scholes (1973), The pricing of options and corporate
+  liabilities, *Journal of Political Economy* 81(3), 637–654. The base
+  model throughout (`qf_equity`, `qf_fd`, `qf_tree`).
+- F. Black (1976), The pricing of commodity contracts, *Journal of Financial
+  Economics* 3, 167–179. `qf_futures_black76`, `qf_vix_options`
+  ([FUTURES_BLACK76](FUTURES_BLACK76.md)).
+- L. Bachelier (1900), *Théorie de la spéculation*. `qf_bachelier`,
+  `qf_futures_bachelier`, `qf_futures_normal_exercise`
+  ([FUTURES_BACHELIER](FUTURES_BACHELIER.md)).
+- J. C. Cox, S. A. Ross and M. Rubinstein (1979), Option pricing: a
+  simplified approach, *Journal of Financial Economics* 7(3), 229–263. The
+  default CRR tree in `qf_tree`.
+- Y. Tian (1993), A modified lattice approach to option pricing, *Journal of
+  Futures Markets* 13(5), 563–577. `qf_tree` ([TIAN_TREE](TIAN_TREE.md)).
+- D. Leisen and M. Reimer (1996), Binomial models for option valuation:
+  examining and improving convergence, *Applied Mathematical Finance* 3(4),
+  319–346. `qf_tree` ([LEISEN_REIMER](LEISEN_REIMER.md)).
+- M. Joshi (2009), The convergence of binomial trees for pricing the American
+  put, *Journal of Risk* 11(4) (unverified). The Joshi4 tree in `qf_tree`
+  ([JOSHI4](JOSHI4.md)).
+- G. Barone-Adesi and R. Whaley (1987), Efficient analytic approximation of
+  American option values, *Journal of Finance* 42(2), 301–320. `qf_baw`.
+- N. Ju and R. Zhong (1999), An approximate formula for pricing American
+  options, *Journal of Derivatives* 7(2), 31–40. `qf_ju_zhong`
+  ([JU_ZHONG](JU_ZHONG.md)).
+- L. Andersen, M. Lake and D. Offengelden (2016), High-performance American
+  option pricing, *Journal of Computational Finance* 20(1), 39–87. The QdFp
+  fixed-point engine in `qf_qdfp` and `qf_qdfp_iv`
+  ([QDFP_IMPLIED_VOL](QDFP_IMPLIED_VOL.md)).
+- F. A. Longstaff and E. S. Schwartz (2001), Valuing American options by
+  simulation: a simple least-squares approach, *Review of Financial Studies*
+  14(1), 113–147. `qf_longstaff_schwartz`, `qf_heston_lsm`, `qf_bates_lsm`,
+  `qf_vxx` ([LONGSTAFF_SCHWARTZ](LONGSTAFF_SCHWARTZ.md)).
+- J. C. Cox (1975, published 1996), The constant elasticity of variance
+  option pricing model, *Journal of Portfolio Management* 22, 15–17.
+  `qf_cev`, `qf_cev_fd` ([CEV](CEV.md)).
+- R. C. Merton (1976), Option pricing when underlying stock returns are
+  discontinuous, *Journal of Financial Economics* 3, 125–144. `qf_merton`
+  ([MERTON](MERTON.md)).
+- B. Dupire (1994), Pricing with a smile, *Risk* 7(1), 18–20. `qf_dupire`,
+  `qf_local_vol_strip` ([DUPIRE_QUERY](DUPIRE_QUERY.md)).
+
+## Cash dividends, baskets, spreads and commodity futures
+
+- J. Choi (2018), Sum of all Black–Scholes–Merton models: an efficient pricing
+  method for spread, basket, and Asian options, *Journal of Futures Markets*
+  38(6), 627–644, arXiv [1805.03172](https://arxiv.org/abs/1805.03172).
+  `qf_choi_basket`, `qf_cash_choi` ([CHOI_BASKET](CHOI_BASKET.md),
+  [CASH_DIVIDEND_CHOI](CASH_DIVIDEND_CHOI.md)).
+- E. Kirk (1995), Correlation in the energy markets, in *Managing Energy
+  Price Risk*, Risk Publications. `qf_futures_spread`
+  ([FUTURES_SPREAD](FUTURES_SPREAD.md)).
+- P. Bjerksund and G. Stensland (2014), Closed form spread option valuation,
+  *Quantitative Finance* 14(10), 1785–1794. `qf_bjerksund`
+  ([BJERKSUND_FUTURES_SPREAD](BJERKSUND_FUTURES_SPREAD.md)).
+- E. Schwartz and J. E. Smith (2000), Short-term variations and long-term
+  dynamics in commodity prices, *Management Science* 46(7), 893–911,
+  [doi:10.1287/mnsc.46.7.893.12034](https://doi.org/10.1287/mnsc.46.7.893.12034).
+  `qf_schwartz_smith`, `qf_schwartz_smith_fit`
+  ([SCHWARTZ_SMITH_FUTURES](SCHWARTZ_SMITH_FUTURES.md)).
+- P. A. Samuelson (1965), Proof that properly anticipated prices fluctuate
+  randomly, *Industrial Management Review* 6(2), 41–49. Provides the
+  maturity effect in the VIX futures GARCH (`qf_vx_garch`) and in
+  Cont–Kokholm.
+- K. Demeterfi, E. Derman, M. Kamal and J. Zou (1999), More than you ever
+  wanted to know about volatility swaps, Goldman Sachs Quantitative Strategies
+  Research Notes. Log-contract replication in `qf_variance_swap`
+  ([VARIANCE_SWAP](VARIANCE_SWAP.md)).
+
+## Stochastic volatility and Fourier pricing
+
+- S. L. Heston (1993), A closed-form solution for options with stochastic
+  volatility with applications to bond and currency options, *Review of
+  Financial Studies* 6(2), 327–343. `qf_heston` and its engines
+  ([HESTON](HESTON.md)).
+- F. Fang and C. W. Oosterlee (2008), A novel pricing method for European
+  options based on Fourier-cosine series expansions, *SIAM Journal on
+  Scientific Computing* 31(2), 826–848. The COS method in `qf_heston`
+  ([HESTON_COS](HESTON_COS.md)), `qf_vix_nig`, `qf_cont_kokholm`,
+  `qf_lifted_heston` and `qf_risvix`.
+- P. Carr and D. Madan (1999), Option valuation using the fast Fourier
+  transform, *Journal of Computational Finance* 2(4), 61–73. `qf_vg_fft`
+  ([VG_FFT](VG_FFT.md)).
+- A. L. Lewis (2000), *Option Valuation under Stochastic Volatility*, Finance
+  Press; and A. L. Lewis (2001), A simple option formula for general
+  jump-diffusion and other exponential Lévy processes, working paper. The
+  Lewis formula in `qf_lewis`, used by `qf_cf_models`, `qf_three_halves`,
+  `qf_four_two`, `qf_svvj`, `qf_schobel_zhu` and `qf_lifted_heston`.
+- A. Elices (2008), Models with time-dependent parameters using transform
+  methods: application to Heston's model, arXiv 0708.2020 (unverified).
+  `qf_heston_ptd` ([HESTON_PTD](HESTON_PTD.md)).
+- M. Broadie and Ö. Kaya (2006), Exact simulation of stochastic volatility and
+  other affine jump diffusion processes, *Operations Research* 54(2),
+  217–231, [doi:10.1287/opre.1050.0247](https://doi.org/10.1287/opre.1050.0247).
+  `qf_heston_exact` ([HESTON_EXACT](HESTON_EXACT.md)).
+- L. Andersen (2008), Simple and efficient simulation of the Heston stochastic
+  volatility model, *Journal of Computational Finance* 11(3), 1–42. The QE-M
+  step in `qf_heston_mc` ([HESTON_MC](HESTON_MC.md)).
+- The QuantLib Heston engines ported in [HESTON_ANGLED](HESTON_ANGLED.md),
+  [HESTON_TAIL](HESTON_TAIL.md) and [HESTON_EFGL](HESTON_EFGL.md) follow
+  Andersen and Lake's work on Fourier pricing with angled contours and
+  asymptotic control variates. The papers behind them are not identified here
+  (unverified).
+- D. S. Bates (1996), Jumps and stochastic volatility: exchange rate processes
+  implicit in Deutsche mark options, *Review of Financial Studies* 9(1),
+  69–107. `qf_bates` and its engines ([BATES](BATES.md)).
+- S. G. Kou (2002), A jump-diffusion model for option pricing, *Management
+  Science* 48(8), 1086–1101. `qf_cf_models`; the double-exponential Bates
+  ([BATES_DOUBLE_EXP](BATES_DOUBLE_EXP.md)).
+- D. B. Madan, P. Carr and E. C. Chang (1998), The variance gamma process and
+  option pricing, *European Finance Review* 2, 79–105,
+  [doi:10.1023/A:1009703431535](https://doi.org/10.1023/A:1009703431535).
+  `qf_variance_gamma`, `qf_vg_bermudan`, `qf_vg_calibration`
+  ([VARIANCE_GAMMA](VARIANCE_GAMMA.md)).
+- P. Christoffersen, S. Heston and K. Jacobs (2009), The shape and term
+  structure of the index option smirk: why multifactor stochastic volatility
+  models work so well, *Management Science* 55(12), 1914–1932. Double Heston
+  in `qf_cf_models` ([CF_MODELS](CF_MODELS.md)).
+- O. E. Barndorff-Nielsen (1997), Normal inverse Gaussian distributions and
+  stochastic volatility modelling, *Scandinavian Journal of Statistics* 24,
+  1–13. `qf_cf_models`, `qf_vix_nig`, `qf_vix_two_factor`, `qf_garch_options`.
+- P. Carr, H. Geman, D. Madan and M. Yor (2002), The fine structure of asset
+  returns: an empirical investigation, *Journal of Business* 75(2), 305–332.
+  CGMY in `qf_cf_models`.
+- W. Schoutens and J. L. Teugels (1998), Lévy processes, polynomials and
+  martingales, *Communications in Statistics: Stochastic Models* 14
+  (unverified). Meixner in `qf_cf_models`.
+- E. Eberlein and U. Keller (1995), Hyperbolic distributions in finance,
+  *Bernoulli* 1(3), 281–299. The generalized hyperbolic model in
+  `qf_cf_models`.
+- R. Schöbel and J. Zhu (1999), Stochastic volatility with an
+  Ornstein–Uhlenbeck process: an extension, *European Finance Review* 3,
+  23–46; and E. M. Stein and J. C. Stein (1991), Stock price distributions
+  with stochastic volatility: an analytic approach, *Review of Financial
+  Studies* 4(4), 727–752. `qf_schobel_zhu` ([SCHOBEL_ZHU](SCHOBEL_ZHU.md)).
+- D. Duffie, J. Pan and K. Singleton (2000), Transform analysis and option
+  pricing for affine jump-diffusions, *Econometrica* 68(6), 1343–1376. SVVJ
+  and SVCJ in `qf_svvj` ([SVVJ](SVVJ.md)).
+- P. S. Hagan, D. Kumar, A. S. Lesniewski and D. E. Woodward (2002), Managing
+  smile risk, *Wilmott Magazine*, September, 84–108. `qf_sabr`,
+  `qf_sabr_smile` ([SABR](SABR.md), [SABR_SMILE](SABR_SMILE.md)).
+- P. Doust (2012), No-arbitrage SABR, *Journal of Computational Finance*
+  15(3), 3–31. `qf_noarb_sabr`, `qf_noarb_sabr_calibration`
+  ([NOARB_SABR](NOARB_SABR.md)).
+- J. Andreasen and B. Huge (2011), ZABR: expansions for the masses, SSRN
+  working paper (unverified). `qf_zabr`, `qf_zabr_lv`, `qf_zabr_fd`
+  ([ZABR](ZABR.md)).
+
+## Rough and forward-variance models
+
+- O. El Euch and M. Rosenbaum (2019), The characteristic function of rough
+  Heston models, *Mathematical Finance* 29(1), 3–38. `qf_rough_heston`
+  ([ROUGH_HESTON](ROUGH_HESTON.md)) and `qf_lifted_heston`.
+- J. Gatheral and R. Radoičić (2019), Rational approximation of the rough
+  Heston solution, *International Journal of Theoretical and Applied Finance*
+  22(3). The Padé solver in `qf_rough_heston`
+  ([ROUGH_HESTON_PADE](ROUGH_HESTON_PADE.md)).
+- E. Abi Jaber (2019), Lifting the Heston model, *Quantitative Finance*
+  19(12), 1995–2013. `qf_lifted_heston` ([LIFTED_HESTON](LIFTED_HESTON.md)),
+  `qf_rough_kernel` and [ROUGH_HESTON_LIFTED](ROUGH_HESTON_LIFTED.md).
+- E. Abi Jaber and O. El Euch (2019), Multifactor approximation of rough
+  volatility models, *SIAM Journal on Financial Mathematics* 10(2), 309–349.
+  Tried as the kernel quadrature in `qf_rough_kernel` and replaced (see
+  [QRHESTON](QRHESTON.md)).
+- C. Bayer, P. Friz and J. Gatheral (2016), Pricing under rough volatility,
+  *Quantitative Finance* 16(6), 887–904. `qf_rbergomi`
+  ([RBERGOMI](RBERGOMI.md)).
+- J. Gatheral, P. Jusselin and M. Rosenbaum (2020), The quadratic rough Heston
+  model and the joint S&P 500/VIX smile calibration problem, *Risk*, May.
+  `qf_qrheston` ([QRHESTON](QRHESTON.md)).
+- L. Bergomi (2005), Smile dynamics II, *Risk*, October, 67–73; and
+  L. Bergomi (2008), Smile dynamics III, *Risk*, October. `qf_bergomi2f`
+  ([BERGOMI2F](BERGOMI2F.md)).
+- E. Abi Jaber, C. Illand and S. Li (2022), The quintic Ornstein–Uhlenbeck
+  volatility model that jointly calibrates SPX and VIX smiles, arXiv
+  2212.10917 (arXiv id unverified). `qf_quintic_ou`
+  ([QUINTIC_OU](QUINTIC_OU.md)).
+- J. Guyon and J. Lekeufack (2023), Volatility is (mostly) path-dependent,
+  *Quantitative Finance* 23(9), 1221–1258. `qf_pdv`, `qf_pdv_history`
+  ([PDV](PDV.md), [PDV_HISTORY](PDV_HISTORY.md)).
+
+## VIX, its futures and options
+
+- Cboe, *Cboe Volatility Index Mathematics Methodology*, and *Cboe VIX Index*
+  white paper (version 6.0, February 2026). `qf_vix` ([VIX](VIX.md)); the
+  VVIX calculation in `qf_vix_consistency`.
+- S&P Dow Jones Indices, S&P 500 VIX Futures Indices methodology. Provides the
+  roll schedule in `qf_vxx` ([VXX_OPTIONS](VXX_OPTIONS.md)).
+- P. Carr and L. Wu (2006), A tale of two indices, *Journal of Derivatives*
+  13(3), 13–29. Model-free VIX futures in `qf_vix_futures`
+  ([VIX_FUTURES](VIX_FUTURES.md)).
+- Hülsbusch and Kraftschik (2017) (unverified: title and venue not recorded),
+  Theorem 1. The futures identity F² = E[VIX²] − Var(VIX) in
+  `qf_vix_futures`, `qf_vix_term` and `qf_vix_consistency`.
+- P. Van Tassel (2018) (unverified: title and venue not recorded). Measures of
+  SPX/VIX disagreement in [VIX_TERM_STRUCTURE](VIX_TERM_STRUCTURE.md).
+- A. Grünbichler and F. A. Longstaff (1996), Valuing futures and options on
+  volatility, *Journal of Banking & Finance* 20, 985–1001.
+  `qf_vix_standalone` ([VIX_STANDALONE](VIX_STANDALONE.md)).
+- J. Mencía and E. Sentana (2013), Valuation of VIX derivatives, *Journal of
+  Financial Economics* 108(2), 367–391. Log-OU VIX with jumps in
+  `qf_vix_standalone`.
+- S. L. Heston (1997), A simple new formula for options with stochastic
+  volatility, working paper; P. Carr and J. Sun (2007), A new approach for
+  option pricing under stochastic volatility, *Review of Derivatives Research*
+  10, 87–150; and G. G. Drimus (2012), Options on realized variance by
+  transform methods: a non-affine stochastic volatility model, *Quantitative
+  Finance* 12(11). The 3/2 model in `qf_three_halves`
+  ([THREE_HALVES](THREE_HALVES.md)).
+- M. Grasselli (2017), The 4/2 stochastic volatility model: a unified approach
+  for the Heston and the 3/2 model, *Mathematical Finance* 27(4), 1013–1034.
+  `qf_four_two` ([FOUR_TWO](FOUR_TWO.md)).
+- A. Sepp (2008), VIX option pricing in a jump-diffusion model, *Risk*, April,
+  84–89. VIX options under SVVJ in `qf_svvj`.
+- J. Gatheral (2008), Consistent modeling of SPX and VIX options,
+  presentation at the Fifth World Congress of the Bachelier Finance Society,
+  London. `qf_dmr` ([DMR](DMR.md)).
+- R. Cont and T. Kokholm (2013), A consistent pricing model for index options
+  and volatility derivatives, *Mathematical Finance* 23(2), 248–274.
+  `qf_cont_kokholm` ([CONT_KOKHOLM](CONT_KOKHOLM.md)).
+- J. Guyon, R. Menegaux and M. Nutz (2017), Bounds for VIX futures given
+  S&P 500 smiles, *Finance and Stochastics* 21(3), 593–630. `qf_vix_bounds`
+  ([VIX_BOUNDS](VIX_BOUNDS.md)).
+- J. Guyon (2020), The joint S&P 500/VIX smile calibration puzzle solved,
+  *Risk*, April; and J. Guyon (2024), Dispersion-constrained martingale
+  Schrödinger problems and the exact joint S&P 500/VIX smile calibration
+  puzzle, *Finance and Stochastics* 28 (unverified). `qf_vix_schrodinger`
+  ([VIX_SCHRODINGER](VIX_SCHRODINGER.md)) and `qf_vix_bounds`.
+- A. Zaugg and L. A. Grzelak (2026), the VIX-derived volatility (VDV) model:
+  a VIX-first joint SPX–VIX framework, arXiv
+  [2608.01479](https://arxiv.org/abs/2608.01479). `qf_vdv`, `vdv_fit`
+  ([VDV](VDV.md)). The guide corrects the paper's Heston table.
+- Yang, Su and Horvath (2026), Rough instantaneous squared VIX (RISVIX), arXiv
+  [2611.07120](https://arxiv.org/abs/2611.07120). Step 1 is in `qf_risvix`
+  ([RISVIX](RISVIX.md)).
+- Luo, Zhang and Zhang (2019) (unverified: title and venue not recorded). The
+  Markovian ISVIX model, the α = 1 case of `qf_risvix`.
+- J. Baldeaux and A. Badran (2014), Consistent modelling of VIX and equity
+  derivatives using a 3/2 plus jumps model, *Applied Mathematical Finance*
+  21(4), 299–312. **Not implemented**; discussed in
+  [THREE_HALVES](THREE_HALVES.md).
+- M. Grasselli, A. Stanghellini and S. Svaluto-Ferro (2026), A joint
+  framework for SPX, VIX and VXX, arXiv
+  [2611.25047](https://arxiv.org/abs/2611.25047). **Reviewed, not
+  implemented** ([SIGNATURE_SPX_VIX_VXX_REVIEW](SIGNATURE_SPX_VIX_VXX_REVIEW.md)).
+
+## GARCH and time-series econometrics
+
+- L. R. Glosten, R. Jagannathan and D. E. Runkle (1993), On the relation
+  between the expected value and the volatility of the nominal excess return
+  on stocks, *Journal of Finance* 48(5), 1779–1801. GJR in `qf_garch_fit`,
+  `qf_gjr_garch`, `qf_gjr_garch_mc` and `qf_vx_garch`.
+- R. F. Engle and V. K. Ng (1993), Measuring and testing the impact of news on
+  volatility, *Journal of Finance* 48(5), 1749–1778. NAGARCH in
+  `qf_garch_fit`, `qf_garch_options` and `qf_vx_garch`
+  ([VX_GARCH](VX_GARCH.md), [VXX_VOL](VXX_VOL.md)).
+- J.-C. Duan (1995), The GARCH option pricing model, *Mathematical Finance*
+  5(1), 13–32. Risk-neutral NAGARCH in `qf_garch_options`
+  ([GARCH_OPTIONS](GARCH_OPTIONS.md)).
+- J.-C. Duan, G. Gauthier and J.-G. Simonato (1999), An analytical
+  approximation for the GARCH option pricing model, *Journal of Computational
+  Finance* 2(4), 75–116. The Edgeworth engine in `qf_gjr_garch`
+  ([GJR_GARCH](GJR_GARCH.md)).
+- S. L. Heston and S. Nandi (2000), A closed-form GARCH option valuation model,
+  *Review of Financial Studies* 13(3), 585–625. `qf_garch_options`.
+- R. F. Engle (2002), Dynamic conditional correlation: a simple class of
+  multivariate GARCH models, *Journal of Business & Economic Statistics*
+  20(3), 339–350. `qf_dcc` ([SPY_VXX_DCC](SPY_VXX_DCC.md)).
+- L. Cappiello, R. F. Engle and K. Sheppard (2006), Asymmetric dynamics in the
+  correlations of global equity and bond returns, *Journal of Financial
+  Econometrics* 4(4), 537–572. ADCC in `qf_dcc`.
+- T. Bollerslev and J. M. Wooldridge (1992), Quasi-maximum likelihood
+  estimation and inference in dynamic models with time-varying covariances,
+  *Econometric Reviews* 11(2), 143–172. Robust standard errors in
+  `qf_garch_fit`, `qf_vx_garch` and `qf_dcc`.
+- Q. H. Vuong (1989), Likelihood ratio tests for model selection and
+  non-nested hypotheses, *Econometrica* 57(2), 307–333. `vxx_vol_fit`.
+- F. X. Diebold and R. S. Mariano (1995), Comparing predictive accuracy,
+  *Journal of Business & Economic Statistics* 13(3), 253–263; with
+  W. K. Newey and K. D. West (1987), A simple, positive semi-definite,
+  heteroskedasticity and autocorrelation consistent covariance matrix,
+  *Econometrica* 55(3), 703–708. The hedge test in `spy_vxx_dcc`.
+- M. Parkinson (1980), The extreme value method for estimating the variance of
+  the rate of return, *Journal of Business* 53(1), 61–65.
+  [VIX_FUTURES_HISTORY](VIX_FUTURES_HISTORY.md).
+
+## Smiles, surfaces and densities
+
+- J. Gatheral and A. Jacquier (2014), Arbitrage-free SVI volatility surfaces,
+  *Quantitative Finance* 14(1), 59–71, arXiv
+  [1204.0646](https://arxiv.org/abs/1204.0646). `qf_svi`, `qf_ssvi`.
+- S. Hendriks and C. Martini (2019), The extended SSVI volatility surface,
+  *Journal of Computational Finance* 22(5) (unverified). eSSVI in `qf_ssvi`
+  and `qf_surface`.
+- G. Corbetta, P. Cohort, I. Laachir and C. Martini (2019), Robust calibration
+  and arbitrage-free interpolation of SSVI slices, arXiv
+  [1804.04924](https://arxiv.org/abs/1804.04924), section 7.2. The short end in
+  [ESSVI_SHORT_END](ESSVI_SHORT_END.md).
+- J. Andreasen and B. Huge (2011), Volatility interpolation, *Risk*, March,
+  76–79. `qf_andreasen_huge` ([ANDREASEN_HUGE](ANDREASEN_HUGE.md)).
+- N. Kahale (2004), An arbitrage-free interpolation of volatilities, *Risk*,
+  May, 102–106. `qf_kahale` ([KAHALE](KAHALE.md)).
+- L. A. Grzelak (2019), The CLV framework: a fresh look at efficient pricing
+  with smile, *International Journal of Computer Mathematics* 96(11)
+  (unverified). `qf_normal_clv`, `qf_sqrt_clv` ([NORMAL_CLV](NORMAL_CLV.md),
+  [SQRT_CLV](SQRT_CLV.md)).
+- D. Bertsimas and I. Popescu (2002), On the relation between option and stock
+  prices: a convex optimization approach, *Operations Research* 50(2),
+  358–374. `qf_tail_bounds` ([TAIL_BOUNDS](TAIL_BOUNDS.md)).
+- C. Fernández and M. F. J. Steel (1998), On Bayesian modeling of fat tails and
+  skewness, *Journal of the American Statistical Association* 93, 359–371.
+  Two-piece skewing in `qf_terminal_dist` ([TERMINAL_DIST](TERMINAL_DIST.md)).
+
+## Interest-rate hybrids and stochastic local volatility
+
+- O. Vasicek (1977), An equilibrium characterization of the term structure,
+  *Journal of Financial Economics* 5(2), 177–188. `qf_bsm_vasicek`
+  ([BSM_VASICEK](BSM_VASICEK.md)).
+- J. Hull and A. White (1990), Pricing interest-rate-derivative securities,
+  *Review of Financial Studies* 3(4), 573–592. `qf_bsm_hull_white`,
+  `qf_bsm_hw_bermudan`, `qf_hybrid_hw_path`, `qf_heston_hw_fd`.
+- J. C. Cox, J. E. Ingersoll and S. A. Ross (1985), A theory of the term
+  structure of interest rates, *Econometrica* 53(2), 385–407.
+  `qf_cir_equity` ([CIR_EQUITY](CIR_EQUITY.md)).
+- L. A. Grzelak and C. W. Oosterlee (2011), On the Heston model with
+  stochastic interest rates, *SIAM Journal on Financial Mathematics* 2(1),
+  255–286. H1-HW in `qf_heston` ([H1_HW](H1_HW.md)).
+- A. Battauz and F. Rotondi (2022), *Computational Management Science*,
+  [doi:10.1007/s10287-022-00427-x](https://link.springer.com/article/10.1007/s10287-022-00427-x)
+  (title unverified). American calls under Gaussian rates
+  ([CIR_HW_BERMUDAN_COMPARE](CIR_HW_BERMUDAN_COMPARE.md)).
+- A. W. van der Stoep, L. A. Grzelak and C. W. Oosterlee (2014), The Heston
+  stochastic-local volatility model: efficient Monte Carlo simulation,
+  *International Journal of Theoretical and Applied Finance* 17(7)
+  (unverified); and J. Guyon and P. Henry-Labordère (2012), Being particular
+  about calibration, *Risk*, January. Particle leverage in
+  `qf_heston_slv_calibration` and `qf_heston_slv_fdm`
+  ([HESTON_SLV_CALIBRATION](HESTON_SLV_CALIBRATION.md)).
+
+## Numerical methods
+
+- J. Crank and P. Nicolson (1947), with R. Rannacher (1984), Finite element
+  solution of diffusion problems with irregular data, *Numerische Mathematik*
+  43, 309–327. Time stepping in `qf_fd`.
+- R. E. Bank, W. M. Coughran, W. Fichtner, E. H. Grosse, D. J. Rose and
+  R. K. Smith (1985), Transient simulation of silicon devices and circuits,
+  *IEEE Transactions on Computer-Aided Design* 4(4), 436–451. TR-BDF2
+  ([TRBDF2](TRBDF2.md)).
+- K. J. in 't Hout and S. Foulon (2010), ADI finite difference schemes for
+  option pricing in the Heston model with correlation, *International Journal
+  of Numerical Analysis and Modeling* 7(2), 303–320. Hundsdorfer–Verwer and
+  Craig–Sneyd ADI in `qf_heston_fd`, `qf_zabr_fd` and `qf_sabr`.
+- S. M. Cox and P. C. Matthews (2002), Exponential time differencing for stiff
+  systems, *Journal of Computational Physics* 176(2), 430–455; and A.-K.
+  Kassam and L. N. Trefethen (2005), Fourth-order time-stepping for stiff
+  PDEs, *SIAM Journal on Scientific Computing* 26(4), 1214–1233. ETDRK4 in
+  `qf_lifted_heston`.
+- B. Burley (2020), Practical hash-based Owen scrambling, *Journal of Computer
+  Graphics Techniques* 9(4); and S. Joe and F. Y. Kuo (2008), Constructing
+  Sobol sequences with better two-dimensional projections, *SIAM Journal on
+  Scientific Computing* 30(5), 2635–2654. `qf_sobol_directions`,
+  `qf_sobol_bridge`, `qf_heston_rqmc` ([HESTON_SOBOL](HESTON_SOBOL.md)).
+- J. K. Salmon, M. A. Moraes, R. O. Dror and D. E. Shaw (2011), Parallel random
+  numbers: as easy as 1, 2, 3, *Proceedings of SC11*. Philox in
+  `qf_mc_random`.
+- M. Li (2011), An adaptive successive over-relaxation method for computing
+  the Black–Scholes implied volatility, *Quantitative Finance* 11(8),
+  1245–1269 (unverified). LiRS in [LIRS_IV](LIRS_IV.md).
