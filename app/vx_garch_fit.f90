@@ -11,7 +11,8 @@
 !
 ! Fits: constant variance (maturity factor only), constant variance with the
 ! level factor (F/20)^gamma, GARCH with normal and with Student t shocks, and
-! GARCH with the level factor; all but one with Student t shocks. For each:
+! GARCH with the level factor, and NAGARCH without and with the level
+! factor; all but one with Student t shocks. For each:
 ! parameters with inverse-Hessian and date-clustered standard errors,
 ! persistence, half-life, the maturity factor against bucket volatilities,
 ! moments and autocorrelations of the standardized shocks, and how far the
@@ -33,7 +34,7 @@ program vx_garch_fit_app
     real(dp) :: c_floor, lo, hi
     type(vx_garch_data) :: d
     type(vx_garch_params) :: p0, starts(3)
-    type(vx_garch_result) :: rc, rn, rt, rcl, rtl
+    type(vx_garch_result) :: rc, rn, rt, rcl, rtl, ra, ral
     logical :: free(vxg_np)
     integer :: i, k, np
 
@@ -94,6 +95,7 @@ program vx_garch_fit_app
     free = .true.
     free(vxg_rho) = .false.
     free(vxg_gamma) = .false.
+    free(vxg_gx:) = .false.
 
     p0%nu = 6
     p0%constant = .true.
@@ -120,6 +122,25 @@ program vx_garch_fit_app
     call vx_garch_fit(d, p0, free, rt, starts)
     free(vxg_gamma) = .true.
     call vx_garch_fit(d, p0, free, rtl, starts)
+    ! NAGARCH: same unconditional variance at the start
+    block
+        type(vx_garch_params) :: sa(size(starts))
+        real(dp) :: hb
+        sa = starts
+        do k = 1, size(sa)
+            hb = sa(k)%omega/(1 - vx_garch_persistence(sa(k)))
+            sa(k)%kind = vxg_nagarch
+            sa(k)%alpha = 0.12_dp
+            sa(k)%theta = -1
+            sa(k)%beta = 0.7_dp
+            sa(k)%omega = hb*(1 - vx_garch_persistence(sa(k)))
+        end do
+        p0 = sa(1)
+        free(vxg_gamma) = .false.
+        call vx_garch_fit(d, p0, free, ra, sa)
+        free(vxg_gamma) = .true.
+        call vx_garch_fit(d, p0, free, ral, sa)
+    end block
 
     write(output_unit, '(/,a)') 'fit,loglik,parameters,converged'
     write(output_unit, '(a,f0.1,a,i0,a,l1)') 'constant variance, t,', rc%loglik, ',', count(rc%free), ',', rc%converged
@@ -128,6 +149,9 @@ program vx_garch_fit_app
     write(output_unit, '(a,f0.1,a,i0,a,l1)') 'level only, t,', rcl%loglik, ',', count(rcl%free), ',', rcl%converged
     write(output_unit, '(a,f0.1,a,i0,a,l1)') 'GARCH and level, t,', rtl%loglik, ',', count(rtl%free), ',', &
         rtl%converged
+    write(output_unit, '(a,f0.1,a,i0,a,l1)') 'NAGARCH, t,', ra%loglik, ',', count(ra%free), ',', ra%converged
+    write(output_unit, '(a,f0.1,a,i0,a,l1)') 'NAGARCH and level, t,', ral%loglik, ',', count(ral%free), ',', &
+        ral%converged
     write(output_unit, '(a)') 'likelihood ratios (composite likelihood: not chi-squared, same-day returns are '// &
         'correlated; judge by the clustered standard errors)'
     write(output_unit, '(a,f0.1)') '  GARCH against constant variance: ', 2*(rt%loglik - rc%loglik)
@@ -135,7 +159,11 @@ program vx_garch_fit_app
     write(output_unit, '(a,f0.1)') '  GARCH and level against level only: ', 2*(rtl%loglik - rcl%loglik)
     write(output_unit, '(a,f0.1)') '  GARCH and level against GARCH only: ', 2*(rtl%loglik - rt%loglik)
     write(output_unit, '(a,f0.1)') '  GARCH t against GARCH normal: ', 2*(rt%loglik - rn%loglik)
+    write(output_unit, '(a,f0.1,a,f0.1)') '  NAGARCH minus GJR (same number of parameters), 2 x loglik: ', &
+        2*(ra%loglik - rt%loglik), '; with level: ', 2*(ral%loglik - rtl%loglik)
 
+    call report(ral, 'NAGARCH and level, Student t shocks')
+    call report(ra, 'NAGARCH, Student t shocks')
     call report(rtl, 'GARCH and level, Student t shocks')
     call report(rt, 'GARCH, Student t shocks')
     call report(rcl, 'level only, Student t shocks')
@@ -144,6 +172,8 @@ program vx_garch_fit_app
     call diagnostics(rc, 'constant variance, t', .false.)
     call diagnostics(rcl, 'level only, t', .false.)
     call diagnostics(rt, 'GARCH, t', .false.)
+    call diagnostics(ra, 'NAGARCH, t', .false.)
+    call diagnostics(ral, 'NAGARCH and level, t', .false.)
     call diagnostics(rtl, 'GARCH and level, t', .true.)
 contains
     subroutine report(r, title)
@@ -221,15 +251,18 @@ contains
         call acf_z2(o, z, ac)
         write(output_unit, '(a,4(",",f0.3),a,5(",",f0.3))') 'standardized shocks: mean, variance, skewness, '// &
             'excess kurtosis', m1, m2, m3, m4, '; autocorrelation of z^2 within contracts, lags 1-5', ac
-        if (.not. detail) return
+        if (.not. r%p%constant) then
         block
             real(dp) :: pe, sneg, spos
             sneg = sum(z**2, mask=d%used .and. z < 0)/nb
             spos = sum(z**2, mask=d%used .and. z >= 0)/nb
             pe = r%p%beta + r%p%a_neg*sneg + r%p%a_pos*spos
+            if (r%p%kind == vxg_nagarch) pe = r%p%beta + r%p%alpha*sum((z - r%p%theta)**2, mask=d%used)/nb
             write(output_unit, '(a,2(",",f0.3),a,f0.4,a,f0.2,a)') 'E[z^2; z < 0], E[z^2; z >= 0] of the shocks', &
                 sneg, spos, '; persistence with them ', pe, ' (half-life ', log(0.5_dp)/log(pe), ' days)'
         end block
+        end if
+        if (.not. detail) return
         ! agreement of the states of different contracts on one day
         cnt = 0
         nl = 0

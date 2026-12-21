@@ -5,9 +5,16 @@
 !   r_{i,t} = mu + g(tau_{i,t}) (F_{i,t}/20)^gamma sqrt(h_{i,t}) z_{i,t},
 !   E z = 0, E z^2 = 1, F_{i,t} the contract's price at the start of the return,
 !   u_{i,t} = (r_{i,t} - mu)/(g(tau_{i,t}) (F_{i,t}/20)^gamma),
-!   h_{i,t+1} = omega + (a_neg 1[u < 0] + a_pos 1[u >= 0]) u_{i,t}^2 + beta h_{i,t}.
+!   h_{i,t+1} = omega + (a_neg 1[u < 0] + a_pos 1[u >= 0]) u_{i,t}^2 + beta h_{i,t}   (GJR)
+! or, with z = u/sqrt(h),
+!   h_{i,t+1} = omega + alpha h_{i,t} (z_{i,t} - theta)^2 + beta h_{i,t}             (NAGARCH),
+! whose news impact is a parabola with its minimum at z = theta (theta < 0:
+! rises raise the variance more than falls).
 ! gamma > 0 makes returns more volatile at higher prices (gamma = 0: no level
-! effect). h is the daily variance of a contract 30 days from expiry priced at
+! effect). Up to vxg_ncov further covariates x_k, known at the start of the
+! return, scale the volatility by exp(sum_k gx_k x_k) (for example x = log of
+! an implied volatility index, so that the volatility is proportional to
+! that index^gx). h is the daily variance of a contract 30 days from expiry priced at
 ! 20: g(30) = 1, with
 !   g(tau)^2 = s(tau)/s(30),
 !   s(tau) = e^{-2 k1 t} + b^2 e^{-2 k2 t} + 2 rho b e^{-(k1 + k2) t},  t = tau/365,
@@ -34,13 +41,15 @@ module qf_vx_garch
     implicit none
     private
 
-    integer, parameter, public :: vxg_np = 11
+    integer, parameter, public :: vxg_ncov = 4
+    integer, parameter, public :: vxg_np = 13 + vxg_ncov
+    integer, parameter, public :: vxg_gjr = 1, vxg_nagarch = 2
     ! positions in the parameter vector
     integer, parameter, public :: vxg_mu = 1, vxg_omega = 2, vxg_aneg = 3, vxg_apos = 4, vxg_beta = 5, &
-        vxg_nu = 6, vxg_k1 = 7, vxg_k2 = 8, vxg_b = 9, vxg_rho = 10, vxg_gamma = 11
+        vxg_nu = 6, vxg_k1 = 7, vxg_k2 = 8, vxg_b = 9, vxg_rho = 10, vxg_gamma = 11, vxg_alpha = 12, vxg_theta = 13, vxg_gx = 14
     real(dp), parameter, public :: vxg_fref = 20
     character(len=6), parameter, public :: vxg_names(vxg_np) = &
-        [character(len=6) :: 'mu', 'omega', 'a_neg', 'a_pos', 'beta', 'nu', 'k1', 'k2', 'b', 'rho', 'gamma']
+        [character(len=6) :: 'mu', 'omega', 'a_neg', 'a_pos', 'beta', 'nu', 'k1', 'k2', 'b', 'rho', 'gamma', 'alpha', 'theta', 'gx1', 'gx2', 'gx3', 'gx4']
 
     ! one return of one contract; data sorted by date, then expiry
     type, public :: vx_garch_data
@@ -51,6 +60,7 @@ module qf_vx_garch
         real(dp), allocatable :: tau(:)       ! calendar days to expiry at the start
         real(dp), allocatable :: ret(:)       ! log return
         real(dp), allocatable :: price(:)     ! price at the start (vxg_fref if not given)
+        real(dp), allocatable :: x(:, :)      ! covariates (vxg_ncov, n), 0 if not given
         logical, allocatable :: used(:)       ! in the likelihood
     end type vx_garch_data
 
@@ -60,6 +70,9 @@ module qf_vx_garch
         real(dp) :: k1 = 1, k2 = 12, b = 1, rho = 0.3_dp
         real(dp) :: gamma = 0          ! level elasticity of the volatility
         logical :: constant = .false.  ! h constant (no GARCH): a_neg = a_pos = beta = 0
+        integer :: kind = vxg_gjr      ! vxg_gjr: a_neg, a_pos; vxg_nagarch: alpha, theta
+        real(dp) :: alpha = 0.1_dp, theta = 0
+        real(dp) :: gx(vxg_ncov) = 0   ! covariate coefficients
     end type vx_garch_params
 
     type, public :: vx_garch_result
@@ -78,11 +91,12 @@ module qf_vx_garch
 contains
     ! data from arrays in any order: sorted by (date, expiry), dates and
     ! contracts numbered; used = tau in [tau_lo, tau_hi]
-    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price)
+    subroutine vx_garch_set_data(date, expiry, tau, ret, tau_lo, tau_hi, d, price, x)
         integer, intent(in) :: date(:), expiry(:)
         real(dp), intent(in) :: tau(:), ret(:), tau_lo, tau_hi
         type(vx_garch_data), intent(out) :: d
         real(dp), intent(in), optional :: price(:)
+        real(dp), intent(in), optional :: x(:, :)
         integer, allocatable :: idx(:), ex(:)
         integer :: i, n, j
 
@@ -100,6 +114,9 @@ contains
             allocate(d%price(n))
             d%price = vxg_fref
         end if
+        allocate(d%x(vxg_ncov, n))
+        d%x = 0
+        if (present(x)) d%x(:size(x, 1), :) = x(:, idx)
         d%used = d%tau >= tau_lo .and. d%tau <= tau_hi
         allocate(d%day(n), d%contract(n))
         d%ndate = 0
@@ -151,12 +168,15 @@ contains
         s = e1*e1 + p%b**2*e2*e2 + 2*p%rho*p%b*e1*e2
     end function vx_garch_s
 
-    ! beta + a_neg E[z^2; z < 0] + a_pos E[z^2; z >= 0], symmetric z
+    ! GJR: beta + a_neg E[z^2; z < 0] + a_pos E[z^2; z >= 0], symmetric z;
+    ! NAGARCH: beta + alpha (1 + theta^2), exact for any z of mean 0
     pure real(dp) function vx_garch_persistence(p) result(pers)
         type(vx_garch_params), intent(in) :: p
 
         if (p%constant) then
             pers = 0
+        else if (p%kind == vxg_nagarch) then
+            pers = p%beta + p%alpha*(1 + p%theta**2)
         else
             pers = p%beta + 0.5_dp*(p%a_neg + p%a_pos)
         end if
@@ -211,6 +231,7 @@ contains
             prev = h(i)
             g = sqrt(vx_garch_s(p, d%tau(i))/s30)
             if (p%gamma /= 0) g = g*(d%price(i)/vxg_fref)**p%gamma
+            if (any(p%gx /= 0)) g = g*exp(dot_product(p%gx, d%x(:, i)))
             u = (d%ret(i) - p%mu)/g
             z(i) = u/sqrt(h(i))
             if (d%used(i)) then
@@ -220,6 +241,8 @@ contains
             end if
             if (p%constant) then
                 state(c) = p%omega
+            else if (p%kind == vxg_nagarch) then
+                state(c) = p%omega + (p%alpha*(z(i) - p%theta)**2 + p%beta)*h(i)
             else if (u < 0) then
                 state(c) = p%omega + p%a_neg*u*u + p%beta*h(i)
             else
@@ -246,7 +269,12 @@ contains
 
         fr = free
         if (start%nu <= 0) fr(vxg_nu) = .false.
-        if (start%constant) fr([vxg_aneg, vxg_apos, vxg_beta]) = .false.
+        if (start%kind == vxg_nagarch) then
+            fr([vxg_aneg, vxg_apos]) = .false.
+        else
+            fr([vxg_alpha, vxg_theta]) = .false.
+        end if
+        if (start%constant) fr([vxg_aneg, vxg_apos, vxg_beta, vxg_alpha, vxg_theta]) = .false.
         nf = count(fr)
         ns = 1
         if (present(starts)) ns = size(starts)
@@ -261,6 +289,7 @@ contains
                     s%nu = start%nu
                 end if
                 s%constant = start%constant
+                s%kind = start%kind
             end if
             theta0 = pack_params(s)
             x = pack(theta0, fr)
@@ -321,6 +350,9 @@ contains
         t(vxg_rho) = atanh(max(-0.999999_dp, min(0.999999_dp, p%rho)))
         if (p%rho >= 1) t(vxg_rho) = huge(1.0_dp)
         t(vxg_gamma) = p%gamma
+        t(vxg_alpha) = log(max(p%alpha, 1.0e-12_dp))
+        t(vxg_theta) = p%theta
+        t(vxg_gx:vxg_gx + vxg_ncov - 1) = p%gx
     end function pack_params
 
     pure function unpack_params(t, like) result(p)
@@ -332,19 +364,31 @@ contains
         p%mu = t(vxg_mu)/1000
         p%omega = exp(t(vxg_omega))
         if (.not. like%constant) then
-            p%a_neg = exp(t(vxg_aneg))
-            p%a_pos = exp(t(vxg_apos))
             p%beta = exp(t(vxg_beta))
+            if (like%kind == vxg_nagarch) then
+                p%a_neg = 0
+                p%a_pos = 0
+                p%alpha = exp(t(vxg_alpha))
+                p%theta = t(vxg_theta)
+            else
+                p%a_neg = exp(t(vxg_aneg))
+                p%a_pos = exp(t(vxg_apos))
+                p%alpha = 0
+                p%theta = 0
+            end if
         else
             p%a_neg = 0
             p%a_pos = 0
             p%beta = 0
+            p%alpha = 0
+            p%theta = 0
         end if
         if (like%nu > 0) p%nu = 2 + exp(t(vxg_nu))
         p%k1 = exp(t(vxg_k1))
         p%k2 = exp(t(vxg_k2))
         p%b = exp(t(vxg_b))
         p%gamma = t(vxg_gamma)
+        p%gx = t(vxg_gx:vxg_gx + vxg_ncov - 1)
         if (t(vxg_rho) >= huge(1.0_dp)) then
             p%rho = 1
         else
@@ -368,7 +412,7 @@ contains
         type(vx_garch_params), intent(in) :: p
         real(dp) :: v(vxg_np)
 
-        v = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma]
+        v = [p%mu, p%omega, p%a_neg, p%a_pos, p%beta, p%nu, p%k1, p%k2, p%b, p%rho, p%gamma, p%alpha, p%theta, p%gx]
     end function natural
 
     pure function derived(p) result(v)

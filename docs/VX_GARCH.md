@@ -23,9 +23,16 @@ at the start of the return:
 
     r_{i,t} = μ + g(τ) (F/20)^γ √h_{i,t} z_{i,t}
     u_{i,t} = (r_{i,t} − μ) / (g(τ) (F/20)^γ)
-    h_{i,t+1} = ω + (a_neg 1[u < 0] + a_pos 1[u ≥ 0]) u_{i,t}² + β h_{i,t}
+    h_{i,t+1} = ω + (a_neg 1[u < 0] + a_pos 1[u ≥ 0]) u_{i,t}² + β h_{i,t}      (GJR)
+    h_{i,t+1} = ω + α h_{i,t} (z_{i,t} − θ)² + β h_{i,t},  z = u/√h            (NAGARCH)
 
 - **Shocks z.** Normal, or Student t scaled to unit variance.
+- **GJR or NAGARCH.**
+  - GJR's news impact has a kink at 0, with separate slopes for falls and
+    rises.
+  - NAGARCH's news impact is a parabola with its minimum at z = θ.
+    θ < 0 makes rises raise the variance more than falls.
+  - NAGARCH persistence is β + α(1 + θ²), exact for any shock of mean 0.
 - **Maturity factor.** g(τ)² = s(τ)/s(30), with
   s(τ) = e^{−2k₁t} + b² e^{−2k₂t} + 2ρb e^{−(k₁+k₂)t} and t = τ/365.
   - This is the variance of d ln F(t, T) when ln VIX is driven by two
@@ -70,9 +77,9 @@ at the start of the return:
 | Check | Result |
 |---|---|
 | g(30) = 1; ρ = 1 gives a normalized sum of exponentials; b = 0 gives one factor | 1e−16 |
-| Filter against the recursion written out by hand on a 3-contract panel given out of order (sorting, state inheritance, burn-in) | 8e−16 |
+| Filter against the recursion written out by hand on a 3-contract panel given out of order (sorting, state inheritance, burn-in), GJR and NAGARCH | 8e−16 |
 | Normal and standardized t log densities | exact |
-| Recovery from a simulated panel: 2400 days, 19,314 returns, same-day shocks multivariate t with correlation 0.7, γ = 0.5 | all 10 parameters within 2.1 clustered SEs |
+| Recovery from a simulated panel: 2400 days, 19,314 returns, same-day shocks multivariate t with correlation 0.7, γ = 0.5 | all 10 parameters within 2.1 clustered SEs (GJR), 2.0 (NAGARCH; θ −1.03 against −1) |
 | The clustered SEs of μ, ω, a, β and ν exceed the naive ones | ratio ≥ 1.55 |
 
 ## Results, 2013–2025
@@ -87,6 +94,8 @@ dates. Log likelihoods by model:
 | GARCH, normal | 8 | 59,894.1 |
 | GARCH, t | 9 | 61,146.4 |
 | GARCH and level, t | 10 | 61,230.6 |
+| NAGARCH, t | 9 | 61,203.2 |
+| NAGARCH and level, t | 10 | 61,281.6 |
 
 Estimates, with date-clustered standard errors:
 
@@ -116,8 +125,29 @@ at 30 days):
 | Level only | 0.46 | 0.54 | 0.61 | 0.69 | 0.80 | 0.94 | 1.09 | 1.28 | 1.83 |
 | GARCH and level | 0.40 | 0.48 | 0.54 | 0.72 | 0.95 | 0.88 | 1.04 | 1.84 | 2.91 |
 
+NAGARCH estimates, with date-clustered standard errors:
+
+| | NAGARCH, t | NAGARCH and level, t |
+|---|---|---|
+| α | 0.153 (0.028) | 0.145 (0.027) |
+| θ | −0.73 (0.15) | −0.69 (0.15) |
+| β | 0.702 (0.026) | 0.697 (0.027) |
+| ν | 5.60 (0.53) | 5.63 (0.54) |
+| γ | | 0.59 (0.10) |
+| Persistence | 0.937 | 0.911 |
+| Half-life, days | 10.7 | 7.4 |
+| Lag-1 autocorrelation of z² | 0.033 | 0.037 |
+
 ## Findings
 
+- **NAGARCH beats GJR, as it did for SPY.** With the same number of
+  parameters, it raises the composite log likelihood by 57 (51 with the level
+  factor). θ = −0.7 (0.15) puts the minimum of the news impact at a fall of
+  0.7 standard deviations, so rises raise volatility more than falls. A
+  shock of +2 raises next-day variance about 4.3 times as much as a shock
+  of −2 ((2.7/1.3)²). That is the same inverse leverage as GJR's, but with
+  a smooth curve rather than a kink. The other conclusions (γ ≈ 0.6, a
+  half-life of 1–2 weeks) hold under either form.
 - **Volatility clusters strongly.** GARCH raises the composite log likelihood
   by 1929 over constant variance. It removes the autocorrelation of squared
   shocks: lag 1 falls from 0.22 to 0.02.
