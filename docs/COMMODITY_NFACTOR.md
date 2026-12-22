@@ -1,0 +1,143 @@
+# N-factor commodity futures model with seasonality
+
+`qf_commodity_nf` and `commodity_nf_fit` fit the N-factor Gaussian model of
+Cortazar and Naranjo (2006) to weekly futures panels by Kalman filter (the
+`qf_kalman` filter and panels of [SCHWARTZ_1997](SCHWARTZ_1997.md)), with a
+deterministic seasonal in the delivery month.
+
+    ln S_t = x_1 + ... + x_N + s(t)
+    P:  dx_1 = mu dt + sigma_1 dW_1,   dx_i = -kappa_i x_i dt + sigma_i dW_i  (i >= 2)
+    Q:  each drift loses lambda_i,     dW_i dW_j = rho_ij dt
+    ln F(t,T) = s(t_del) + sum_i e^{-k_i tau} x_i + mu tau - sum_i lambda_i B_{k_i}(tau)
+                + 1/2 sum_ij sigma_i sigma_j rho_ij B_{k_i+k_j}(tau)
+
+Here k = (0, κ_2, …, κ_N) and B_k(T) = (1 − e^{−kT})/k, with B_0 = T. The
+transition over the gap between dates is exact.
+
+- **What N means.**
+  - N = 1: a geometric random walk.
+  - N = 2: Schwartz–Smith (2000), equivalent to Schwartz's (1997) model 2 (the test checks this exactly).
+  - N = 3 and 4: further mean-reverting factors, as in Cortazar–Schwartz (2003) and Cortazar–Naranjo.
+- **Identification.**
+  - κ_2 < κ_3 < … is imposed (κ_2 ≥ 0.001).
+  - The correlation matrix is kept positive definite by building it as L Lᵀ, with each row of L normalized.
+  - μ, the λ_i and the factor volatilities are estimated together. As in Schwartz, the drifts μ and λ_1 are weakly identified.
+- **Seasonal** (`--seasonal`):
+  - `monthly`: one value per delivery month that occurs in the panel. The values sum to zero over those months; corn, for example, has only March, May, July, September and December.
+  - `hK`: K harmonics, up to 5. With mid-month delivery the sixth sine is identically zero, and `monthly` is then the full seasonal anyway.
+- **Measurement and estimation.** Measurement error, the likelihood,
+  starting points and standard errors work as in `qf_schwartz97`. The
+  gradient tolerance is 1e−5 on the mean log-likelihood.
+- **Holdout** (`--holdout j,...`): those tenors stay out of the likelihood
+  and are priced at the filtered state, Schwartz's out-of-sample test.
+- **Output.**
+  - The estimates, half-lives ln 2/κ, and the seasonal by delivery month.
+  - Per tenor:
+    - the model volatility of ln F, which shows the Samuelson effect;
+    - the measurement standard deviation;
+    - the pricing errors at the filtered state;
+    - the one-step prediction errors.
+
+```
+python tools\futures_panel.py c:\python\liquids\contracts\unadjusted\C.csv c:\data\futures_panels\c_weekly.txt --tenors 1,2,3,4,5,6,7,8 --rates c:\data\futures_panels\irx.csv --start 1990-01-01
+fpm run --profile release commodity_nf_fit -- c:\data\futures_panels\cl_weekly.txt 3 --start 1990-01-01 --holdout 6,7
+fpm run --profile release commodity_nf_fit -- c:\data\futures_panels\c_weekly.txt 3 --seasonal monthly
+fpm run --profile release commodity_nf_fit -- c:\data\futures_panels\ng_weekly.txt 2 --seasonal monthly --starts 1
+```
+
+The panels are built from licensed Bloomberg data and stay outside the
+repository. Their commands are in [SCHWARTZ_1997](SCHWARTZ_1997.md);
+single-letter roots such as corn (C_H26) are handled.
+
+## Results, weekly, 1990–2026
+
+### CL, contracts F1 F3 F5 F7 F9 F12 F18
+
+| N | log-likelihood | parameters | half-lives (years) | pricing RMSE F1 / F3 / F9 / F12 / F18 (%) |
+|---|---|---|---|---|
+| 1 | 25,658 | 10 | – | 7.4 / 4.1 / 1.5 / 3.2 / 5.9 |
+| 2 | 43,431 | 14 | 0.60 | 2.8 / 0.7 / 0.0 / 0.4 / 1.6 |
+| 3 | 48,907 | 19 | 0.96, 0.20 | 1.7 / 0.0 / 0.1 / 0.0 / 0.7 |
+
+**Out of sample.** Fitted on F1–F9 only, and pricing the held-out F12 and F18:
+
+| N | F12 RMSE (%) | F18 RMSE (%) |
+|---|---|---|
+| 2 | 0.81 | 2.22 |
+| 3 | 0.36 | 1.32 |
+
+- **The third factor earns its place.** It adds 5,476 log-likelihood points
+  for 5 parameters and halves the long-end errors, in sample and out.
+- **The factors.** The level factor has volatility 20%, the two transitory
+  factors 30% and 25%. The volatility of ln F falls from 38% at one month to
+  22% at 18 months.
+- **Matches the earlier models.** N = 2 reproduces the Schwartz model-2
+  log-likelihood (43,430.7) and κ = 1.148, and N = 1 that of the random-walk
+  limit of model 1.
+- **Caveat.** The N = 2 holdout fit stopped without formally converging.
+- **Run time:** 25 s to 80 s per fit.
+
+### Corn (C), the first 8 contracts (delivery in March, May, July, September and December)
+
+| model | log-likelihood | parameters | pricing RMSE, contracts 2–8 (%) |
+|---|---|---|---|
+| N = 2, no seasonal | 33,784 | 15 | |
+| N = 2, monthly | 37,424 | 19 | |
+| N = 3, monthly | 39,518 | 24 | 0.9–1.6 |
+
+**Seasonal**, N = 2 (N = 3 is within 0.06):
+
+| Mar | May | Jul | Sep | Dec |
+|---|---|---|---|---|
+| +0.1% | +1.1% | +1.7% | −1.2% | −1.7% |
+
+- **The old-crop/new-crop pattern.** July is the last old-crop delivery
+  before harvest, and December the first new-crop one.
+- **What each addition is worth.** The seasonal adds 3,640 log-likelihood
+  points for 4 parameters, and a third factor 2,095 more.
+- **Caveat.** A fixed seasonal cannot capture years when the old-crop/new-crop
+  spread itself moves a lot.
+
+### Natural gas (NG), the first 12 contracts
+
+| model | log-likelihood | parameters | pricing RMSE (%) |
+|---|---|---|---|
+| model 2, 2 harmonics ([SCHWARTZ_1997](SCHWARTZ_1997.md)) | ≥ 40,010 | 23 | 2.0–6.1 |
+| N = 2, monthly | 40,191 | 30 | 1.6–6.2 |
+| N = 3, monthly | 44,686 | 35 | 1.0–3.8; degenerate fit |
+
+**Seasonal**, N = 2:
+
+| Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| +12.0% | +8.4% | +2.5% | −5.0% | −5.9% | −5.3% | −4.4% | −4.0% | −4.2% | −3.0% | +2.3% | +9.0% |
+
+- **The shape of the seasonal is not the problem.** Monthly dummies gain
+  only 180 log-likelihood points over two harmonics, and the errors stay at
+  2–6%.
+- **The three-factor fit is degenerate.** κ_2 ≈ κ_3 (0.88 and 0.95), the two
+  factors' volatilities are 38 and 37, and their correlation is −0.9999. The
+  nearly cancelling pair approximates a hump-shaped loading (like τ e^{−κτ})
+  that a sum of exponentials cannot give otherwise. Its parameters are not
+  interpretable, though the likelihood gain (+4,495) is real.
+- **What NG needs.** The winter premium itself moves: a stochastic seasonal
+  factor, loading on the delivery month (e.g. on cos 2π t_del) rather than
+  on time to maturity. Seasonal volatility may also be needed.
+- **Run time:** 1.7 minutes for N = 2, 9.4 minutes for N = 3.
+
+## Verification
+
+`test/test_commodity_nf.f90`:
+
+| check | result |
+|---|---|
+| N = 2 against Schwartz's model 2 under the state map: ln F at 12 maturities, and the weekly transition mean and covariance | 9e−16 |
+| three correlated factors: F = E^Q[S_T] by Euler Monte Carlo (100,000 paths, 400 steps) | z 1.07 |
+| monthly seasonal over 5 delivery months: zero sum, absent months 0, vector round trip | 1e−17 |
+| N = 3 with a monthly seasonal: recovery from 1,500 simulated weeks, 8 tenors, 31 parameters | converged; largest \|estimate − truth\|/se 1.47 |
+
+## Next
+
+- **A stochastic seasonal factor for NG**, loading on the delivery month.
+- **Two-commodity fits** (Brent–WTI, the crack spread, the soybean crush)
+  with shared factors.

@@ -1,0 +1,214 @@
+! Fit the N-factor Gaussian commodity model (qf_commodity_nf) by Kalman
+! filter to a futures panel from tools/futures_panel.py.
+!
+! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--start YYYY-MM-DD]
+!            [--end YYYY-MM-DD] [--holdout j1,j2,...] [--starts S] [--states out.csv]
+!
+! N = 1 to 4 factors. --seasonal monthly fits one value per delivery month
+! present in the panel; hK fits K harmonics (K <= 5; at mid-month delivery
+! the 6th sine is zero, and monthly is the full seasonal). --holdout lists tenor
+! columns (1-based) left out of the likelihood and priced out of sample at
+! the filtered state. --starts (default 2) sets how many starting points
+! (different mean-reversion speeds) are tried. Prints the estimates with
+! sandwich and Hessian standard errors, log-likelihood, AIC and BIC,
+! half-lives, the seasonal by delivery month, and per tenor the model
+! volatility of ln F, the measurement s.d. and the pricing errors.
+program commodity_nf_fit
+    use qf_equity, only: dp
+    use qf_schwartz97, only: s97_panel, s97_read_panel
+    use qf_commodity_nf
+    use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
+    use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
+    implicit none
+    character(len=512) :: path, arg, states_path, holdout
+    character(len=10) :: first, last
+    character(len=16) :: seasonal
+    type(s97_panel) :: pn
+    type(cnf_params), allocatable :: st(:)
+    type(cnf_params) :: base
+    type(cnf_result) :: res
+    integer :: nf, na, i, k, season, nharm, nstart
+    logical, allocatable :: use(:)
+    logical :: ok, mo(12)
+    real(dp) :: kap(3, 3)
+
+    na = command_argument_count()
+    if (na < 2) then
+        write(error_unit, '(a)') 'usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] ' &
+            //'[--start D] [--end D] [--holdout j1,j2] [--starts S] [--states out.csv]'
+        error stop 1
+    end if
+    call get_command_argument(1, path)
+    call get_command_argument(2, arg)
+    read(arg, *) nf
+    if (nf < 1 .or. nf > cnf_max_factors) error stop 'N must be 1 to 4'
+    seasonal = 'none'
+    first = '0000-00-00'
+    last = '9999-99-99'
+    holdout = ''
+    states_path = ''
+    nstart = 2
+    i = 3
+    do while (i <= na)
+        call get_command_argument(i, arg)
+        select case (trim(arg))
+        case ('--seasonal')
+            call get_command_argument(i + 1, seasonal)
+        case ('--start')
+            call get_command_argument(i + 1, first)
+        case ('--end')
+            call get_command_argument(i + 1, last)
+        case ('--holdout')
+            call get_command_argument(i + 1, holdout)
+        case ('--starts')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nstart
+        case ('--states')
+            call get_command_argument(i + 1, states_path)
+        case default
+            write(error_unit, '(2a)') 'unknown option ', trim(arg)
+            error stop 1
+        end select
+        i = i + 2
+    end do
+    nstart = max(1, min(3, nstart))
+
+    call s97_read_panel(path, pn, ok, first, last)
+    if (.not. ok) error stop 'cannot read the panel'
+    allocate(use(pn%m))
+    use = .true.
+    if (len_trim(holdout) > 0) then
+        do k = 1, len_trim(holdout)
+            if (holdout(k:k) == ',') holdout(k:k) = ' '
+        end do
+        call parse_holdout(holdout, use)
+    end if
+
+    nharm = 0
+    if (seasonal == 'none') then
+        season = cnf_season_none
+    else if (seasonal == 'monthly') then
+        season = cnf_season_monthly
+    else if (seasonal(1:1) == 'h') then
+        season = cnf_season_harmonic
+        read(seasonal(2:), *) nharm
+        if (nharm < 1 .or. nharm > 5) error stop 'harmonics must be 1 to 5 (monthly is the full seasonal)'
+    else
+        error stop 'seasonal must be none, monthly or hK'
+    end if
+    mo = cnf_panel_months(pn)
+    base = cnf_init(nf, pn%m, season, nharm, mo)
+    base%sigma(1:nf) = 0.3_dp
+    base%me = 0.01_dp
+
+    ! starting mean-reversion speeds: rows = start, columns = kappa_2..kappa_4
+    kap(1, :) = [1.0_dp, 6.0_dp, 30.0_dp]
+    kap(2, :) = [0.3_dp, 2.5_dp, 15.0_dp]
+    kap(3, :) = [3.0_dp, 15.0_dp, 60.0_dp]
+    allocate(st(nstart))
+    do k = 1, nstart
+        st(k) = base
+        st(k)%kappa(2:nf) = kap(k, 1:nf - 1)
+    end do
+
+    write(output_unit, '(3a)') 'panel ', trim(path)
+    write(output_unit, '(a,i0,3a)') 'factors ', nf, ', seasonal ', trim(seasonal), ''
+    write(output_unit, '(a,i0,5a)') 'dates ', pn%n, ' (', pn%date(1), ' to ', pn%date(pn%n), ')'
+    write(output_unit, '(a,i0,a,i0,a)') 'tenors ', pn%m, ', held out ', count(.not. use), ''
+    call cnf_fit(pn, st, use, res)
+    call report(res)
+    if (len_trim(states_path) > 0) call write_states(res%p, trim(states_path))
+
+contains
+
+    subroutine parse_holdout(s, use)
+        character(len=*), intent(in) :: s
+        logical, intent(inout) :: use(:)
+        integer :: vals(64), nv, io, jj
+
+        nv = 0
+        do jj = 1, 64
+            read(s, *, iostat=io) vals(1:jj)
+            if (io /= 0) exit
+            nv = jj
+        end do
+        do jj = 1, nv
+            if (vals(jj) < 1 .or. vals(jj) > size(use)) error stop 'holdout column out of range'
+            use(vals(jj)) = .false.
+        end do
+        if (count(use) < 1) error stop 'every tenor held out'
+    end subroutine parse_holdout
+
+    subroutine report(res)
+        type(cnf_result), intent(in) :: res
+        real(dp) :: ll(pn%n), pe(pn%n, pn%m), inn(pn%n, pn%m), mt, me_, rm, ri, sv(12), vol
+        integer :: jj, cnt, kf, a, b
+        logical :: good
+        character(len=3), parameter :: mon(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', &
+            'Sep', 'Oct', 'Nov', 'Dec']
+
+        kf = count(res%free)
+        write(output_unit, '(a,i0,a,l1)') 'BFGS iterations ', res%iterations, ', converged ', res%converged
+        write(output_unit, '(a,f14.3,a,i0,a,i0)') 'log-likelihood ', res%loglik, '   parameters ', kf, &
+            '   prices ', res%nvalues
+        write(output_unit, '(a,f14.3,a,f14.3)') 'AIC ', -2*res%loglik + 2*kf, '   BIC ', &
+            -2*res%loglik + kf*log(real(res%nvalues, dp))
+        write(output_unit, '(a)') 'parameter     estimate    se(sandwich)  se(Hessian)'
+        do jj = 1, size(res%value)
+            if (.not. res%free(jj)) cycle
+            write(output_unit, '(a10,3f13.5)') res%names(jj), res%value(jj), res%se(jj), res%se_naive(jj)
+        end do
+        do jj = 2, res%p%n
+            write(output_unit, '(a,i0,a,f9.3,a)') 'half-life of factor ', jj, ': ', log(2.0_dp)/res%p%kappa(jj), &
+                ' years'
+        end do
+        if (res%p%season /= cnf_season_none) then
+            sv = cnf_month_values(res%p)
+            write(output_unit, '(a)') 'seasonal by delivery month, % (exp(s) - 1):'
+            write(output_unit, '(12(1x,a7))') (mon(jj), jj = 1, 12)
+            write(output_unit, '(12f8.2)') (100*(exp(sv(jj)) - 1), jj = 1, 12)
+        end if
+        call cnf_filter(res%p, pn, use, ll, good, perr=pe, innov=inn)
+        write(output_unit, '(a)') 'tenor  mean_tau  vol(lnF)%   me(%)   error mean(%)  rmse(%)  one-step rmse(%)'
+        do jj = 1, pn%m
+            cnt = count(.not. ieee_is_nan(pe(2:, jj)))
+            mt = sum(pn%tau(2:, jj), mask=.not. ieee_is_nan(pe(2:, jj)))/max(cnt, 1)
+            me_ = sum(pe(2:, jj), mask=.not. ieee_is_nan(pe(2:, jj)))/max(cnt, 1)
+            rm = sqrt(sum(pe(2:, jj)**2, mask=.not. ieee_is_nan(pe(2:, jj)))/max(cnt, 1))
+            ri = sqrt(sum(inn(2:, jj)**2, mask=.not. ieee_is_nan(inn(2:, jj)))/max(cnt, 1))
+            vol = 0
+            do a = 1, res%p%n
+                do b = 1, res%p%n
+                    vol = vol + res%p%sigma(a)*res%p%sigma(b)*res%p%corr(a, b) &
+                        *exp(-(res%p%kappa(a) + res%p%kappa(b))*mt)
+                end do
+            end do
+            if (use(jj)) then
+                write(output_unit, '(i5,f10.3,f10.2,f9.3,f14.3,f10.3,f13.3)') jj, mt, 100*sqrt(vol), &
+                    100*res%p%me(jj), 100*me_, 100*rm, 100*ri
+            else
+                write(output_unit, '(i5,f10.3,f10.2,a9,f14.3,f10.3,a)') jj, mt, 100*sqrt(vol), '  held', 100*me_, &
+                    100*rm, '    out of sample'
+            end if
+        end do
+    end subroutine report
+
+    subroutine write_states(p, out)
+        type(cnf_params), intent(in) :: p
+        character(len=*), intent(in) :: out
+        real(dp) :: ll(pn%n), stt(cnf_max_factors, pn%n)
+        integer :: u, jj
+        logical :: good
+
+        stt = 0
+        call cnf_filter(p, pn, use, ll, good, state=stt)
+        open(newunit=u, file=out, status='replace', action='write')
+        write(u, '(a)') 'date,x1,x2,x3,x4,spot'
+        do jj = 1, pn%n
+            write(u, '(a,4(",",f12.6),",",f12.4)') pn%date(jj), stt(:, jj), &
+                exp(sum(stt(1:p%n, jj)) + cnf_seasonal(p, pn%t(jj)))
+        end do
+        close(u)
+        write(output_unit, '(2a)') 'wrote ', out
+    end subroutine write_states
+end program commodity_nf_fit

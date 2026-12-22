@@ -79,6 +79,21 @@ Each entry is followed by the modules and guides that use it.
   [doi:10.1287/mnsc.46.7.893.12034](https://doi.org/10.1287/mnsc.46.7.893.12034).
   `qf_schwartz_smith`, `qf_schwartz_smith_fit`
   ([SCHWARTZ_SMITH_FUTURES](SCHWARTZ_SMITH_FUTURES.md)).
+- E. S. Schwartz (1997), The stochastic behavior of commodity prices:
+  implications for valuation and hedging, *Journal of Finance* 52(3),
+  923–973. `qf_schwartz97`, `qf_kalman` ([SCHWARTZ_1997](SCHWARTZ_1997.md)).
+- R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
+  pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
+  Model 2 of `qf_schwartz97`.
+- G. Cortazar and L. Naranjo (2006), An N-factor Gaussian model of oil
+  futures prices, *Journal of Futures Markets* 26(3), 243–268.
+  `qf_commodity_nf` ([COMMODITY_NFACTOR](COMMODITY_NFACTOR.md)).
+- G. Cortazar and E. S. Schwartz (2003), Implementing a stochastic model for
+  oil futures prices, *Energy Economics* 25(3), 215–238. The three-factor
+  case of `qf_commodity_nf` (unverified: page range).
+- C. Sørensen (2002), Modeling seasonality in agricultural commodity futures,
+  *Journal of Futures Markets* 22(5), 393–426. The deterministic seasonal in
+  `qf_schwartz97` (unverified: page range).
 - P. A. Samuelson (1965), Proof that properly anticipated prices fluctuate
   randomly, *Industrial Management Review* 6(2), 41–49. Provides the
   maturity effect in the VIX futures GARCH (`qf_vx_garch`) and in

@@ -12,6 +12,10 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [Bjerksund–Stensland futures spread pricing](BJERKSUND_FUTURES_SPREAD.md) adds a second fast European engine beside Kirk.
 
+- [N-factor commodity futures model](COMMODITY_NFACTOR.md) fits the Cortazar–Naranjo N-factor Gaussian model with a monthly or harmonic delivery-month seasonal and held-out tenors (`qf_commodity_nf`, `commodity_nf_fit`); on CL 1990–2026 a third factor halves long-end pricing errors in and out of sample, corn shows the old-crop/new-crop seasonal, and NG's remaining 2–6% errors point to a stochastic seasonal.
+
+- [Schwartz (1997) commodity models](SCHWARTZ_1997.md) estimate the one-factor, convenience-yield and stochastic-rate models (with an optional seasonal in the delivery month) by Kalman filter from futures panels (`tools/futures_panel.py`, `qf_kalman`, `qf_schwartz97`, `schwartz97_fit`); they reproduce Schwartz's oil estimates, and on CL 1990–2026 the convenience-yield model prices F3–F12 within 0.7% while NG needs a seasonal (one harmonic adds 7,100 log-likelihood points).
+
 - [Two-factor commodity futures curve](SCHWARTZ_SMITH_FUTURES.md) prices outright and calendar-spread options with a shared Schwartz–Smith covariance model.
 
 - [European futures spread options](FUTURES_SPREAD.md) port QuantLib’s Kirk approximation for mixed put/call strips.

@@ -1,0 +1,206 @@
+"""Build a futures panel for schwartz97_fit from a file of prices by tenor.
+
+usage:
+  python tools/futures_panel.py c:/python/liquids/contracts/unadjusted/CL.csv out.txt
+      [--tenors 1,3,5,7,9] [--weekly | --daily] [--rates irx.csv] [--start 1990-01-01]
+
+The input has a Date column, prices SYM1..SYMn (n-th nearby contract) and
+contract symbols sym1..symn (e.g. CLH26 or C_H26: root, month code, 2-digit
+year).
+For each contract the script computes
+  tau  years from the date to the last trading day (calendar days / 365.25),
+  tdel the middle of the delivery month as a decimal year (for seasonality).
+Last trading days follow the exchange rules below on a weekday calendar (no
+holidays, so they can be a day or two off):
+  CL  3 business days before the 25th of the prior month (from the business
+      day before the 25th if the 25th is not one);
+  NG  3 business days before the first day of the delivery month;
+  CO  last business day of the second month before delivery;
+  HO, HU, XB  last business day of the prior month;
+  GC, SI, HG, PL, PA  third-to-last business day of the delivery month;
+  C, S, W, KW, BO, SM  business day before the 15th of the delivery month;
+  other roots  the 20th of the prior month (approximate; a warning is printed).
+Non-positive prices (CL in April 2020) and contracts at or past their last
+trading day are written as nan.
+
+Output, one line per date (weekly: Wednesdays, or the last trading day of
+the week before Thursday if Wednesday is missing):
+  date  t  r  tau_1 tdel_1 F_1  ...  tau_m tdel_m F_m
+t is the date as a decimal year and r the short rate (continuously
+compounded) from --rates, or nan. --rates is a CSV of date,close of the
+13-week T-bill discount yield in percent (Yahoo ^IRX); --fetch-irx PATH
+downloads it with yfinance and saves it to PATH.
+
+The panel is derived from the input; keep it outside the repository when the
+input is licensed data.
+"""
+import argparse
+import datetime as dt
+import math
+import re
+import sys
+
+import numpy as np
+import pandas as pd
+
+MONTHS = {c: i + 1 for i, c in enumerate("FGHJKMNQUVXZ")}
+
+
+def is_bd(d):
+    return d.weekday() < 5
+
+
+def back_bd(d, n):
+    """n business days before d."""
+    while n > 0:
+        d -= dt.timedelta(days=1)
+        if is_bd(d):
+            n -= 1
+    return d
+
+
+def last_bd(year, month):
+    d = dt.date(year + month // 12, month % 12 + 1, 1) - dt.timedelta(days=1)
+    while not is_bd(d):
+        d -= dt.timedelta(days=1)
+    return d
+
+
+def prior(year, month, k=1):
+    m = month - k
+    while m < 1:
+        m += 12
+        year -= 1
+    return year, m
+
+
+def last_trade(root, year, month):
+    if root == "CL":
+        y, m = prior(year, month)
+        d = dt.date(y, m, 25)
+        while not is_bd(d):
+            d -= dt.timedelta(days=1)
+        return back_bd(d, 3)
+    if root == "NG":
+        return back_bd(dt.date(year, month, 1), 3)
+    if root == "CO":
+        return last_bd(*prior(year, month, 2))
+    if root in ("HO", "HU", "XB"):
+        return last_bd(*prior(year, month))
+    if root in ("GC", "SI", "HG", "PL", "PA"):
+        return back_bd(last_bd(year, month) + dt.timedelta(days=1), 3)
+    if root in ("C", "S", "W", "KW", "BO", "SM"):
+        return back_bd(dt.date(year, month, 15), 1)
+    y, m = prior(year, month)
+    return dt.date(y, m, 20)
+
+
+def parse_symbol(s):
+    """CLH26 or C_H26 (one-letter roots are padded) -> ('CL', 26, 3)."""
+    m = re.fullmatch(r"([A-Z]+?)_?([FGHJKMNQUVXZ])(\d{2})", s)
+    if not m:
+        return None
+    return m.group(1), int(m.group(3)), MONTHS[m.group(2)]
+
+
+def decimal_year(d):
+    y0 = dt.date(d.year, 1, 1)
+    return d.year + (d - y0).days / ((dt.date(d.year + 1, 1, 1) - y0).days)
+
+
+def load_rates(path):
+    r = pd.read_csv(path, parse_dates=["date"]).set_index("date")["close"].astype(float)
+    d = r / 100.0
+    # 13-week discount yield -> continuously compounded rate over 91 days
+    cc = -np.log(1.0 - d * 91.0 / 360.0) / (91.0 / 365.0)
+    return cc.dropna()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("prices")
+    ap.add_argument("out")
+    ap.add_argument("--tenors", default="1,3,5,7,9", help="comma-separated nearby numbers")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--weekly", action="store_true", default=True)
+    g.add_argument("--daily", action="store_true")
+    ap.add_argument("--start", default=None, help="first date YYYY-MM-DD")
+    ap.add_argument("--end", default=None, help="last date YYYY-MM-DD")
+    ap.add_argument("--rates", default=None, help="CSV date,close of ^IRX (percent)")
+    ap.add_argument("--fetch-irx", default=None, metavar="PATH", help="download ^IRX history to PATH and use it")
+    a = ap.parse_args()
+
+    tenors = [int(x) for x in a.tenors.split(",")]
+    df = pd.read_csv(a.prices, parse_dates=["Date"])
+    df = df.sort_values("Date").reset_index(drop=True)
+    if a.start:
+        df = df[df.Date >= pd.Timestamp(a.start)]
+    if a.end:
+        df = df[df.Date <= pd.Timestamp(a.end)]
+    pcols = [c for c in df.columns if re.fullmatch(r"[A-Z]+\d+", c) and not c.startswith("sym")]
+    root = re.match(r"[A-Z]+", pcols[0]).group(0)
+    if root not in ("CL", "NG", "CO", "HO", "HU", "XB", "GC", "SI", "HG", "PL", "PA", "C", "S", "W", "KW", "BO", "SM"):
+        print(f"warning: no last-trading-day rule for {root}; using the 20th of the prior month", file=sys.stderr)
+
+    if not a.daily:
+        wk = df.Date.dt.isocalendar()
+        df = df.assign(_y=wk.year.values, _w=wk.week.values, _d=df.Date.dt.weekday.values)
+        df = df[df._d <= 2].groupby(["_y", "_w"], as_index=False).last()
+
+    rates = None
+    if a.fetch_irx:
+        import yfinance as yf
+        h = yf.Ticker("^IRX").history(period="max", auto_adjust=False)
+        h.index = h.index.tz_localize(None).normalize()
+        pd.DataFrame({"date": h.index.date, "close": h["Close"].values}).to_csv(
+            a.fetch_irx, index=False, lineterminator="\n")
+        a.rates = a.fetch_irx
+    if a.rates:
+        rates = load_rates(a.rates)
+
+    cache = {}
+    nbad = 0
+    lines = []
+    for _, row in df.iterrows():
+        d = row.Date.date()
+        fields = [d.isoformat(), f"{decimal_year(d):.6f}"]
+        if rates is not None:
+            rr = rates[:row.Date]
+            fields.append(f"{rr.iloc[-1]:.6f}" if len(rr) and (row.Date - rr.index[-1]).days <= 10 else "nan")
+        else:
+            fields.append("nan")
+        nok = 0
+        for k in tenors:
+            p = row.get(f"{root}{k}")
+            s = row.get(f"sym{k}")
+            tau = tdel = f = math.nan
+            if isinstance(s, str) and p == p:
+                ps = parse_symbol(s)
+                if ps:
+                    yy = 2000 + ps[1] if 2000 + ps[1] - d.year < 50 else 1900 + ps[1]
+                    if yy - d.year < -50:
+                        yy += 100
+                    key = (yy, ps[2])
+                    if key not in cache:
+                        cache[key] = last_trade(root, yy, ps[2])
+                    lt = cache[key]
+                    tau = (lt - d).days / 365.25
+                    tdel = yy + (ps[2] - 0.5) / 12.0
+                    f = float(p)
+                    if tau <= 0 or f <= 0:
+                        nbad += 1
+                        tau = tdel = f = math.nan
+            if f == f:
+                nok += 1
+            fields += [f"{tau:.6f}", f"{tdel:.4f}", f"{f:.6g}"]
+        if nok:
+            lines.append(" ".join(fields))
+    with open(a.out, "w", encoding="utf-8", newline="\n") as fo:
+        fo.write(f"# {root} tenors {' '.join(map(str, tenors))} {'daily' if a.daily else 'weekly'}"
+                 f" rates {'yes' if rates is not None else 'no'}\n")
+        fo.write("\n".join(lines) + "\n")
+    print(f"wrote {a.out}: {len(lines)} dates, {len(tenors)} tenors, {nbad} contracts dropped (expired or price <= 0)")
+
+
+if __name__ == "__main__":
+    main()
