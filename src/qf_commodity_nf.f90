@@ -21,6 +21,12 @@
 !   summing to zero over those months (the last is minus the sum of the
 !   others, months that never occur are 0); or K harmonics
 !   sum_k c_k cos 2 pi k t + d_k sin 2 pi k t.
+! Stochastic seasonal (sseas): two more states y_c, y_s, independent OU
+! processes (speed kappa_s, volatility sigma_s, no risk premium) with
+!   ln S_t gains y_c(t) cos 2 pi t + y_s(t) sin 2 pi t,
+!   ln F gains e^{-kappa_s tau} (y_c cos 2 pi t_del + y_s sin 2 pi t_del)
+!              + 1/2 sigma_s^2 B_{2 kappa_s}(tau),
+! so the amplitude and phase of the annual cycle move around s(t_del).
 ! Measurement: ln F per contract plus N(0, me_j^2), one me per tenor.
 ! Tenors can be held out: they do not enter the likelihood (their me stays
 ! at its start value) but their pricing errors at the filtered state are
@@ -34,7 +40,7 @@ module qf_commodity_nf
     implicit none
     private
 
-    integer, parameter, public :: cnf_max_factors = 4
+    integer, parameter, public :: cnf_max_factors = 4, cnf_max_states = cnf_max_factors + 2
     integer, parameter, public :: cnf_season_none = 0, cnf_season_monthly = 1, cnf_season_harmonic = 2
     real(dp), parameter, public :: cnf_kappa_floor = 1.0e-3_dp, cnf_me_floor = 1.0e-5_dp
     real(dp), parameter :: twopi = 6.283185307179586477_dp
@@ -43,6 +49,8 @@ module qf_commodity_nf
         integer :: n = 2
         integer :: season = cnf_season_none, nharm = 0
         logical :: months(12) = .true.          ! delivery months present (monthly seasonal)
+        logical :: sseas = .false.              ! stochastic seasonal (y_c, y_s)
+        real(dp) :: kappa_s = 1, sigma_s = 0.05_dp
         real(dp) :: mu = 0
         real(dp) :: lambda(cnf_max_factors) = 0, sigma(cnf_max_factors) = 0.3_dp, kappa(cnf_max_factors) = 0
         real(dp) :: corr(cnf_max_factors, cnf_max_factors) = 0
@@ -62,7 +70,7 @@ module qf_commodity_nf
 
     public :: cnf_init, cnf_size, cnf_names, cnf_vector, cnf_from_vector, cnf_seasonal, cnf_month_values
     public :: cnf_measurement, cnf_transition, cnf_log_futures, cnf_filter, cnf_loglik, cnf_fit
-    public :: cnf_panel_months
+    public :: cnf_panel_months, cnf_states
 
 contains
 
@@ -129,7 +137,7 @@ contains
     pure integer function cnf_size(p) result(k)
         type(cnf_params), intent(in) :: p
 
-        k = 1 + 2*p%n + (p%n - 1) + p%n*(p%n - 1)/2 + nseas(p) + size(p%me)
+        k = 1 + 2*p%n + (p%n - 1) + p%n*(p%n - 1)/2 + merge(2, 0, p%sseas) + nseas(p) + size(p%me)
     end function cnf_size
 
     pure function cnf_names(p) result(nm)
@@ -156,6 +164,11 @@ contains
                 write(nm(k), '(a,2i0)') 'rho', i, j
             end do
         end do
+        if (p%sseas) then
+            nm(k + 1) = 'kappa_s'
+            nm(k + 2) = 'sigma_s'
+            k = k + 2
+        end if
         if (p%season == cnf_season_monthly) then
             c = 0
             do i = 1, 12
@@ -186,6 +199,7 @@ contains
                 v = [v, p%corr(i, j)]
             end do
         end do
+        if (p%sseas) v = [v, p%kappa_s, p%sigma_s]
         if (p%season == cnf_season_monthly) then
             v = [v, pack(p%seas, p%months .and. last_free_mask(p%months))]
         else if (p%season == cnf_season_harmonic) then
@@ -228,6 +242,11 @@ contains
                 p%corr(j, i) = v(k)
             end do
         end do
+        if (p%sseas) then
+            p%kappa_s = v(k + 1)
+            p%sigma_s = v(k + 2)
+            k = k + 2
+        end if
         ns = nseas(p)
         p%seas = 0
         if (p%season == cnf_season_monthly) then
@@ -265,6 +284,10 @@ contains
                 th(k) = l(j, i)/l(j, j)
             end do
         end do
+        if (p%sseas) then
+            th(k + 1) = log(max(p%kappa_s - cnf_kappa_floor, tiny(1.0_dp)))
+            th(k + 2) = log(p%sigma_s)
+        end if
         k = size(th) - size(p%me)
         th(k + 1:) = log(max(p%me - cnf_me_floor, tiny(1.0_dp)))
     end function to_theta
@@ -306,6 +329,10 @@ contains
                 v(k) = l(i, j)
             end do
         end do
+        if (template%sseas) then
+            v(k + 1) = cnf_kappa_floor + exp(th(k + 1))
+            v(k + 2) = exp(th(k + 2))
+        end if
         k = size(th) - size(template%me)
         v(k + 1:) = cnf_me_floor + exp(th(k + 1:))
         p = cnf_from_vector(template, v)
@@ -335,7 +362,21 @@ contains
             valid = valid .and. p%kappa(i) >= cnf_kappa_floor .and. p%kappa(i) > p%kappa(i - 1) &
                 .and. p%kappa(i) < 500
         end do
+        if (p%sseas) valid = valid .and. p%kappa_s >= cnf_kappa_floor .and. p%kappa_s < 500 .and. p%sigma_s > 0
     end function valid
+
+    pure integer function nstates(p)
+        type(cnf_params), intent(in) :: p
+
+        nstates = p%n + merge(2, 0, p%sseas)
+    end function nstates
+
+    ! number of states: factors, plus 2 with the stochastic seasonal
+    pure integer function cnf_states(p)
+        type(cnf_params), intent(in) :: p
+
+        cnf_states = nstates(p)
+    end function cnf_states
 
     ! ------------------------------------------------------------ the model
 
@@ -365,11 +406,13 @@ contains
         end do
     end function cnf_month_values
 
-    ! ln F = d + dot(z, x)
+    ! ln F = d + dot(z, x); with the stochastic seasonal the last two states
+    ! (y_c, y_s) load cos 2 pi t_del and sin 2 pi t_del, damped by e^{-kappa_s tau}.
     pure subroutine cnf_measurement(p, tau, tdel, d, z)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: tau, tdel
         real(dp), intent(out) :: d, z(:)
+        real(dp) :: e
         integer :: i, j, n
 
         n = p%n
@@ -381,32 +424,49 @@ contains
                 d = d + 0.5_dp*p%sigma(i)*p%sigma(j)*p%corr(i, j)*s97_b(p%kappa(i) + p%kappa(j), tau)
             end do
         end do
+        if (p%sseas) then
+            e = exp(-p%kappa_s*tau)
+            z(n + 1) = e*cos(twopi*tdel)
+            z(n + 2) = e*sin(twopi*tdel)
+            ! variance of the seasonal at delivery: (cos^2 + sin^2) sigma_s^2 B_{2 kappa_s}
+            d = d + 0.5_dp*p%sigma_s**2*s97_b(2*p%kappa_s, tau)
+        end if
     end subroutine cnf_measurement
 
     pure real(dp) function cnf_log_futures(p, x, tau, tdel) result(lf)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: x(:), tau, tdel
-        real(dp) :: d, z(cnf_max_factors)
+        real(dp) :: d, z(cnf_max_states)
+        integer :: ns
 
-        call cnf_measurement(p, tau, tdel, d, z(1:p%n))
-        lf = d + dot_product(z(1:p%n), x(1:p%n))
+        ns = nstates(p)
+        call cnf_measurement(p, tau, tdel, d, z(1:ns))
+        lf = d + dot_product(z(1:ns), x(1:ns))
     end function cnf_log_futures
 
     pure subroutine cnf_transition(p, dt, c, t, q)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: dt
         real(dp), intent(out) :: c(:), t(:, :), q(:, :)
-        integer :: i, j
+        integer :: i, j, n
 
+        n = p%n
         c = 0
         c(1) = p%mu*dt
         t = 0
-        do i = 1, p%n
+        q = 0
+        do i = 1, n
             t(i, i) = exp(-p%kappa(i)*dt)
-            do j = 1, p%n
+            do j = 1, n
                 q(i, j) = p%sigma(i)*p%sigma(j)*p%corr(i, j)*s97_b(p%kappa(i) + p%kappa(j), dt)
             end do
         end do
+        if (p%sseas) then
+            do i = n + 1, n + 2
+                t(i, i) = exp(-p%kappa_s*dt)
+                q(i, i) = p%sigma_s**2*s97_b(2*p%kappa_s, dt)
+            end do
+        end if
     end subroutine cnf_transition
 
     ! ---------------------------------------------------------------- filter
@@ -422,13 +482,14 @@ contains
         real(dp), intent(out) :: ll(:)
         logical, intent(out) :: ok
         real(dp), intent(out), optional :: state(:, :), perr(:, :), innov(:, :)
-        integer :: n, i, j, j1, nobs
-        real(dp) :: a(cnf_max_factors), pp(cnf_max_factors, cnf_max_factors), c(cnf_max_factors), &
-            tt(cnf_max_factors, cnf_max_factors), q(cnf_max_factors, cnf_max_factors), d(panel%m), &
-            z(panel%m, cnf_max_factors), h(panel%m), v(panel%m), y(panel%m), lli
+        integer :: n, ns, i, j, j1, nobs
+        real(dp) :: a(cnf_max_states), pp(cnf_max_states, cnf_max_states), c(cnf_max_states), &
+            tt(cnf_max_states, cnf_max_states), q(cnf_max_states, cnf_max_states), d(panel%m), &
+            z(panel%m, cnf_max_states), h(panel%m), v(panel%m), y(panel%m), lli
         logical :: good
 
         n = p%n
+        ns = nstates(p)
         ll = 0
         ok = valid(p)
         if (.not. ok) return
@@ -441,33 +502,36 @@ contains
         do i = 2, n
             pp(i, i) = p%sigma(i)**2/(2*p%kappa(i)) + 0.01_dp
         end do
+        do i = n + 1, ns
+            pp(i, i) = p%sigma_s**2/(2*p%kappa_s) + 1.0e-4_dp
+        end do
         do i = 1, panel%n
             if (i > 1) then
-                call cnf_transition(p, panel%t(i) - panel%t(i - 1), c(1:n), tt(1:n, 1:n), q(1:n, 1:n))
-                call kalman_predict(a(1:n), pp(1:n, 1:n), c(1:n), tt(1:n, 1:n), q(1:n, 1:n))
+                call cnf_transition(p, panel%t(i) - panel%t(i - 1), c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns))
+                call kalman_predict(a(1:ns), pp(1:ns, 1:ns), c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns))
             end if
             do j = 1, panel%m
                 y(j) = panel%y(i, j)
                 if (ieee_is_nan(y(j))) then
                     d(j) = 0
-                    z(j, 1:n) = 0
+                    z(j, 1:ns) = 0
                 else
-                    call cnf_measurement(p, panel%tau(i, j), panel%tdel(i, j), d(j), z(j, 1:n))
+                    call cnf_measurement(p, panel%tau(i, j), panel%tdel(i, j), d(j), z(j, 1:ns))
                 end if
                 if (.not. use(j)) y(j) = nan()
             end do
-            call kalman_update(a(1:n), pp(1:n, 1:n), y, d, z(:, 1:n), h, lli, nobs, v=v, ok=good)
+            call kalman_update(a(1:ns), pp(1:ns, 1:ns), y, d, z(:, 1:ns), h, lli, nobs, v=v, ok=good)
             if (.not. good .or. lli /= lli) then
                 ok = .false.
                 ll = 0
                 return
             end if
             if (i > 1) ll(i) = lli
-            if (present(state)) state(1:n, i) = a(1:n)
+            if (present(state)) state(1:ns, i) = a(1:ns)
             if (present(innov)) innov(i, :) = v
             if (present(perr)) then
                 do j = 1, panel%m
-                    perr(i, j) = panel%y(i, j) - d(j) - dot_product(z(j, 1:n), a(1:n))
+                    perr(i, j) = panel%y(i, j) - d(j) - dot_product(z(j, 1:ns), a(1:ns))
                 end do
             end if
         end do

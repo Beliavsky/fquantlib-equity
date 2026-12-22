@@ -1,7 +1,7 @@
 ! Fit the N-factor Gaussian commodity model (qf_commodity_nf) by Kalman
 ! filter to a futures panel from tools/futures_panel.py.
 !
-! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--start YYYY-MM-DD]
+! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] [--start YYYY-MM-DD]
 !            [--end YYYY-MM-DD] [--holdout j1,j2,...] [--starts S] [--states out.csv]
 !
 ! N = 1 to 4 factors. --seasonal monthly fits one value per delivery month
@@ -9,7 +9,8 @@
 ! the 6th sine is zero, and monthly is the full seasonal). --holdout lists tenor
 ! columns (1-based) left out of the likelihood and priced out of sample at
 ! the filtered state. --starts (default 2) sets how many starting points
-! (different mean-reversion speeds) are tried. Prints the estimates with
+! (different mean-reversion speeds) are tried. --stochastic-seasonal adds
+! two states that move the annual cycle's amplitude and phase. Prints the estimates with
 ! sandwich and Hessian standard errors, log-likelihood, AIC and BIC,
 ! half-lives, the seasonal by delivery month, and per tenor the model
 ! volatility of ln F, the measurement s.d. and the pricing errors.
@@ -29,12 +30,12 @@ program commodity_nf_fit
     type(cnf_result) :: res
     integer :: nf, na, i, k, season, nharm, nstart
     logical, allocatable :: use(:)
-    logical :: ok, mo(12)
+    logical :: ok, mo(12), sseas
     real(dp) :: kap(3, 3)
 
     na = command_argument_count()
     if (na < 2) then
-        write(error_unit, '(a)') 'usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] ' &
+        write(error_unit, '(a)') 'usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] ' &
             //'[--start D] [--end D] [--holdout j1,j2] [--starts S] [--states out.csv]'
         error stop 1
     end if
@@ -49,8 +50,14 @@ program commodity_nf_fit
     states_path = ''
     nstart = 2
     i = 3
+    sseas = .false.
     do while (i <= na)
         call get_command_argument(i, arg)
+        if (trim(arg) == '--stochastic-seasonal') then
+            sseas = .true.
+            i = i + 1
+            cycle
+        end if
         select case (trim(arg))
         case ('--seasonal')
             call get_command_argument(i + 1, seasonal)
@@ -100,6 +107,9 @@ program commodity_nf_fit
     base = cnf_init(nf, pn%m, season, nharm, mo)
     base%sigma(1:nf) = 0.3_dp
     base%me = 0.01_dp
+    base%sseas = sseas
+    base%kappa_s = 0.5_dp
+    base%sigma_s = 0.05_dp
 
     ! starting mean-reversion speeds: rows = start, columns = kappa_2..kappa_4
     kap(1, :) = [1.0_dp, 6.0_dp, 30.0_dp]
@@ -112,7 +122,7 @@ program commodity_nf_fit
     end do
 
     write(output_unit, '(3a)') 'panel ', trim(path)
-    write(output_unit, '(a,i0,3a)') 'factors ', nf, ', seasonal ', trim(seasonal), ''
+    write(output_unit, '(a,i0,3a,l1)') 'factors ', nf, ', seasonal ', trim(seasonal), ', stochastic seasonal ', sseas
     write(output_unit, '(a,i0,5a)') 'dates ', pn%n, ' (', pn%date(1), ' to ', pn%date(pn%n), ')'
     write(output_unit, '(a,i0,a,i0,a)') 'tenors ', pn%m, ', held out ', count(.not. use), ''
     call cnf_fit(pn, st, use, res)
@@ -162,6 +172,9 @@ contains
             write(output_unit, '(a,i0,a,f9.3,a)') 'half-life of factor ', jj, ': ', log(2.0_dp)/res%p%kappa(jj), &
                 ' years'
         end do
+        if (res%p%sseas) write(output_unit, '(a,f9.3,a,f7.2,a)') 'stochastic seasonal: half-life ', &
+            log(2.0_dp)/res%p%kappa_s, ' years, stationary s.d. of each of y_c, y_s ', &
+            100*res%p%sigma_s/sqrt(2*res%p%kappa_s), '%'
         if (res%p%season /= cnf_season_none) then
             sv = cnf_month_values(res%p)
             write(output_unit, '(a)') 'seasonal by delivery month, % (exp(s) - 1):'
@@ -196,17 +209,24 @@ contains
     subroutine write_states(p, out)
         type(cnf_params), intent(in) :: p
         character(len=*), intent(in) :: out
-        real(dp) :: ll(pn%n), stt(cnf_max_factors, pn%n)
-        integer :: u, jj
+        real(dp) :: ll(pn%n), stt(cnf_max_states, pn%n), yc, ys
+        integer :: u, jj, jj2
         logical :: good
 
         stt = 0
         call cnf_filter(p, pn, use, ll, good, state=stt)
         open(newunit=u, file=out, status='replace', action='write')
-        write(u, '(a)') 'date,x1,x2,x3,x4,spot'
+        write(u, '(a)') 'date,x1,x2,x3,x4,y_c,y_s,spot'
         do jj = 1, pn%n
-            write(u, '(a,4(",",f12.6),",",f12.4)') pn%date(jj), stt(:, jj), &
-                exp(sum(stt(1:p%n, jj)) + cnf_seasonal(p, pn%t(jj)))
+            yc = 0
+            ys = 0
+            if (p%sseas) then
+                yc = stt(p%n + 1, jj)
+                ys = stt(p%n + 2, jj)
+            end if
+            write(u, '(a,6(",",f12.6),",",f12.4)') pn%date(jj), stt(1:4, jj)*merge(1, 0, [(jj2 <= p%n, &
+                jj2 = 1, 4)]), yc, ys, exp(sum(stt(1:p%n, jj)) + cnf_seasonal(p, pn%t(jj)) &
+                + yc*cos(6.283185307179586_dp*pn%t(jj)) + ys*sin(6.283185307179586_dp*pn%t(jj)))
         end do
         close(u)
         write(output_unit, '(2a)') 'wrote ', out

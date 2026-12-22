@@ -3,7 +3,7 @@
 `qf_commodity_nf` and `commodity_nf_fit` fit the N-factor Gaussian model of
 Cortazar and Naranjo (2006) to weekly futures panels by Kalman filter (the
 `qf_kalman` filter and panels of [SCHWARTZ_1997](SCHWARTZ_1997.md)), with a
-deterministic seasonal in the delivery month.
+deterministic seasonal in the delivery month and optionally a stochastic one.
 
     ln S_t = x_1 + ... + x_N + s(t)
     P:  dx_1 = mu dt + sigma_1 dW_1,   dx_i = -kappa_i x_i dt + sigma_i dW_i  (i >= 2)
@@ -28,6 +28,16 @@ transition over the gap between dates is exact.
 - **Measurement and estimation.** Measurement error, the likelihood,
   starting points and standard errors work as in `qf_schwartz97`. The
   gradient tolerance is 1e−5 on the mean log-likelihood.
+- **Stochastic seasonal** (`--stochastic-seasonal`): two more states y_c and
+  y_s. They are independent Ornstein–Uhlenbeck processes (speed κ_s,
+  volatility σ_s, no risk premium), so the amplitude and phase of the annual
+  cycle move around s:
+
+      ln S_t gains y_c cos 2πt + y_s sin 2πt
+      ln F   gains e^{−κ_s τ}(y_c cos 2πt_del + y_s sin 2πt_del) + ½ σ_s² B_{2κ_s}(τ)
+
+  The variance term does not depend on the delivery month, because
+  cos² + sin² = 1. The factor adds two parameters.
 - **Holdout** (`--holdout j,...`): those tenors stay out of the likelihood
   and are priced at the filtered state, Schwartz's out-of-sample test.
 - **Output.**
@@ -84,6 +94,8 @@ single-letter roots such as corn (C_H26) are handled.
 | N = 2, no seasonal | 33,784 | 15 | |
 | N = 2, monthly | 37,424 | 19 | |
 | N = 3, monthly | 39,518 | 24 | 0.9–1.6 |
+| N = 2, monthly + stochastic seasonal | 43,552 | 21 | 0.0–1.3 |
+| N = 3, monthly + stochastic seasonal | 45,999 | 26 | 0.0–1.1; factors 2 and 3 degenerate |
 
 **Seasonal**, N = 2 (N = 3 is within 0.06):
 
@@ -95,8 +107,14 @@ single-letter roots such as corn (C_H26) are handled.
   before harvest, and December the first new-crop one.
 - **What each addition is worth.** The seasonal adds 3,640 log-likelihood
   points for 4 parameters, and a third factor 2,095 more.
-- **Caveat.** A fixed seasonal cannot capture years when the old-crop/new-crop
-  spread itself moves a lot.
+- **The stochastic seasonal is worth more than a third factor.** It adds
+  6,128 points for 2 parameters, against 2,095 for the third factor's 5.
+  - Half-life 0.9 years.
+  - Stationary s.d. 2.6% for each of y_c and y_s.
+  - With it, a third factor degenerates (σ_2 ≈ σ_3 ≈ 1, ρ_23 = −0.99), so
+    N = 2 is the model to use.
+- **Its two-factor parameters:** σ_1 0.137, σ_2 0.309, κ_2 0.70 (half-life
+  1.0 year), ρ_12 −0.18.
 
 ### Natural gas (NG), the first 12 contracts
 
@@ -105,6 +123,7 @@ single-letter roots such as corn (C_H26) are handled.
 | model 2, 2 harmonics ([SCHWARTZ_1997](SCHWARTZ_1997.md)) | ≥ 40,010 | 23 | 2.0–6.1 |
 | N = 2, monthly | 40,191 | 30 | 1.6–6.2 |
 | N = 3, monthly | 44,686 | 35 | 1.0–3.8; degenerate fit |
+| N = 2, monthly + stochastic seasonal | 48,763 | 32 | 1.0–2.6 (F1 3.1) |
 
 **Seasonal**, N = 2:
 
@@ -120,10 +139,31 @@ single-letter roots such as corn (C_H26) are handled.
   nearly cancelling pair approximates a hump-shaped loading (like τ e^{−κτ})
   that a sum of exponentials cannot give otherwise. Its parameters are not
   interpretable, though the likelihood gain (+4,495) is real.
-- **What NG needs.** The winter premium itself moves: a stochastic seasonal
-  factor, loading on the delivery month (e.g. on cos 2π t_del) rather than
-  on time to maturity. Seasonal volatility may also be needed.
-- **Run time:** 1.7 minutes for N = 2, 9.4 minutes for N = 3.
+- **What NG needs is the stochastic seasonal.**
+  - It adds 8,572 log-likelihood points for 2 parameters.
+  - It beats the degenerate three-factor fit by 4,077 points with 3 fewer
+    parameters.
+  - It cuts pricing errors to 1–2.6%.
+  - Its parameters: half-life 1.1 years, stationary s.d. 6.4% for each of
+    y_c and y_s.
+  - The two price factors become well behaved: σ_1 0.198, σ_2 0.529,
+    κ_2 1.62, ρ_12 −0.12.
+- **The winter premium moves.** The filtered January-over-July delivery
+  premium varies around its fixed part of 18.5%:
+
+  | 5-year average | mean | min | max |
+  |---|---|---|---|
+  | 1990–94 | 36% | 1% | 98% |
+  | 1995–99 | 15% | 0% | 36% |
+  | 2000–04 | 13% | 4% | 37% |
+  | 2005–09 | 19% | 3% | 69% |
+  | 2010–14 | 3% | −6% | 14% |
+  | 2015–19 | 9% | −1% | 36% |
+  | 2020–24 | 25% | 3% | 73% |
+
+  2010–14 was the shale and storage glut.
+- **Run time:** 1.7 minutes for N = 2, 1.8 minutes with the stochastic
+  seasonal, and 9.4 minutes for N = 3.
 
 ## Verification
 
@@ -135,9 +175,10 @@ single-letter roots such as corn (C_H26) are handled.
 | three correlated factors: F = E^Q[S_T] by Euler Monte Carlo (100,000 paths, 400 steps) | z 1.07 |
 | monthly seasonal over 5 delivery months: zero sum, absent months 0, vector round trip | 1e−17 |
 | N = 3 with a monthly seasonal: recovery from 1,500 simulated weeks, 8 tenors, 31 parameters | converged; largest \|estimate − truth\|/se 1.47 |
+| one factor plus the stochastic seasonal: F = E^Q[S_T] by Euler Monte Carlo | z 0.54 |
+| N = 2 with monthly and stochastic seasonals: recovery from 1,500 simulated weeks, 12 monthly contracts, 32 parameters | converged; largest \|estimate − truth\|/se 1.59 |
 
 ## Next
 
-- **A stochastic seasonal factor for NG**, loading on the delivery month.
 - **Two-commodity fits** (Brent–WTI, the crack spread, the soybean crush)
   with shared factors.

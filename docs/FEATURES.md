@@ -12,7 +12,7 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [Bjerksund–Stensland futures spread pricing](BJERKSUND_FUTURES_SPREAD.md) adds a second fast European engine beside Kirk.
 
-- [N-factor commodity futures model](COMMODITY_NFACTOR.md) fits the Cortazar–Naranjo N-factor Gaussian model with a monthly or harmonic delivery-month seasonal and held-out tenors (`qf_commodity_nf`, `commodity_nf_fit`); on CL 1990–2026 a third factor halves long-end pricing errors in and out of sample, corn shows the old-crop/new-crop seasonal, and NG's remaining 2–6% errors point to a stochastic seasonal.
+- [N-factor commodity futures model](COMMODITY_NFACTOR.md) fits the Cortazar–Naranjo N-factor Gaussian model with a monthly or harmonic delivery-month seasonal, an optional stochastic seasonal and held-out tenors (`qf_commodity_nf`, `commodity_nf_fit`); on CL 1990–2026 a third factor halves long-end pricing errors in and out of sample, corn shows the old-crop/new-crop seasonal, and a stochastic seasonal factor (moving amplitude and phase of the annual cycle) adds 8,600 log-likelihood points for NG and 6,100 for corn, cutting NG errors to 1–2.6%.
 
 - [Schwartz (1997) commodity models](SCHWARTZ_1997.md) estimate the one-factor, convenience-yield and stochastic-rate models (with an optional seasonal in the delivery month) by Kalman filter from futures panels (`tools/futures_panel.py`, `qf_kalman`, `qf_schwartz97`, `schwartz97_fit`); they reproduce Schwartz's oil estimates, and on CL 1990–2026 the convenience-yield model prices F3–F12 within 0.7% while NG needs a seasonal (one harmonic adds 7,100 log-likelihood points).
 

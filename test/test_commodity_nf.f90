@@ -10,6 +10,8 @@ program test_commodity_nf
     call check_futures_mc()
     call check_monthly_seasonal()
     call check_recovery()
+    call check_seasonal_factor_mc()
+    call check_seasonal_factor_recovery()
     if (.not. pass) then
         print '(a)', 'test_commodity_nf: FAILED'
         error stop 1
@@ -250,6 +252,138 @@ contains
         print '(a,f6.2)', '    largest |estimate - truth|/se', zmax
         call expect(zmax < 4 .and. res%converged, 'three-factor recovery')
     end subroutine check_recovery
+
+    ! one factor plus the stochastic seasonal: F = E^Q[S_T] by Euler Monte Carlo
+    subroutine check_seasonal_factor_mc()
+        type(cnf_params) :: c
+        integer, parameter :: npath = 100000, nstep = 300
+        real(dp), parameter :: tmat = 0.8_dp, tdel = 2020.875_dp
+        real(dp) :: dt, x, yc, ys, s, s2, mean, se, f, zs, cw, sw, x0(3)
+        integer :: i, j
+
+        call seed(3)
+        c = cnf_init(1, 1, cnf_season_none, 0)
+        c%mu = 0.01_dp
+        c%lambda(1) = 0.04_dp
+        c%sigma(1) = 0.3_dp
+        c%sseas = .true.
+        c%kappa_s = 0.7_dp
+        c%sigma_s = 0.15_dp
+        x0 = [log(3.0_dp), 0.06_dp, -0.03_dp]
+        cw = cos(6.283185307179586_dp*tdel)
+        sw = sin(6.283185307179586_dp*tdel)
+        dt = tmat/nstep
+        s = 0
+        s2 = 0
+        do i = 1, npath
+            x = x0(1)
+            yc = x0(2)
+            ys = x0(3)
+            do j = 1, nstep
+                x = x + (c%mu - c%lambda(1))*dt + c%sigma(1)*sqrt(dt)*normal()
+                yc = yc - c%kappa_s*yc*dt + c%sigma_s*sqrt(dt)*normal()
+                ys = ys - c%kappa_s*ys*dt + c%sigma_s*sqrt(dt)*normal()
+            end do
+            f = exp(x + yc*cw + ys*sw)
+            s = s + f
+            s2 = s2 + f*f
+        end do
+        mean = s/npath
+        se = sqrt((s2/npath - mean**2)/npath)
+        f = exp(cnf_log_futures(c, x0, tmat, tdel))
+        zs = (mean - f)/se
+        print '(a,2f10.6,a,f7.2)', 'stochastic seasonal E^Q[S_T], F:', mean, f, '  z', zs
+        call expect(abs(zs) < 4, 'stochastic seasonal futures by Monte Carlo')
+    end subroutine check_seasonal_factor_mc
+
+    ! two factors, monthly seasonal and stochastic seasonal: 12 monthly
+    ! contracts, 1500 simulated weeks
+    subroutine check_seasonal_factor_recovery()
+        type(cnf_params) :: truth, st(1)
+        type(s97_panel) :: pn
+        type(cnf_result) :: res
+        integer, parameter :: n = 1500, m = 12
+        real(dp) :: c(4), t(4, 4), q(4, 4), x(4), l(4, 4), e(4), zmax, zk
+        real(dp), allocatable :: tv(:)
+        integer :: i, j, k, a
+        logical :: use(m)
+
+        call seed(4)
+        truth = cnf_init(2, m, cnf_season_monthly, 0)
+        truth%sseas = .true.
+        truth%mu = 0.0_dp
+        truth%lambda(1:2) = [0.03_dp, -0.1_dp]
+        truth%sigma(1:2) = [0.2_dp, 0.5_dp]
+        truth%kappa(2) = 1.3_dp
+        truth%corr(1, 2) = -0.25_dp
+        truth%corr(2, 1) = -0.25_dp
+        truth%kappa_s = 0.4_dp
+        truth%sigma_s = 0.08_dp
+        tv = cnf_vector(truth)
+        tv(10:20) = [0.11_dp, 0.08_dp, 0.02_dp, -0.05_dp, -0.06_dp, -0.05_dp, -0.04_dp, -0.04_dp, -0.04_dp, &
+            -0.03_dp, 0.02_dp]
+        truth = cnf_from_vector(truth, tv)
+        truth%me = 0.004_dp + 0.001_dp*[(modulo(j, 4), j = 1, m)]
+        tv = cnf_vector(truth)
+        pn%n = n
+        pn%m = m
+        allocate(pn%date(n), pn%t(n), pn%r(n), pn%tau(n, m), pn%tdel(n, m), pn%y(n, m))
+        pn%date = '2000-01-01'
+        pn%r = 0.03_dp
+        x = [log(3.0_dp), 0.0_dp, 0.0_dp, 0.0_dp]
+        do i = 1, n
+            pn%t(i) = 2000 + (i - 1)/52.0_dp
+            if (i > 1) then
+                call cnf_transition(truth, 1.0_dp/52, c, t, q)
+                call chol4(q, l)
+                do a = 1, 4
+                    e(a) = normal()
+                end do
+                x = c + matmul(t, x) + matmul(l, e)
+            end if
+            do j = 1, m
+                pn%tau(i, j) = (j + 0.5_dp)/12 - modulo(pn%t(i), 1.0_dp/12)
+                pn%tdel(i, j) = pn%t(i) + pn%tau(i, j) + 0.03_dp
+                pn%y(i, j) = cnf_log_futures(truth, x, pn%tau(i, j), pn%tdel(i, j)) + truth%me(j)*normal()
+            end do
+        end do
+        st(1) = truth
+        st(1)%lambda = 0
+        st(1)%sigma(1:2) = 0.3_dp
+        st(1)%kappa(2) = 0.8_dp
+        st(1)%corr(1, 2) = 0
+        st(1)%corr(2, 1) = 0
+        st(1)%kappa_s = 1.0_dp
+        st(1)%sigma_s = 0.03_dp
+        st(1)%seas = 0
+        st(1)%me = 0.01_dp
+        use = .true.
+        call cnf_fit(pn, st, use, res)
+        zmax = 0
+        print '(a,i0,a,l1)', 'two factors + monthly + stochastic seasonal, recovery: iterations ', &
+            res%iterations, ', converged ', res%converged
+        do k = 1, size(res%value)
+            zk = (res%value(k) - tv(k))/res%se(k)
+            zmax = max(zmax, abs(zk))
+            if (k <= 9) print '(4x,a8,3f11.5,f7.2)', res%names(k), tv(k), res%value(k), res%se(k), zk
+        end do
+        print '(a,f6.2)', '    largest |estimate - truth|/se over all parameters', zmax
+        call expect(zmax < 4 .and. res%converged, 'stochastic seasonal recovery')
+    end subroutine check_seasonal_factor_recovery
+
+    subroutine chol4(a, l)
+        real(dp), intent(in) :: a(4, 4)
+        real(dp), intent(out) :: l(4, 4)
+        integer :: i, j
+
+        l = 0
+        do j = 1, 4
+            l(j, j) = sqrt(max(a(j, j) - sum(l(j, 1:j - 1)**2), 0.0_dp))
+            do i = j + 1, 4
+                if (l(j, j) > 0) l(i, j) = (a(i, j) - sum(l(i, 1:j - 1)*l(j, 1:j - 1)))/l(j, j)
+            end do
+        end do
+    end subroutine chol4
 
     subroutine chol3(a, l)
         real(dp), intent(in) :: a(3, 3)
