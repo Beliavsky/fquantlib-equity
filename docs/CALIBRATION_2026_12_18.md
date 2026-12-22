@@ -138,6 +138,11 @@ python c:\python\public_domain\github\Yahoo-Option-Prices\xget_option_prices.py 
 Get the index levels, the SPX close and ^IRX from yfinance, for example
 `yf.Ticker("^VIX3M").history(period="5d")`.
 
+For a daily archive, `python tools\yahoo_daily_snapshot.py` saves the SPX,
+SPY, VIX and VXX chains (every expiration within 450 days, all columns,
+including bid and ask) and the index levels to `c:\data\yahoo_options\YYYYMMDD\`.
+Run it on weekday evenings after 16:45 New York time, when the bids and asks are live.
+
 ### Rebuilding the inputs from the chains
 
 Both scripts read the chains with the defaults used here: trades after
