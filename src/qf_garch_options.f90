@@ -4,6 +4,14 @@
 !   ln(S_t/S_{t-1}) = (r - q) dt - kappa(sqrt h_t) + sqrt(h_t) z_t,
 !   NAGARCH:       h_{t+1} = omega + beta h_t + alpha h_t (z_t - theta)^2,
 !   Heston-Nandi:  h_{t+1} = omega + beta h_t + alpha (z_t - gamma sqrt h_t)^2,
+!   Realized GARCH (log-linear, Hansen, Huang and Shek 2012; Tong and Huang
+!   2020): log h_{t+1} = omega + beta log h_t + tau1 z_t + tau2 (z_t^2 - 1)
+!                        + eta u_t,
+!   with u_t standard normal, independent of z_t: the variance's own noise
+!   (eta = gamma sigma of the historical model, whose measurement equation
+!   does not otherwise enter prices). In garch_q_parameters, for this kind,
+!   omega is the log-scale intercept, alpha holds tau2, asym holds tau1 and
+!   eta the noise; tau2 < 0.4 keeps E[h] finite.
 !
 ! z_t i.i.d. with mean 0 and variance 1, standard normal or standardized NIG
 ! with shape (a, b) (a > |b|; delta = gamma0^3/a^2, mu = -delta b/gamma0,
@@ -21,6 +29,8 @@
 ! variance: G_k(h) = kappa(sqrt h) + E_z[G_{k-1}(h'(h, z))], G_N tabulated on
 ! a log-spaced grid of h (2% to 400% annual volatility) by quadrature over
 ! the density of z, interpolated linearly in h (G is nearly affine in h).
+! For Realized GARCH the expectation over u is taken first, on the grid:
+! Ghat(h) = E_u[G_{k-1}(h e^{eta u})], then E_z[Ghat(h'(h, z, u = 0))].
 !
 ! SPX options: Monte Carlo of ln(S_T/F) with S_T/F as control variate (put-call
 ! parity is exact). VIX futures and options: the same paths give h after the
@@ -42,10 +52,12 @@ module qf_garch_options
     implicit none
     private
 
-    integer, parameter, public :: garch_nagarch = 1, garch_hn = 2
+    integer, parameter, public :: garch_nagarch = 1, garch_hn = 2, garch_rg = 3
+    integer, parameter, public :: garch_q_np = 8      ! h1 omega alpha beta asym nig_alpha nig_beta eta
     real(dp), parameter, public :: garch_dt = 1.0_dp/252
     integer, parameter, public :: garch_vix_days = 21, garch_default_paths = 32768, garch_max_paths = 1048575
-    integer, parameter :: ngrid = 241, nz = 4001
+    integer, parameter :: ngrid = 241, nz = 4001, nu = 161
+    real(dp), parameter :: umax = 8
     real(dp), parameter :: zmax = 40, vol_lo = 0.02_dp, vol_hi = 4.0_dp, pi = acos(-1.0_dp)
     integer(int64), parameter :: default_seed = 20261220_int64
 
@@ -56,6 +68,7 @@ module qf_garch_options
         real(dp) :: asym = 0        ! NAGARCH theta or Heston-Nandi gamma
         real(dp) :: nig_alpha = 0   ! standardized NIG shape a (<= 0: normal z)
         real(dp) :: nig_beta = 0    ! standardized NIG skew b
+        real(dp) :: eta = 0         ! Realized GARCH: sd of the variance's own log shock
     end type garch_q_parameters
 
     type, public :: garch_q_result
@@ -80,16 +93,17 @@ module qf_garch_options
 contains
     pure function garch_q_vector(m) result(x)
         type(garch_q_parameters), intent(in) :: m
-        real(dp) :: x(7)
+        real(dp) :: x(garch_q_np)
 
-        x = [m%h1, m%omega, m%alpha, m%beta, m%asym, m%nig_alpha, m%nig_beta]
+        x = [m%h1, m%omega, m%alpha, m%beta, m%asym, m%nig_alpha, m%nig_beta, m%eta]
     end function garch_q_vector
 
     pure type(garch_q_parameters) function garch_q_model(kind, x) result(m)
         integer, intent(in) :: kind
-        real(dp), intent(in) :: x(7)
+        real(dp), intent(in) :: x(:)      ! seven values, or eight with eta last
 
         m = garch_q_parameters(kind, x(1), x(2), x(3), x(4), x(5), x(6), x(7))
+        if (size(x) >= 8) m%eta = x(8)
     end function garch_q_model
 
     pure real(dp) function garch_q_persistence(m) result(p)
@@ -97,6 +111,8 @@ contains
 
         if (m%kind == garch_hn) then
             p = m%beta + m%alpha*m%asym**2
+        else if (m%kind == garch_rg) then
+            p = m%beta                          ! of log h
         else
             p = m%beta + m%alpha*(1 + m%asym**2)
         end if
@@ -105,11 +121,17 @@ contains
     pure elemental logical function garch_q_valid(m)
         type(garch_q_parameters), intent(in) :: m
 
-        garch_q_valid = all(ieee_is_finite([m%h1, m%omega, m%alpha, m%beta, m%asym, m%nig_alpha, m%nig_beta]))
+        garch_q_valid = all(ieee_is_finite([m%h1, m%omega, m%alpha, m%beta, m%asym, m%nig_alpha, m%nig_beta, &
+            m%eta]))
         if (.not. garch_q_valid) return
-        garch_q_valid = (m%kind == garch_nagarch .or. m%kind == garch_hn) .and. m%h1 > 0 .and. m%omega > 0 .and. &
-            m%alpha > 0 .and. m%beta >= 0 .and. garch_q_persistence(m) < 1 .and. &
-            m%h1 <= (vol_hi**2)*garch_dt
+        if (m%kind == garch_rg) then
+            garch_q_valid = m%h1 > 0 .and. abs(m%beta) < 1 .and. m%alpha < 0.4_dp .and. m%eta >= 0 .and. &
+                m%h1 <= (vol_hi**2)*garch_dt
+        else
+            garch_q_valid = (m%kind == garch_nagarch .or. m%kind == garch_hn) .and. m%h1 > 0 .and. &
+                m%omega > 0 .and. m%alpha > 0 .and. m%beta >= 0 .and. garch_q_persistence(m) < 1 .and. &
+                m%h1 <= (vol_hi**2)*garch_dt .and. m%eta == 0
+        end if
         ! NIG: E[e^{s z}] must exist for s = sqrt(h) up to the grid's largest
         ! variance (sqrt(h) <= 0.26).
         if (garch_q_valid .and. m%nig_alpha > 0) garch_q_valid = m%nig_alpha - abs(m%nig_beta) > 0.3_dp
@@ -130,12 +152,14 @@ contains
         end if
     end function garch_q_cumulant
 
-    ! The next day's variance after shock z.
+    ! The next day's variance after shock z (Realized GARCH: with u = 0).
     pure elemental real(dp) function garch_q_next(m, h, z) result(hn)
         type(garch_q_parameters), intent(in) :: m
         real(dp), intent(in) :: h, z
 
-        if (m%kind == garch_hn) then
+        if (m%kind == garch_rg) then
+            hn = exp(m%omega + m%beta*log(h) + m%asym*z + m%alpha*(z*z - 1))
+        else if (m%kind == garch_hn) then
             hn = m%omega + m%beta*h + m%alpha*(z - m%asym*sqrt(h))**2
         else
             hn = m%omega + m%beta*h + m%alpha*h*(z - m%asym)**2
@@ -170,7 +194,7 @@ contains
     pure function garch_q_vix_table(m) result(t)
         type(garch_q_parameters), intent(in) :: m
         type(garch_vix_table) :: t
-        real(dp) :: z(nz), w(nz), gprev(ngrid), lo, hi, cut
+        real(dp) :: z(nz), w(nz), gprev(ngrid), lo, hi, cut, uq(nu), wu(nu)
         integer :: i, j, k
 
         if (.not. garch_q_valid(m)) return
@@ -180,8 +204,23 @@ contains
         hi = log(vol_hi**2*garch_dt)
         t%h = [(exp(lo + (hi - lo)*(i - 1)/real(ngrid - 1, dp)), i = 1, ngrid)]
         t%g = garch_q_cumulant(m, sqrt(t%h))
+        if (m%kind == garch_rg .and. m%eta > 0) then
+            uq = [(-umax + 2*umax*(j - 1)/real(nu - 1, dp), j = 1, nu)]
+            wu = exp(-0.5_dp*uq*uq)
+            wu = wu/sum(wu)
+        end if
         do k = 2, garch_vix_days
             gprev = t%g
+            if (m%kind == garch_rg .and. m%eta > 0) then
+                ! Ghat(h) = E_u[G(h e^{eta u})], so that E_{z,u}[G(h')] = E_z[Ghat(h'(z, u = 0))]
+                do i = 1, ngrid
+                    t%g(i) = 0
+                    do j = 1, nu
+                        t%g(i) = t%g(i) + wu(j)*interp(t%h, gprev, t%h(i)*exp(m%eta*uq(j)))
+                    end do
+                end do
+                gprev = t%g
+            end if
             do i = 1, ngrid
                 t%g(i) = garch_q_cumulant(m, sqrt(t%h(i)))
                 do j = 1, nz
@@ -270,7 +309,12 @@ contains
                 kk = garch_q_cumulant(m, sqrt(h))
                 if (present(ksum)) ksum(p) = ksum(p) + kk
                 x(p) = x(p) - kk + sqrt(h)*z
-                h = min(garch_q_next(m, h, z), hmax)
+                if (m%kind == garch_rg) then
+                    h = min(garch_q_next(m, h, z)*exp(m%eta*counter_normal(int(p - 1, int64)*4096_int64 + k, &
+                        74_int64, seed)), hmax)
+                else
+                    h = min(garch_q_next(m, h, z), hmax)
+                end if
             end do
             hlast(p) = h
         end do

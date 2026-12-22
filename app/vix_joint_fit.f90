@@ -20,14 +20,17 @@
 ! under the pricing measure on a daily grid (argument nagarch or hn: seven
 ! values h1 omega alpha beta asym nig_alpha nig_beta, h1 the first day's
 ! variance in daily units, asym the risk-neutral NAGARCH theta or
-! Heston-Nandi gamma, nig_alpha = 0 for normal shocks; held the same way).
+! Heston-Nandi gamma, nig_alpha = 0 for normal shocks; held the same way;
+! argument rg, log-linear Realized GARCH: eight values h1 omega tau2 beta
+! tau1 nig_alpha nig_beta eta, with log h' = omega + beta log h + tau1 z +
+! tau2 (z^2 - 1) + eta u).
 ! In pdv mode, optional lines after weights set the time-0 state instead of
 ! the flat (r1, r2): "state R10 R11 R20 R21", or "history prices.csv column",
 ! which runs the daily PDV filter (pdv_with_history, dt = 1/252) over the log
 ! returns of that column with the start line's kernel speeds. The state is
 ! then held; hold the lambdas too (lower = upper, say from pdv_history_fit),
 ! as the state depends on them.
-! For the Monte Carlo models (quintic, bergomi2f, pdv, qrheston, rbergomi, dmr, ck, nagarch, hn) a
+! For the Monte Carlo models (quintic, bergomi2f, pdv, qrheston, rbergomi, dmr, ck, nagarch, hn, rg) a
 ! second argument sets the number of paths (default 32768): fewer paths make
 ! the fit faster and its prices noisier (the noise is fixed, not random, as
 ! the random numbers are).
@@ -89,7 +92,7 @@ program vix_joint_fit
         dmr_vix_option_strip
     use qf_vix_joint, only: dmr_joint_fit_result, fit_dmr_spx_vix
     use qf_garch_options, only: garch_q_parameters, garch_q_result, garch_q_vix_result, garch_q_price_strip, &
-        garch_q_vix_future, garch_q_vix_option_strip, garch_q_model, garch_nagarch, garch_hn
+        garch_q_vix_future, garch_q_vix_option_strip, garch_q_model, garch_nagarch, garch_hn, garch_rg
     use qf_vix_joint, only: garch_joint_fit_result, fit_garch_spx_vix
     use qf_cont_kokholm, only: ck_parameters, ck_result, ck_price_strip, ck_vix_result, ck_vix_future, &
         ck_vix_option_strip
@@ -161,16 +164,17 @@ program vix_joint_fit
     if (mode /= 'heston' .and. mode /= 'three_halves' .and. mode /= 'four_two' .and. mode /= 'svvj' .and. &
         mode /= 'svcj' .and. mode /= 'schobel_zhu' .and. mode /= 'quintic' .and. mode /= 'bergomi2f' .and. &
         mode /= 'pdv' .and. mode /= 'qrheston' .and. mode /= 'rbergomi' .and. mode /= 'lheston' .and. &
-        mode /= 'dmr' .and. mode /= 'ck' .and. mode /= 'nagarch' .and. mode /= 'hn') &
+        mode /= 'dmr' .and. mode /= 'ck' .and. mode /= 'nagarch' .and. mode /= 'hn' .and. mode /= 'rg') &
         error stop 'usage: vix_joint_fit [heston|three_halves|four_two|svvj|svcj|schobel_zhu|quintic|bergomi2f|pdv|' &
-        //'qrheston|rbergomi|lheston|dmr|ck|nagarch|hn] [paths] < input'
+        //'qrheston|rbergomi|lheston|dmr|ck|nagarch|hn|rg] [paths] < input'
     qrh = mode == 'qrheston'
     rberg = mode == 'rbergomi'
     lrh = mode == 'lheston'
     dmr = mode == 'dmr'
     ck = mode == 'ck'
-    garch = mode == 'nagarch' .or. mode == 'hn'
+    garch = mode == 'nagarch' .or. mode == 'hn' .or. mode == 'rg'
     gkind = merge(garch_hn, garch_nagarch, mode == 'hn')
+    if (mode == 'rg') gkind = garch_rg
     npaths = 32768
     if (command_argument_count() >= 2) then
         call get_command_argument(2, word)
@@ -194,7 +198,7 @@ program vix_joint_fit
     if (rberg .or. lrh) npar = 6
     if (dmr) npar = 12
     if (ck) npar = 11
-    if (garch) npar = 7
+    if (garch) npar = merge(8, 7, mode == 'rg')
     start = 0
     lower = 0
     upper = 0
@@ -287,8 +291,8 @@ program vix_joint_fit
         else if (garch) then
             wfit = fit_garch_spx_vix(spx, fut_t, fut_p, vix, gq(start), gq(lower), gq(upper), &
                 merge([1.0_dp, 0.0_dp, 0.0_dp], weights, k == 1), paths=npaths)
-            fitted(1:7,k) = [wfit%model%h1, wfit%model%omega, wfit%model%alpha, wfit%model%beta, wfit%model%asym, &
-                wfit%model%nig_alpha, wfit%model%nig_beta]
+            fitted(1:8,k) = [wfit%model%h1, wfit%model%omega, wfit%model%alpha, wfit%model%beta, wfit%model%asym, &
+                wfit%model%nig_alpha, wfit%model%nig_beta, wfit%model%eta]
             blocks(:,k) = [wfit%spx_rmse, wfit%futures_rmse, wfit%options_rmse]
             fit_status(k) = wfit%status
             fit_iterations(k) = wfit%iterations
@@ -405,6 +409,9 @@ program vix_joint_fit
     else if (ck) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,xi0,xi_inf,xi_kappa,sigma_z,k,lambda_j,eta_j,rho,' &
             //'lambda_s,mu_s,delta_s,spx_rmse,futures_rmse,options_rmse'
+    else if (garch .and. gkind == garch_rg) then
+        write(output_unit, '(a)') 'fit,status,iterations,at_bound,h1,omega,tau2,beta,tau1,nig_alpha,nig_beta,eta,' &
+            //'spx_rmse,futures_rmse,options_rmse'
     else if (garch) then
         write(output_unit, '(a)') 'fit,status,iterations,at_bound,h1,omega,alpha,beta,asym,nig_alpha,nig_beta,' &
             //'spx_rmse,futures_rmse,options_rmse'
@@ -496,7 +503,7 @@ contains
     pure type(garch_q_parameters) function gq(x)
         real(dp), intent(in) :: x(:)
 
-        gq = garch_q_model(gkind, x(1:7))
+        gq = garch_q_model(gkind, x(1:npar))
     end function gq
 
     pure type(dmr_parameters) function dm(x)

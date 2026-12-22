@@ -109,14 +109,23 @@ parentheses):
 - **The sample is short.** It is 3.2 years. The standard errors of ξ and φ
   are large, and the measurement equation's level is poorly pinned down.
 
-## Next step
+## Pricing SPX and VIX options
 
 Tong and Huang price VIX options with the model under the pricing measure.
-Here, the case for doing that rests on structure more than on these
-likelihoods:
-- In one-factor NAGARCH or Heston–Nandi, VIX moves only with SPX returns.
-- The u shock gives the variance its own noise, which can produce a VIX smile.
+Under Q, h_t+1 still depends only on h_t and the two shocks, so
+`qf_garch_options` (kind `garch_rg`) tabulates VIX(h) exactly by quadrature
+over u and then z, with no need for the paper's Edgeworth and Taylor
+approximations. The appeal was structural: in NAGARCH or Heston–Nandi VIX
+moves only with SPX returns, while u gives the variance its own noise.
 
-Under the pricing measure, h_t+1 still depends only on h_t and the two shocks.
-So `qf_garch_options` can tabulate VIX(h) exactly, by quadrature over (z, u),
-with no need for the paper's Edgeworth and Taylor approximations.
+On the 2026-12-18 SPX and VIX quotes (details and the table in
+[GARCH_OPTIONS.md](GARCH_OPTIONS.md#fits-to-the-2026-12-18-quotes)):
+- Fitted to SPX alone, Realized GARCH prices SPX best (1.5 index points
+  against 7.5 for NAGARCH) but, like the others, misses VIX futures by about
+  2 points.
+- Fitted jointly, NAGARCH is best on all three blocks (SPX 9.9 points, futures
+  0.20, VIX options 0.10 VIX points). Realized GARCH with eta = 0 gives up the
+  leverage effect (τ1 0.01) and SPX (26 points).
+- With eta free, eta goes to its lower bound and τ2 to its upper bound from
+  both a cold and a warm start: the variance shock does not help on these
+  quotes.
