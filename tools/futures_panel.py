@@ -15,7 +15,9 @@ holidays, so they can be a day or two off):
   CL  3 business days before the 25th of the prior month (from the business
       day before the 25th if the 25th is not one);
   NG  3 business days before the first day of the delivery month;
-  CO  last business day of the second month before delivery;
+  CO  last business day of the second month before delivery (from the
+      March 2016 contract; before, the business day before the 15th day
+      prior to the delivery month);
   HO, HU, XB  last business day of the prior month;
   GC, SI, HG, PL, PA  third-to-last business day of the delivery month;
   C, S, W, KW, BO, SM  business day before the 15th of the delivery month;
@@ -84,6 +86,10 @@ def last_trade(root, year, month):
     if root == "NG":
         return back_bd(dt.date(year, month, 1), 3)
     if root == "CO":
+        if year*12 + month < 2016*12 + 3:
+            # before the March 2016 contract: the business day before the
+            # 15th day prior to the first day of the delivery month
+            return back_bd(dt.date(year, month, 1) - dt.timedelta(days=15), 1)
         return last_bd(*prior(year, month, 2))
     if root in ("HO", "HU", "XB"):
         return last_bd(*prior(year, month))

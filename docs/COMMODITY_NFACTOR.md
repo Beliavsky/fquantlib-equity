@@ -180,5 +180,4 @@ single-letter roots such as corn (C_H26) are handled.
 
 ## Next
 
-- **Two-commodity fits** (Brent–WTI, the crack spread, the soybean crush)
-  with shared factors.
+- **Two-commodity fits** are in [COMMODITY_PAIR](COMMODITY_PAIR.md).
