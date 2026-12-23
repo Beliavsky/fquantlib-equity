@@ -406,7 +406,54 @@ contains
         end do
         print '(a,es10.2)', 'seasonal volatility V_k against Simpson, largest relative error', worst
         call expect(worst < 1.0e-9_dp, 'seasonal volatility integral')
+        call check_fast_path()
     end subroutine check_vint
+
+    ! the transition covariance and ln F (which share e^{-k dt} products,
+    ! symmetric pairs and powers of e^{i w t}) against cnf_vint term by term
+    subroutine check_fast_path()
+        type(cnf_params) :: c
+        real(dp) :: cc(3), tt(3, 3), q(3, 3), d, z(3), dref, worst, t0, dt, tau
+        real(dp), parameter :: dts3(3) = [1.0_dp/52, 0.25_dp, 2.6_dp]
+        integer :: i, j, k
+
+        c = cnf_init(3, 1, cnf_season_none, 0)
+        c%mu = 0.01_dp
+        c%lambda(1:3) = [0.02_dp, -0.05_dp, 0.1_dp]
+        c%sigma(1:3) = [0.2_dp, 0.5_dp, 0.8_dp]
+        c%kappa(1:3) = [0.0_dp, 1.2_dp, 9.0_dp]
+        c%corr(1, 2:3) = [-0.3_dp, 0.2_dp]
+        c%corr(2, 3) = 0.4_dp
+        c%corr(2:3, 1) = c%corr(1, 2:3)
+        c%corr(3, 2) = c%corr(2, 3)
+        c%nvharm = 3
+        c%vseas = [0.3_dp, -0.2_dp, 0.1_dp, 0.12_dp, -0.05_dp, 0.04_dp]
+        worst = 0
+        do k = 1, 3
+            t0 = 2003.0_dp + 0.37_dp*k
+            dt = dts3(k)
+            call cnf_transition(c, dt, cc, tt, q, t0)
+            do i = 1, 3
+                do j = 1, 3
+                    worst = max(worst, abs(q(i, j) - c%sigma(i)*c%sigma(j)*c%corr(i, j) &
+                        *cnf_vint(c, c%kappa(i) + c%kappa(j), t0, t0 + dt)))
+                end do
+            end do
+            tau = 3*dt
+            call cnf_measurement(c, tau, t0 + tau, d, z, t0)
+            dref = c%mu*tau
+            do i = 1, 3
+                dref = dref - c%lambda(i)*s97_b(c%kappa(i), tau)
+                do j = 1, 3
+                    dref = dref + 0.5_dp*c%sigma(i)*c%sigma(j)*c%corr(i, j) &
+                        *cnf_vint(c, c%kappa(i) + c%kappa(j), t0, t0 + tau)
+                end do
+            end do
+            worst = max(worst, abs(d - dref))
+        end do
+        print '(a,es10.2)', 'seasonal volatility: transition and ln F against cnf_vint, largest difference', worst
+        call expect(worst < 1.0e-12_dp, 'seasonal volatility fast path')
+    end subroutine check_fast_path
 
     ! two factors with seasonal volatility: F = E^Q[S_T] by Euler Monte Carlo,
     ! starting in late winter so the path crosses the high- and low-variance seasons

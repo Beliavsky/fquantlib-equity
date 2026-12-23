@@ -436,6 +436,63 @@ contains
         end do
     end function cnf_vint
 
+    ! B_k(tau) from e = e^{-k tau} (the series of s97_b for small k tau)
+    pure real(dp) function b_of(k, tau, e) result(b)
+        real(dp), intent(in) :: k, tau, e
+        real(dp) :: x
+
+        x = k*tau
+        if (abs(x) < 1.0e-3_dp) then
+            b = tau*(1 - x/2 + x*x/6 - x**3/24 + x**4/120)
+        else
+            b = (1 - e)/k
+        end if
+    end function b_of
+
+    ! sum_ij sigma_i sigma_j rho_ij V_{k_i + k_j}(t0, t0 + dt), given
+    ! e(i) = e^{-k_i dt}: e^{-(k_i + k_j) dt} = e(i) e(j), the pairs (i, j)
+    ! and (j, i) are equal, and e^{i w_h t} = (e^{i w_1 t})^h, so the seasonal
+    ! volatility needs two sin/cos evaluations, at t0 and t0 + dt. With q
+    ! present, q(i, j) receives the term sigma_i sigma_j rho_ij V (the
+    ! transition covariance).
+    pure subroutine pair_sum(p, t0, dt, e, total, q)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: t0, dt, e(:)
+        real(dp), intent(out) :: total
+        real(dp), intent(out), optional :: q(:, :)
+        complex(dp) :: w0(3), w1(3), c
+        real(dp) :: k, v, f0
+        integer :: i, j, h, n
+
+        n = p%n
+        if (p%nvharm > 0) then
+            f0 = modulo(t0, 1.0_dp)
+            w0(1) = cmplx(cos(twopi*f0), sin(twopi*f0), dp)
+            w1(1) = cmplx(cos(twopi*(f0 + dt)), sin(twopi*(f0 + dt)), dp)
+            do h = 2, p%nvharm
+                w0(h) = w0(h - 1)*w0(1)
+                w1(h) = w1(h - 1)*w1(1)
+            end do
+        end if
+        total = 0
+        do i = 1, n
+            do j = i, n
+                k = p%kappa(i) + p%kappa(j)
+                v = b_of(k, dt, e(i)*e(j))
+                do h = 1, p%nvharm
+                    c = (w1(h) - (e(i)*e(j))*w0(h))/cmplx(k, twopi*h, dp)
+                    v = v + p%vseas(2*h - 1)*real(c, dp) + p%vseas(2*h)*aimag(c)
+                end do
+                v = p%sigma(i)*p%sigma(j)*p%corr(i, j)*v
+                total = total + merge(v, 2*v, i == j)
+                if (present(q)) then
+                    q(i, j) = v
+                    q(j, i) = v
+                end if
+            end do
+        end do
+    end subroutine pair_sum
+
     pure integer function nstates(p)
         type(cnf_params), intent(in) :: p
 
@@ -485,8 +542,8 @@ contains
         real(dp), intent(in) :: tau, tdel
         real(dp), intent(out) :: d, z(:)
         real(dp), intent(in), optional :: t
-        real(dp) :: e, t0
-        integer :: i, j, n
+        real(dp) :: e, t0, conv
+        integer :: i, n
 
         t0 = 0
         if (present(t)) t0 = t
@@ -494,11 +551,10 @@ contains
         d = p%mu*tau + cnf_seasonal(p, tdel)
         do i = 1, n
             z(i) = exp(-p%kappa(i)*tau)
-            d = d - p%lambda(i)*s97_b(p%kappa(i), tau)
-            do j = 1, n
-                d = d + 0.5_dp*p%sigma(i)*p%sigma(j)*p%corr(i, j)*cnf_vint(p, p%kappa(i) + p%kappa(j), t0, t0 + tau)
-            end do
+            d = d - p%lambda(i)*b_of(p%kappa(i), tau, z(i))
         end do
+        call pair_sum(p, t0, tau, z(1:n), conv)
+        d = d + 0.5_dp*conv
         if (p%sseas) then
             e = exp(-p%kappa_s*tau)
             z(n + 1) = e*cos(twopi*tdel)
@@ -526,8 +582,8 @@ contains
         real(dp), intent(in) :: dt
         real(dp), intent(out) :: c(:), t(:, :), q(:, :)
         real(dp), intent(in), optional :: t0
-        real(dp) :: s0
-        integer :: i, j, n
+        real(dp) :: s0, e(cnf_max_factors), total
+        integer :: i, n
 
         s0 = 0
         if (present(t0)) s0 = t0
@@ -537,11 +593,10 @@ contains
         t = 0
         q = 0
         do i = 1, n
-            t(i, i) = exp(-p%kappa(i)*dt)
-            do j = 1, n
-                q(i, j) = p%sigma(i)*p%sigma(j)*p%corr(i, j)*cnf_vint(p, p%kappa(i) + p%kappa(j), s0, s0 + dt)
-            end do
+            e(i) = exp(-p%kappa(i)*dt)
+            t(i, i) = e(i)
         end do
+        call pair_sum(p, s0, dt, e(1:n), total, q(1:n, 1:n))
         if (p%sseas) then
             do i = n + 1, n + 2
                 t(i, i) = exp(-p%kappa_s*dt)

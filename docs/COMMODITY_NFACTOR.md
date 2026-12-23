@@ -225,12 +225,19 @@ sample ratio for the first contract on the second line of each pair:
   six-month corn option expiring at the end of August has 1.7 times the
   variance of one expiring at the end of February: the mean of v over the
   option's life is 1.26 against 0.74, about 30% more volatility.
-- **Run time:**
-  - corn: 5.3 minutes, against 1.2 without seasonal volatility;
-  - NG: 12.6 minutes, against 1.8;
-  - CL: 2.2 minutes.
-
-  The complex exponentials in V_k, evaluated for every price, are the cost.
+- **Run time:** 5.4 minutes for the NG fit, which took 12.6 minutes before
+  two speedups.
+  - In each price, e^{−(k_i+k_j)τ} is the product of the loadings already
+    computed, and each factor pair is evaluated once.
+  - e^{iω_h t} for h ≥ 2 is a power of the h = 1 value, so each price needs
+    only two sin/cos evaluations.
+  - The Kalman update keeps P exactly symmetric, by writing the rank-one
+    update as P − (pz_l pz_j)/f, so it no longer needs a symmetrizing pass.
+  - One log-likelihood call on NG now takes about 20 ms (77 ms before) with
+    seasonal volatility and 15 ms (35 ms before) without.
+  - The rest of the time is the number of calls: central-difference
+    gradients for 36 parameters, and a finite-difference Hessian for the
+    standard errors, about 2.8 minutes.
 
 ## Verification
 
@@ -244,6 +251,7 @@ sample ratio for the first contract on the second line of each pair:
 | N = 3 with a monthly seasonal: recovery from 1,500 simulated weeks, 8 tenors, 31 parameters | converged; largest \|estimate − truth\|/se 1.47 |
 | one factor plus the stochastic seasonal: F = E^Q[S_T] by Euler Monte Carlo | z 0.54 |
 | N = 2 with monthly and stochastic seasonals: recovery from 1,500 simulated weeks, 12 monthly contracts, 32 parameters | converged; largest \|estimate − truth\|/se 1.59 |
+| seasonal volatility, K = 3: the transition covariance and ln F against term-by-term V_k | 1.6e−14 |
 | seasonal volatility, K = 2: V_k against composite Simpson, for k from 0 to 25, Δ from 1 week to 4.3 years, and three start dates | 6.4e−12 relative |
 | N = 2 with seasonal volatility (amplitude 0.67): F = E^Q[S_T] by Euler Monte Carlo over 1.3 years, from late February | z 0.21 |
 | N = 2 with seasonal volatility, K = 1: recovery from 1,500 simulated weeks, 8 contracts, 17 parameters | converged; largest \|estimate − truth\|/se 1.56 |
@@ -254,4 +262,3 @@ sample ratio for the first contract on the second line of each pair:
 - **Options on futures** under the fitted model. The variance of ln F(T_opt, T)
   over the option's life uses V_k, so seasonal volatility enters Black's
   formula directly.
-- **Faster V_k:** precompute e^{iω_h t} per date, rather than per price.
