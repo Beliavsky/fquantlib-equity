@@ -25,6 +25,9 @@ module qf_futures_spread
         integer :: status
     end type bjerksund_spread_result
     public :: quadrature_futures_spread, quadrature_futures_spread_strip
+    ! Pricers on total standard deviations w1, w2 (vol times sqrt(expiry)) for
+    ! callers that compute them from a factor model (qf_commodity_options).
+    public :: kirk_price, quadrature_spread_value
     type, public :: quadrature_spread_result
         real(dp) :: price, quadrature_error, omitted_tail_bound
         integer :: evaluations, status

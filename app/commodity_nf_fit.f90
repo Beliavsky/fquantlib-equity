@@ -2,7 +2,7 @@
 ! filter to a futures panel from tools/futures_panel.py.
 !
 ! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] [--seasonal-vol K]
-!            [--start YYYY-MM-DD] [--forecast H]
+!            [--start YYYY-MM-DD] [--forecast H] [--options D]
 !            [--end YYYY-MM-DD] [--holdout j1,j2,...] [--starts S] [--states out.csv]
 !
 ! N = 1 to 4 factors. --seasonal monthly fits one value per delivery month
@@ -19,7 +19,12 @@
 ! relative to their year average. --forecast H prints, from the last date,
 ! the forecast H weeks ahead of each contract still trading then: median
 ! price exp(mean) and 90% interval exp(mean -+ 1.645 sd), with state and
-! process uncertainty (cnf_forecast). Prints the estimates with
+! process uncertainty (cnf_forecast). --options D prices, from the last date,
+! at-the-money options expiring D calendar days before each contract's last
+! trading day (Black with the model variance, qf_commodity_options) and
+! at-the-money calendar-spread calls of contract 2 against each later
+! contract (quoted futures prices, model variances and correlations), and prints the model implied volatility of a 3-month option by
+! the calendar month in which it starts. Prints the estimates with
 ! sandwich and Hessian standard errors, log-likelihood, AIC and BIC,
 ! half-lives, the seasonal by delivery month, and per tenor the model
 ! volatility of ln F, the measurement s.d. and the pricing errors.
@@ -27,6 +32,8 @@ program commodity_nf_fit
     use qf_equity, only: dp
     use qf_schwartz97, only: s97_panel, s97_read_panel
     use qf_commodity_nf
+    use qf_commodity_options
+    use qf_equity, only: qf_call
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
     implicit none
@@ -37,7 +44,7 @@ program commodity_nf_fit
     type(cnf_params), allocatable :: st(:)
     type(cnf_params) :: base
     type(cnf_result) :: res
-    integer :: nf, na, i, k, season, nharm, nstart, nvharm, nfc
+    integer :: nf, na, i, k, season, nharm, nstart, nvharm, nfc, nopt
     logical, allocatable :: use(:)
     logical :: ok, mo(12), sseas
     real(dp) :: kap(3, 3)
@@ -62,6 +69,7 @@ program commodity_nf_fit
     sseas = .false.
     nvharm = 0
     nfc = 0
+    nopt = -1
     do while (i <= na)
         call get_command_argument(i, arg)
         if (trim(arg) == '--stochastic-seasonal') then
@@ -85,6 +93,9 @@ program commodity_nf_fit
             call get_command_argument(i + 1, arg)
             read(arg, *) nvharm
             if (nvharm < 1 .or. nvharm > 3) error stop 'seasonal-vol harmonics must be 1 to 3'
+        case ('--options')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nopt
         case ('--forecast')
             call get_command_argument(i + 1, arg)
             read(arg, *) nfc
@@ -149,6 +160,7 @@ program commodity_nf_fit
     call cnf_fit(pn, st, use, res)
     call report(res)
     if (nfc > 0) call forecast(res%p, nfc)
+    if (nopt >= 0) call options(res%p, nopt)
     if (len_trim(states_path) > 0) call write_states(res%p, trim(states_path))
 
 contains
@@ -293,6 +305,59 @@ contains
             end if
         end do
     end subroutine forecast
+
+    subroutine options(p, lead)
+        type(cnf_params), intent(in) :: p
+        integer, intent(in) :: lead
+        real(dp) :: ll(pn%n), stt(cnf_max_states, pn%n), t, te, tf, f, df, r, vol, price, t0, ks
+        type(cno_spread_result) :: sr
+        integer :: jj, n, mo_
+        logical :: good
+        character(len=3), parameter :: mon(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', &
+            'Sep', 'Oct', 'Nov', 'Dec']
+
+        stt = 0
+        call cnf_filter(p, pn, use, ll, good, state=stt)
+        n = pn%n
+        t = pn%t(n)
+        r = pn%r(n)
+        if (r /= r) r = 0
+        write(output_unit, '(a,i0,3a)') 'at-the-money options expiring ', lead, &
+            ' days before each contract''s last trade, from ', pn%date(n), ' (futures price as strike):'
+        write(output_unit, '(a)') 'tenor   t_del   expiry(y)   futures   impl.vol(%)     call'
+        do jj = 1, pn%m
+            if (ieee_is_nan(pn%y(n, jj))) cycle
+            tf = t + pn%tau(n, jj)
+            te = tf - lead/365.0_dp
+            if (te <= t) cycle
+            f = exp(pn%y(n, jj))
+            df = exp(-r*(te - t))
+            vol = cno_implied_vol(p, t, te, tf, pn%tdel(n, jj))
+            price = cno_option(p, stt(:, n), t, te, tf, pn%tdel(n, jj), qf_call, f, df, fut=f)
+            write(output_unit, '(i5,f9.3,f11.3,f11.4,f12.2,f11.4)') jj, pn%tdel(n, jj), te - t, f, 100*vol, price
+        end do
+        if (pn%m >= 3 .and. .not. ieee_is_nan(pn%y(n, 2))) then
+            write(output_unit, '(a)') 'calendar-spread calls on F_2 - F_j at the current spread, expiring ' &
+                //'with contract 2''s options:'
+            write(output_unit, '(a)') '    j   t_del_2   t_del_j    strike      price       Kirk   correlation'
+            tf = t + pn%tau(n, 2)
+            te = tf - lead/365.0_dp
+            do jj = 3, pn%m
+                if (ieee_is_nan(pn%y(n, jj)) .or. te <= t) cycle
+                ks = exp(pn%y(n, 2)) - exp(pn%y(n, jj))
+                sr = cno_spread(p, stt(:, n), t, te, tf, pn%tdel(n, 2), t + pn%tau(n, jj), pn%tdel(n, jj), qf_call, &
+                    ks, exp(-r*(te - t)), 1.0_dp, 1.0_dp, fut1=exp(pn%y(n, 2)), fut2=exp(pn%y(n, jj)))
+                write(output_unit, '(i5,2f10.3,3f11.4,f12.4)') jj, pn%tdel(n, 2), pn%tdel(n, jj), ks, sr%price, &
+                    sr%kirk, sr%rho
+            end do
+        end if
+        write(output_unit, '(a)') 'model implied volatility (%) of a 3-month option on a contract maturing one ' &
+            //'month after expiry, by starting month:'
+        write(output_unit, '(12(1x,a6))') (mon(mo_), mo_ = 1, 12)
+        t0 = real(floor(t), dp) + 1
+        write(output_unit, '(12f7.2)') (100*cno_implied_vol(p, t0 + (mo_ - 0.5_dp)/12, t0 + (mo_ - 0.5_dp)/12 &
+            + 0.25_dp, t0 + (mo_ - 0.5_dp)/12 + 1/3.0_dp, t0 + (mo_ - 0.5_dp)/12 + 1/3.0_dp + 0.04_dp), mo_ = 1, 12)
+    end subroutine options
 
     subroutine write_states(p, out)
         type(cnf_params), intent(in) :: p

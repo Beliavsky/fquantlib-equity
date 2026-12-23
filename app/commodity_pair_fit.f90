@@ -3,7 +3,7 @@
 !
 ! usage: commodity_pair_fit panelA panelB separate|common NA NB
 !            [--seasonal-a] [--seasonal-b] [--start YYYY-MM-DD] [--end YYYY-MM-DD]
-!            [--holdout j1,j2,...] [--starts S]
+!            [--holdout j1,j2,...] [--starts S] [--options D] [--weight-b W]
 !
 ! separate: each commodity has a random walk and NA-1 (NB-1) OU factors, all
 ! correlated. common: one shared random walk (loading 1 on A, b on B, B level
@@ -13,12 +13,19 @@
 ! sample. Prints the estimates, log-likelihood, AIC and BIC, per tenor
 ! pricing errors, and for each pair of matched tenors (A's j-th, B's j-th)
 ! the model correlation of weekly log futures changes against the sample
-! correlation over weeks when neither contract rolled.
+! correlation over weeks when neither contract rolled. --options D prices,
+! from the last date, spread calls on W F_B - F_A for each pair of matched
+! tenors at the current spread, expiring D days before the earlier of the
+! two last trading days (exact quadrature and Kirk, qf_commodity_options);
+! W (default 1) converts units, e.g. 0.42 for heating oil in cents per
+! gallon against crude in dollars per barrel.
 program commodity_pair_fit
     use qf_equity, only: dp
     use qf_schwartz97, only: s97_panel, s97_read_panel
     use qf_commodity_nf, only: cnf_panel_months
     use qf_commodity_pair
+    use qf_commodity_options
+    use qf_equity, only: qf_call
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
     use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
     implicit none
@@ -28,7 +35,8 @@ program commodity_pair_fit
     type(cp_params), allocatable :: st(:)
     type(cp_params) :: base
     type(cp_result) :: res
-    integer :: spec, na_, nb_, na, i, k, nstart, j
+    integer :: spec, na_, nb_, na, i, k, nstart, j, nopt
+    real(dp) :: wb
     logical :: ok, season(2), mo(12, 2)
     logical, allocatable :: use(:)
     real(dp), parameter :: kscale(3) = [1.0_dp, 0.4_dp, 2.5_dp]
@@ -59,6 +67,8 @@ program commodity_pair_fit
     last = '9999-99-99'
     holdout = ''
     nstart = 1
+    nopt = -1
+    wb = 1
     i = 6
     do while (i <= na)
         call get_command_argument(i, arg)
@@ -77,6 +87,12 @@ program commodity_pair_fit
             call get_command_argument(i + 1, last)
         case ('--holdout')
             call get_command_argument(i + 1, holdout)
+        case ('--options')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nopt
+        case ('--weight-b')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) wb
         case ('--starts')
             call get_command_argument(i + 1, arg)
             read(arg, *) nstart
@@ -116,8 +132,45 @@ program commodity_pair_fit
         '), tenors A ', pa%m, ', B ', pb%m, ', held out ', count(.not. use)
     call cp_fit(pn, st, use, res)
     call report(res)
+    if (nopt >= 0) call options(res%p, nopt)
 
 contains
+
+    subroutine options(p, lead)
+        type(cp_params), intent(in) :: p
+        integer, intent(in) :: lead
+        real(dp) :: ll(pn%n), stt(cp_max_k, pn%n), t, r, ta, tb, te, fa, fb, ks
+        type(cno_spread_result) :: sr
+        integer :: jj, n
+        logical :: good
+
+        stt = 0
+        call cp_filter(p, pn, use, ll, good, state=stt)
+        n = pn%n
+        t = pn%t(n)
+        r = pn%r(n)
+        if (r /= r) r = 0
+        write(output_unit, '(a,f8.4,a,i0,3a)') 'spread calls on ', wb, ' F_B - F_A at the current spread, expiring ', &
+            lead, ' days before the earlier last trade, from ', pn%date(n), ':'
+        write(output_unit, '(a)') 'tenor   tau_A   tau_B      F_A     W F_B    strike     price      Kirk   ' &
+            //'sd_A    sd_B    corr'
+        do jj = 1, min(pa%m, pb%m)
+            if (ieee_is_nan(pn%y(n, jj)) .or. ieee_is_nan(pn%y(n, pa%m + jj))) cycle
+            ta = t + pn%tau(n, jj)
+            tb = t + pn%tau(n, pa%m + jj)
+            te = min(ta, tb) - lead/365.0_dp
+            if (te <= t) cycle
+            fa = exp(pn%y(n, jj))
+            fb = wb*exp(pn%y(n, pa%m + jj))
+            ks = fb - fa
+            sr = cpo_spread(p, stt(:, n), t, te, 2, tb, pn%tdel(n, pa%m + jj), 1, ta, pn%tdel(n, jj), qf_call, ks, &
+                exp(-r*(te - t)), wb, 1.0_dp, fut1=fb/wb, fut2=fa)
+            write(output_unit, '(i5,2f8.3,6f10.4,3f8.4)') jj, ta - t, tb - t, fa, fb, ks, sr%price, sr%kirk, &
+                sr%sd2, sr%sd1, sr%rho
+        end do
+        write(output_unit, '(a)') '(quoted futures prices; model variances and correlation)'
+    end subroutine options
+
 
     subroutine parse_holdout(s0, use)
         character(len=*), intent(in) :: s0

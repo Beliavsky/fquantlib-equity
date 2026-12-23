@@ -156,6 +156,5 @@ pre-2016 contracts were wrongly dropped as expired.
 
 - A stochastic seasonal for the HO side, as in `qf_commodity_nf`.
 - Separate 3 + 3 for Brent–WTI, to compare with common 3 + 3.
-- Spread options on the joint factor model. The model gives the covariance
-  of the two log futures at any pair of maturities (`cp_return_cov`), which
-  is what Kirk-type spread pricing needs.
+- Spread options on the joint factor model are in
+  [COMMODITY_OPTIONS](COMMODITY_OPTIONS.md).
