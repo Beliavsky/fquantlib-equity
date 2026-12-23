@@ -38,6 +38,24 @@ transition over the gap between dates is exact.
 
   The variance term does not depend on the delivery month, because
   cos² + sin² = 1. The factor adds two parameters.
+- **Seasonal volatility** (`--seasonal-vol K`, K = 1 to 3): the variance of
+  every price factor varies with calendar time, following Back, Prokopczuk
+  and Rudolf (2013), who put the seasonal in calendar time:
+
+      σ_i² v(t),   v(t) = 1 + Σ_h a_h cos 2πht + b_h sin 2πht
+
+  - σ_i is the year-average volatility, and v > 0 is checked on a daily grid.
+  - B_k(·) becomes V_k(t0, t1) = ∫ e^{−k(t1−u)} v(u) du, which is closed
+    form:
+
+        V_k(t0, t1) = B_k(t1 − t0) + Σ_h [a_h Re + b_h Im] of (e^{iω_h t1} − e^{−k(t1−t0)} e^{iω_h t0})/(k + iω_h)
+
+  - The transition covariance uses V over [t, t+Δ], and the convexity term
+    of ln F uses V over [t, t+τ]. Futures therefore depend on the date as
+    well as on τ.
+  - The report compares the model's volatility by calendar month with the
+    sample volatility of weekly log changes of the first contract (weeks
+    without a roll). Both are shown relative to the year average.
 - **Holdout** (`--holdout j,...`): those tenors stay out of the likelihood
   and are priced at the filtered state, Schwartz's out-of-sample test.
 - **Output.**
@@ -165,6 +183,55 @@ single-letter roots such as corn (C_H26) are handled.
 - **Run time:** 1.7 minutes for N = 2, 1.8 minutes with the stochastic
   seasonal, and 9.4 minutes for N = 3.
 
+### Seasonal volatility
+
+Each fit adds `--seasonal-vol` to the best model above. "Gain" is the
+log-likelihood gain over that model.
+
+| commodity | base model | gain | parameters | BIC change |
+|---|---|---|---|---|
+| corn | N = 2, monthly + stochastic seasonal | +95.3 | +4 (K = 2) | −152 |
+| NG | N = 2, monthly + stochastic seasonal | +27.7 | +4 (K = 2) | −15 |
+| CL, 1983–2026 | N = 2 | +47.2 | +2 (K = 1) | −75 |
+
+Model volatility by calendar month, relative to the year average, with the
+sample ratio for the first contract on the second line of each pair:
+
+|  | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| corn, model | 0.76 | 0.79 | 0.89 | 1.04 | 1.18 | 1.26 | 1.24 | 1.15 | 1.01 | 0.89 | 0.82 | 0.78 |
+| corn, F1 data | 0.90 | 0.73 | 0.96 | 0.89 | 0.92 | 1.46 | 1.41 | 0.96 | 0.95 | 1.00 | 0.75 | 0.76 |
+| NG, model | 1.17 | 1.06 | 0.95 | 0.90 | 0.94 | 0.98 | 0.96 | 0.89 | 0.87 | 0.95 | 1.09 | 1.18 |
+| NG, F1 data | 1.28 | 1.00 | 0.84 | 0.78 | 0.80 | 0.86 | 0.99 | 1.04 | 0.90 | 0.92 | 1.09 | 1.33 |
+| CL, model | 1.01 | 1.00 | 0.99 | 0.98 | 0.98 | 0.98 | 0.99 | 1.00 | 1.01 | 1.02 | 1.02 | 1.02 |
+
+- **Corn.** The seasonal volatility is large and clearly significant
+  (vcos1 −0.50, t ≈ 9). Volatility in June and July is 1.6 times that in
+  December and January: summer weather decides the crop. The other
+  parameters barely move.
+- **NG.** The peak is in December and January, 1.35 times the September
+  trough, and the second harmonic gives a small summer bump (the cooling
+  season, the hurricane season).
+  - The gain is smaller, because the stochastic seasonal already absorbs
+    much of the winter variation.
+  - Pricing errors are unchanged, at 1–2.5%.
+- **CL.** Its ±4% is statistically significant but economically nil, as a
+  control commodity should be. The data's March–April bump comes from one
+  year, 2020.
+- **Why the gains are small.** The likelihood is dominated by the
+  cross-section of 8 to 12 prices a week. The seasonal-volatility parameters
+  are identified only by the weekly variance.
+- **Why it matters anyway.** For option pricing the effect is first order. A
+  six-month corn option expiring at the end of August has 1.7 times the
+  variance of one expiring at the end of February: the mean of v over the
+  option's life is 1.26 against 0.74, about 30% more volatility.
+- **Run time:**
+  - corn: 5.3 minutes, against 1.2 without seasonal volatility;
+  - NG: 12.6 minutes, against 1.8;
+  - CL: 2.2 minutes.
+
+  The complex exponentials in V_k, evaluated for every price, are the cost.
+
 ## Verification
 
 `test/test_commodity_nf.f90`:
@@ -177,7 +244,14 @@ single-letter roots such as corn (C_H26) are handled.
 | N = 3 with a monthly seasonal: recovery from 1,500 simulated weeks, 8 tenors, 31 parameters | converged; largest \|estimate − truth\|/se 1.47 |
 | one factor plus the stochastic seasonal: F = E^Q[S_T] by Euler Monte Carlo | z 0.54 |
 | N = 2 with monthly and stochastic seasonals: recovery from 1,500 simulated weeks, 12 monthly contracts, 32 parameters | converged; largest \|estimate − truth\|/se 1.59 |
+| seasonal volatility, K = 2: V_k against composite Simpson, for k from 0 to 25, Δ from 1 week to 4.3 years, and three start dates | 6.4e−12 relative |
+| N = 2 with seasonal volatility (amplitude 0.67): F = E^Q[S_T] by Euler Monte Carlo over 1.3 years, from late February | z 0.21 |
+| N = 2 with seasonal volatility, K = 1: recovery from 1,500 simulated weeks, 8 contracts, 17 parameters | converged; largest \|estimate − truth\|/se 1.56 |
 
 ## Next
 
 - **Two-commodity fits** are in [COMMODITY_PAIR](COMMODITY_PAIR.md).
+- **Options on futures** under the fitted model. The variance of ln F(T_opt, T)
+  over the option's life uses V_k, so seasonal volatility enters Black's
+  formula directly.
+- **Faster V_k:** precompute e^{iω_h t} per date, rather than per price.

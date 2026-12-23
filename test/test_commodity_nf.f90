@@ -12,6 +12,9 @@ program test_commodity_nf
     call check_recovery()
     call check_seasonal_factor_mc()
     call check_seasonal_factor_recovery()
+    call check_vint()
+    call check_seasonal_vol_mc()
+    call check_seasonal_vol_recovery()
     if (.not. pass) then
         print '(a)', 'test_commodity_nf: FAILED'
         error stop 1
@@ -370,6 +373,153 @@ contains
         print '(a,f6.2)', '    largest |estimate - truth|/se over all parameters', zmax
         call expect(zmax < 4 .and. res%converged, 'stochastic seasonal recovery')
     end subroutine check_seasonal_factor_recovery
+
+    ! V_k(t0, t1) = int e^{-k (t1 - u)} v(u) du against composite Simpson
+    subroutine check_vint()
+        type(cnf_params) :: c
+        integer, parameter :: ns = 20000
+        real(dp) :: ks(4), t0s(3), dts(3), h, q, u, worst, err
+        integer :: a, b, d, i
+
+        c = cnf_init(1, 1, cnf_season_none, 0)
+        c%nvharm = 2
+        c%vseas(1:4) = [0.4_dp, -0.3_dp, 0.1_dp, 0.15_dp]
+        ks = [0.0_dp, 0.5_dp, 3.0_dp, 25.0_dp]
+        t0s = [2000.0_dp, 2013.37_dp, 1999.91_dp]
+        dts = [1.0_dp/52, 0.7_dp, 4.3_dp]
+        worst = 0
+        do a = 1, 4
+            do b = 1, 3
+                do d = 1, 3
+                    h = dts(d)/ns
+                    q = 0
+                    do i = 0, ns
+                        u = t0s(b) + i*h
+                        q = q + merge(1, merge(4, 2, mod(i, 2) == 1), i == 0 .or. i == ns) &
+                            *exp(-ks(a)*(t0s(b) + dts(d) - u))*cnf_vol_factor(c, u)**2
+                    end do
+                    q = q*h/3
+                    err = abs(cnf_vint(c, ks(a), t0s(b), t0s(b) + dts(d)) - q)/max(q, 1.0e-12_dp)
+                    worst = max(worst, err)
+                end do
+            end do
+        end do
+        print '(a,es10.2)', 'seasonal volatility V_k against Simpson, largest relative error', worst
+        call expect(worst < 1.0e-9_dp, 'seasonal volatility integral')
+    end subroutine check_vint
+
+    ! two factors with seasonal volatility: F = E^Q[S_T] by Euler Monte Carlo,
+    ! starting in late winter so the path crosses the high- and low-variance seasons
+    subroutine check_seasonal_vol_mc()
+        type(cnf_params) :: c
+        integer, parameter :: npath = 100000, nstep = 400
+        real(dp), parameter :: tmat = 1.3_dp, t0 = 2010.15_dp
+        real(dp) :: dt, x(2), x0(2), s, s2, mean, se, f, zs, g, e1, e2, rho
+        integer :: i, j
+
+        call seed(5)
+        c = cnf_init(2, 1, cnf_season_none, 0)
+        c%mu = 0.02_dp
+        c%lambda(1:2) = [0.03_dp, -0.06_dp]
+        c%sigma(1:2) = [0.25_dp, 0.6_dp]
+        c%kappa(2) = 1.5_dp
+        rho = 0.3_dp
+        c%corr(1, 2) = rho
+        c%corr(2, 1) = rho
+        c%nvharm = 1
+        c%vseas(1:2) = [0.6_dp, 0.3_dp]
+        x0 = [log(4.0_dp), 0.1_dp]
+        dt = tmat/nstep
+        s = 0
+        s2 = 0
+        do i = 1, npath
+            x = x0
+            do j = 1, nstep
+                g = cnf_vol_factor(c, t0 + (j - 0.5_dp)*dt)
+                e1 = normal()
+                e2 = rho*e1 + sqrt(1 - rho**2)*normal()
+                x(1) = x(1) + (c%mu - c%lambda(1))*dt + g*c%sigma(1)*sqrt(dt)*e1
+                x(2) = x(2) + (-c%kappa(2)*x(2) - c%lambda(2))*dt + g*c%sigma(2)*sqrt(dt)*e2
+            end do
+            f = exp(sum(x))
+            s = s + f
+            s2 = s2 + f*f
+        end do
+        mean = s/npath
+        se = sqrt((s2/npath - mean**2)/npath)
+        f = exp(cnf_log_futures(c, x0, tmat, t0 + tmat, t0))
+        zs = (mean - f)/se
+        print '(a,2f10.6,a,f7.2)', 'seasonal volatility E^Q[S_T], F:', mean, f, '  z', zs
+        call expect(abs(zs) < 4, 'seasonal volatility futures by Monte Carlo')
+    end subroutine check_seasonal_vol_mc
+
+    ! two factors with one seasonal-volatility harmonic: 8 contracts, 1500 weeks
+    subroutine check_seasonal_vol_recovery()
+        type(cnf_params) :: truth, st(1)
+        type(s97_panel) :: pn
+        type(cnf_result) :: res
+        integer, parameter :: n = 1500, m = 8
+        real(dp) :: c(2), t(2, 2), q(2, 2), x(2), l11, l21, l22, e1, e2, zmax, zk
+        real(dp), allocatable :: tv(:)
+        integer :: i, j, k
+        logical :: use(m)
+
+        call seed(6)
+        truth = cnf_init(2, m, cnf_season_none, 0)
+        truth%mu = 0.01_dp
+        truth%lambda(1:2) = [0.02_dp, -0.08_dp]
+        truth%sigma(1:2) = [0.2_dp, 0.45_dp]
+        truth%kappa(2) = 1.4_dp
+        truth%corr(1, 2) = -0.2_dp
+        truth%corr(2, 1) = -0.2_dp
+        truth%nvharm = 1
+        truth%vseas(1:2) = [0.45_dp, 0.25_dp]
+        truth%me = 0.004_dp + 0.001_dp*[(modulo(j, 3), j = 1, m)]
+        tv = cnf_vector(truth)
+        pn%n = n
+        pn%m = m
+        allocate(pn%date(n), pn%t(n), pn%r(n), pn%tau(n, m), pn%tdel(n, m), pn%y(n, m))
+        pn%date = '2000-01-01'
+        pn%r = 0.03_dp
+        x = [log(3.0_dp), 0.0_dp]
+        do i = 1, n
+            pn%t(i) = 2000 + (i - 1)/52.0_dp
+            if (i > 1) then
+                call cnf_transition(truth, 1.0_dp/52, c, t, q, pn%t(i - 1))
+                l11 = sqrt(q(1, 1))
+                l21 = q(2, 1)/l11
+                l22 = sqrt(q(2, 2) - l21**2)
+                e1 = normal()
+                e2 = normal()
+                x = c + matmul(t, x) + [l11*e1, l21*e1 + l22*e2]
+            end if
+            do j = 1, m
+                pn%tau(i, j) = (2*j - 0.5_dp)/12 - modulo(pn%t(i), 1.0_dp/12)
+                pn%tdel(i, j) = pn%t(i) + pn%tau(i, j) + 0.03_dp
+                pn%y(i, j) = cnf_log_futures(truth, x, pn%tau(i, j), pn%tdel(i, j), pn%t(i)) + truth%me(j)*normal()
+            end do
+        end do
+        st(1) = truth
+        st(1)%lambda = 0
+        st(1)%sigma(1:2) = 0.3_dp
+        st(1)%kappa(2) = 0.8_dp
+        st(1)%corr(1, 2) = 0
+        st(1)%corr(2, 1) = 0
+        st(1)%vseas = 0
+        st(1)%me = 0.01_dp
+        use = .true.
+        call cnf_fit(pn, st, use, res)
+        zmax = 0
+        print '(a,i0,a,l1)', 'two factors + seasonal volatility, recovery: iterations ', res%iterations, &
+            ', converged ', res%converged
+        do k = 1, size(res%value)
+            zk = (res%value(k) - tv(k))/res%se(k)
+            zmax = max(zmax, abs(zk))
+            if (k <= 10) print '(4x,a8,3f11.5,f7.2)', res%names(k), tv(k), res%value(k), res%se(k), zk
+        end do
+        print '(a,f6.2)', '    largest |estimate - truth|/se over all parameters', zmax
+        call expect(zmax < 4 .and. res%converged, 'seasonal volatility recovery')
+    end subroutine check_seasonal_vol_recovery
 
     subroutine chol4(a, l)
         real(dp), intent(in) :: a(4, 4)

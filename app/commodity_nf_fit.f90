@@ -1,7 +1,8 @@
 ! Fit the N-factor Gaussian commodity model (qf_commodity_nf) by Kalman
 ! filter to a futures panel from tools/futures_panel.py.
 !
-! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] [--start YYYY-MM-DD]
+! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] [--seasonal-vol K]
+!            [--start YYYY-MM-DD]
 !            [--end YYYY-MM-DD] [--holdout j1,j2,...] [--starts S] [--states out.csv]
 !
 ! N = 1 to 4 factors. --seasonal monthly fits one value per delivery month
@@ -10,7 +11,12 @@
 ! columns (1-based) left out of the likelihood and priced out of sample at
 ! the filtered state. --starts (default 2) sets how many starting points
 ! (different mean-reversion speeds) are tried. --stochastic-seasonal adds
-! two states that move the annual cycle's amplitude and phase. Prints the estimates with
+! two states that move the annual cycle's amplitude and phase. --seasonal-vol K
+! (1 to 3) makes the variance of the price factors vary with calendar time,
+! sigma_i^2 (1 + sum_h a_h cos 2 pi h t + b_h sin 2 pi h t); the report then
+! compares the model volatility by calendar month with the sample volatility
+! of weekly log changes of the first contract (weeks without a roll), both
+! relative to their year average. Prints the estimates with
 ! sandwich and Hessian standard errors, log-likelihood, AIC and BIC,
 ! half-lives, the seasonal by delivery month, and per tenor the model
 ! volatility of ln F, the measurement s.d. and the pricing errors.
@@ -28,7 +34,7 @@ program commodity_nf_fit
     type(cnf_params), allocatable :: st(:)
     type(cnf_params) :: base
     type(cnf_result) :: res
-    integer :: nf, na, i, k, season, nharm, nstart
+    integer :: nf, na, i, k, season, nharm, nstart, nvharm
     logical, allocatable :: use(:)
     logical :: ok, mo(12), sseas
     real(dp) :: kap(3, 3)
@@ -51,6 +57,7 @@ program commodity_nf_fit
     nstart = 2
     i = 3
     sseas = .false.
+    nvharm = 0
     do while (i <= na)
         call get_command_argument(i, arg)
         if (trim(arg) == '--stochastic-seasonal') then
@@ -70,6 +77,10 @@ program commodity_nf_fit
         case ('--starts')
             call get_command_argument(i + 1, arg)
             read(arg, *) nstart
+        case ('--seasonal-vol')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nvharm
+            if (nvharm < 1 .or. nvharm > 3) error stop 'seasonal-vol harmonics must be 1 to 3'
         case ('--states')
             call get_command_argument(i + 1, states_path)
         case default
@@ -110,6 +121,8 @@ program commodity_nf_fit
     base%sseas = sseas
     base%kappa_s = 0.5_dp
     base%sigma_s = 0.05_dp
+    base%nvharm = nvharm
+    base%vseas = 0
 
     ! starting mean-reversion speeds: rows = start, columns = kappa_2..kappa_4
     kap(1, :) = [1.0_dp, 6.0_dp, 30.0_dp]
@@ -122,7 +135,8 @@ program commodity_nf_fit
     end do
 
     write(output_unit, '(3a)') 'panel ', trim(path)
-    write(output_unit, '(a,i0,3a,l1)') 'factors ', nf, ', seasonal ', trim(seasonal), ', stochastic seasonal ', sseas
+    write(output_unit, '(a,i0,3a,l1,a,i0)') 'factors ', nf, ', seasonal ', trim(seasonal), ', stochastic seasonal ', &
+        sseas, ', seasonal-volatility harmonics ', nvharm
     write(output_unit, '(a,i0,5a)') 'dates ', pn%n, ' (', pn%date(1), ' to ', pn%date(pn%n), ')'
     write(output_unit, '(a,i0,a,i0,a)') 'tenors ', pn%m, ', held out ', count(.not. use), ''
     call cnf_fit(pn, st, use, res)
@@ -181,7 +195,9 @@ contains
             write(output_unit, '(12(1x,a7))') (mon(jj), jj = 1, 12)
             write(output_unit, '(12f8.2)') (100*(exp(sv(jj)) - 1), jj = 1, 12)
         end if
+        if (res%p%nvharm > 0) call vol_by_month(res%p)
         call cnf_filter(res%p, pn, use, ll, good, perr=pe, innov=inn)
+        write(output_unit, '(a)') 'vol(lnF) is the year average'
         write(output_unit, '(a)') 'tenor  mean_tau  vol(lnF)%   me(%)   error mean(%)  rmse(%)  one-step rmse(%)'
         do jj = 1, pn%m
             cnt = count(.not. ieee_is_nan(pe(2:, jj)))
@@ -205,6 +221,42 @@ contains
             end if
         end do
     end subroutine report
+
+    ! model volatility factor sqrt(v) at mid-month against the sample
+    ! volatility of weekly changes of the first contract in that month (weeks
+    ! without a roll, annualized by the actual gap), relative to the whole sample
+    subroutine vol_by_month(p)
+        type(cnf_params), intent(in) :: p
+        real(dp) :: ss(12), sall, r, dt, m(12), rel(12)
+        integer :: nn(12), nall, ii, mo_
+        character(len=3), parameter :: mon(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', &
+            'Sep', 'Oct', 'Nov', 'Dec']
+
+        ss = 0
+        nn = 0
+        sall = 0
+        nall = 0
+        do ii = 2, pn%n
+            if (ieee_is_nan(pn%y(ii, 1)) .or. ieee_is_nan(pn%y(ii - 1, 1))) cycle
+            if (abs(pn%tdel(ii, 1) - pn%tdel(ii - 1, 1)) > 1.0e-6_dp) cycle
+            dt = pn%t(ii) - pn%t(ii - 1)
+            r = (pn%y(ii, 1) - pn%y(ii - 1, 1))**2/dt
+            mo_ = min(12, int(modulo(0.5_dp*(pn%t(ii) + pn%t(ii - 1)), 1.0_dp)*12) + 1)
+            ss(mo_) = ss(mo_) + r
+            nn(mo_) = nn(mo_) + 1
+            sall = sall + r
+            nall = nall + 1
+        end do
+        do ii = 1, 12
+            m(ii) = cnf_vol_factor(p, (ii - 0.5_dp)/12)
+            rel(ii) = 0
+            if (nn(ii) > 0 .and. sall > 0) rel(ii) = sqrt((ss(ii)/nn(ii))/(sall/nall))
+        end do
+        write(output_unit, '(a)') 'volatility by calendar month relative to the year average:'
+        write(output_unit, '(a8,12(1x,a6))') '', (mon(ii), ii = 1, 12)
+        write(output_unit, '(a8,12f7.3)') 'model', m
+        write(output_unit, '(a8,12f7.3)') 'F1 data', rel
+    end subroutine vol_by_month
 
     subroutine write_states(p, out)
         type(cnf_params), intent(in) :: p

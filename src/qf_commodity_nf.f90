@@ -27,6 +27,17 @@
 !   ln F gains e^{-kappa_s tau} (y_c cos 2 pi t_del + y_s sin 2 pi t_del)
 !              + 1/2 sigma_s^2 B_{2 kappa_s}(tau),
 ! so the amplitude and phase of the annual cycle move around s(t_del).
+! Seasonal volatility (nvharm = K > 0): the instantaneous variance of every
+! price factor x_i is sigma_i^2 v(u), u calendar time in years, with
+!   v(u) = 1 + sum_h a_h cos 2 pi h u + b_h sin 2 pi h u   (h = 1..K),
+! so sigma_i is the year-average volatility (Back, Prokopczuk and Rudolf
+! 2013 put the seasonal in calendar time). B_k(.) becomes
+!   V_k(t0, t1) = int_t0^t1 e^{-k (t1 - u)} v(u) du
+!               = B_k(t1 - t0) + sum_h Re/Im of (e^{i w_h t1} - e^{-k (t1-t0)} e^{i w_h t0}) / (k + i w_h)
+! (w_h = 2 pi h; a_h takes the real part, b_h the imaginary), in the
+! transition covariance (V over [t, t + dt]) and the convexity of ln F at
+! time t (V over [t, t + tau]), which then depends on t. v > 0 is checked on
+! a grid of the year.
 ! Measurement: ln F per contract plus N(0, me_j^2), one me per tenor.
 ! Tenors can be held out: they do not enter the likelihood (their me stays
 ! at its start value) but their pricing errors at the filtered state are
@@ -51,6 +62,8 @@ module qf_commodity_nf
         logical :: months(12) = .true.          ! delivery months present (monthly seasonal)
         logical :: sseas = .false.              ! stochastic seasonal (y_c, y_s)
         real(dp) :: kappa_s = 1, sigma_s = 0.05_dp
+        integer :: nvharm = 0                   ! seasonal volatility harmonics (0 to 3)
+        real(dp) :: vseas(6) = 0                ! a_1, b_1, a_2, b_2, ...
         real(dp) :: mu = 0
         real(dp) :: lambda(cnf_max_factors) = 0, sigma(cnf_max_factors) = 0.3_dp, kappa(cnf_max_factors) = 0
         real(dp) :: corr(cnf_max_factors, cnf_max_factors) = 0
@@ -70,7 +83,7 @@ module qf_commodity_nf
 
     public :: cnf_init, cnf_size, cnf_names, cnf_vector, cnf_from_vector, cnf_seasonal, cnf_month_values
     public :: cnf_measurement, cnf_transition, cnf_log_futures, cnf_filter, cnf_loglik, cnf_fit
-    public :: cnf_panel_months, cnf_states
+    public :: cnf_panel_months, cnf_states, cnf_vol_factor, cnf_vint
 
 contains
 
@@ -133,11 +146,12 @@ contains
         end select
     end function nseas
 
-    ! mu, lambda(1:n), sigma(1:n), kappa(2:n), rho_ij (i < j), seasonal, me
+    ! mu, lambda(1:n), sigma(1:n), kappa(2:n), rho_ij (i < j), [kappa_s, sigma_s],
+    ! [vcos_h, vsin_h], seasonal, me
     pure integer function cnf_size(p) result(k)
         type(cnf_params), intent(in) :: p
 
-        k = 1 + 2*p%n + (p%n - 1) + p%n*(p%n - 1)/2 + merge(2, 0, p%sseas) + nseas(p) + size(p%me)
+        k = 1 + 2*p%n + (p%n - 1) + p%n*(p%n - 1)/2 + merge(2, 0, p%sseas) + 2*p%nvharm + nseas(p) + size(p%me)
     end function cnf_size
 
     pure function cnf_names(p) result(nm)
@@ -169,6 +183,11 @@ contains
             nm(k + 2) = 'sigma_s'
             k = k + 2
         end if
+        do i = 1, p%nvharm
+            write(nm(k + 2*i - 1), '(a,i0)') 'vcos', i
+            write(nm(k + 2*i), '(a,i0)') 'vsin', i
+        end do
+        k = k + 2*p%nvharm
         if (p%season == cnf_season_monthly) then
             c = 0
             do i = 1, 12
@@ -200,6 +219,7 @@ contains
             end do
         end do
         if (p%sseas) v = [v, p%kappa_s, p%sigma_s]
+        v = [v, p%vseas(1:2*p%nvharm)]
         if (p%season == cnf_season_monthly) then
             v = [v, pack(p%seas, p%months .and. last_free_mask(p%months))]
         else if (p%season == cnf_season_harmonic) then
@@ -247,6 +267,9 @@ contains
             p%sigma_s = v(k + 2)
             k = k + 2
         end if
+        p%vseas = 0
+        p%vseas(1:2*p%nvharm) = v(k + 1:k + 2*p%nvharm)
+        k = k + 2*p%nvharm
         ns = nseas(p)
         p%seas = 0
         if (p%season == cnf_season_monthly) then
@@ -363,7 +386,55 @@ contains
                 .and. p%kappa(i) < 500
         end do
         if (p%sseas) valid = valid .and. p%kappa_s >= cnf_kappa_floor .and. p%kappa_s < 500 .and. p%sigma_s > 0
+        if (p%nvharm > 0) then
+            valid = valid .and. p%nvharm <= 3
+            do i = 0, 364
+                valid = valid .and. vmult(p, i/365.0_dp) > 0.01_dp
+            end do
+        end if
     end function valid
+
+    ! seasonal variance multiplier v(u)
+    pure real(dp) function vmult(p, u) result(v)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: u
+        integer :: h
+        real(dp) :: f
+
+        v = 1
+        f = modulo(u, 1.0_dp)
+        do h = 1, p%nvharm
+            v = v + p%vseas(2*h - 1)*cos(twopi*h*f) + p%vseas(2*h)*sin(twopi*h*f)
+        end do
+    end function vmult
+
+    ! volatility relative to its year average, sqrt(v(u)), at calendar time u
+    pure elemental real(dp) function cnf_vol_factor(p, u) result(r)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: u
+
+        r = sqrt(max(vmult(p, u), 0.0_dp))
+    end function cnf_vol_factor
+
+    ! V_k(t0, t1) = int_t0^t1 e^{-k (t1 - u)} v(u) du (B_k(t1 - t0) without seasonal volatility)
+    pure real(dp) function cnf_vint(p, k, t0, t1) result(r)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: k, t0, t1
+        complex(dp) :: c
+        real(dp) :: f0, f1, e
+        integer :: h
+
+        r = s97_b(k, t1 - t0)
+        if (p%nvharm == 0) return
+        f0 = modulo(t0, 1.0_dp)
+        f1 = f0 + (t1 - t0)
+        e = exp(-k*(t1 - t0))
+        do h = 1, p%nvharm
+            c = (exp(cmplx(0.0_dp, twopi*h*f1, dp)) - e*exp(cmplx(0.0_dp, twopi*h*f0, dp))) &
+                /cmplx(k, twopi*h, dp)
+            r = r + p%vseas(2*h - 1)*real(c, dp) + p%vseas(2*h)*aimag(c)
+        end do
+    end function cnf_vint
 
     pure integer function nstates(p)
         type(cnf_params), intent(in) :: p
@@ -408,20 +479,24 @@ contains
 
     ! ln F = d + dot(z, x); with the stochastic seasonal the last two states
     ! (y_c, y_s) load cos 2 pi t_del and sin 2 pi t_del, damped by e^{-kappa_s tau}.
-    pure subroutine cnf_measurement(p, tau, tdel, d, z)
+    ! t (default 0) is the current time, needed with seasonal volatility.
+    pure subroutine cnf_measurement(p, tau, tdel, d, z, t)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: tau, tdel
         real(dp), intent(out) :: d, z(:)
-        real(dp) :: e
+        real(dp), intent(in), optional :: t
+        real(dp) :: e, t0
         integer :: i, j, n
 
+        t0 = 0
+        if (present(t)) t0 = t
         n = p%n
         d = p%mu*tau + cnf_seasonal(p, tdel)
         do i = 1, n
             z(i) = exp(-p%kappa(i)*tau)
             d = d - p%lambda(i)*s97_b(p%kappa(i), tau)
             do j = 1, n
-                d = d + 0.5_dp*p%sigma(i)*p%sigma(j)*p%corr(i, j)*s97_b(p%kappa(i) + p%kappa(j), tau)
+                d = d + 0.5_dp*p%sigma(i)*p%sigma(j)*p%corr(i, j)*cnf_vint(p, p%kappa(i) + p%kappa(j), t0, t0 + tau)
             end do
         end do
         if (p%sseas) then
@@ -433,23 +508,29 @@ contains
         end if
     end subroutine cnf_measurement
 
-    pure real(dp) function cnf_log_futures(p, x, tau, tdel) result(lf)
+    pure real(dp) function cnf_log_futures(p, x, tau, tdel, t) result(lf)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: x(:), tau, tdel
+        real(dp), intent(in), optional :: t
         real(dp) :: d, z(cnf_max_states)
         integer :: ns
 
         ns = nstates(p)
-        call cnf_measurement(p, tau, tdel, d, z(1:ns))
+        call cnf_measurement(p, tau, tdel, d, z(1:ns), t)
         lf = d + dot_product(z(1:ns), x(1:ns))
     end function cnf_log_futures
 
-    pure subroutine cnf_transition(p, dt, c, t, q)
+    ! t0 (default 0) is the start of the step, needed with seasonal volatility.
+    pure subroutine cnf_transition(p, dt, c, t, q, t0)
         type(cnf_params), intent(in) :: p
         real(dp), intent(in) :: dt
         real(dp), intent(out) :: c(:), t(:, :), q(:, :)
+        real(dp), intent(in), optional :: t0
+        real(dp) :: s0
         integer :: i, j, n
 
+        s0 = 0
+        if (present(t0)) s0 = t0
         n = p%n
         c = 0
         c(1) = p%mu*dt
@@ -458,7 +539,7 @@ contains
         do i = 1, n
             t(i, i) = exp(-p%kappa(i)*dt)
             do j = 1, n
-                q(i, j) = p%sigma(i)*p%sigma(j)*p%corr(i, j)*s97_b(p%kappa(i) + p%kappa(j), dt)
+                q(i, j) = p%sigma(i)*p%sigma(j)*p%corr(i, j)*cnf_vint(p, p%kappa(i) + p%kappa(j), s0, s0 + dt)
             end do
         end do
         if (p%sseas) then
@@ -507,7 +588,8 @@ contains
         end do
         do i = 1, panel%n
             if (i > 1) then
-                call cnf_transition(p, panel%t(i) - panel%t(i - 1), c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns))
+                call cnf_transition(p, panel%t(i) - panel%t(i - 1), c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns), &
+                    panel%t(i - 1))
                 call kalman_predict(a(1:ns), pp(1:ns, 1:ns), c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns))
             end if
             do j = 1, panel%m
@@ -516,7 +598,7 @@ contains
                     d(j) = 0
                     z(j, 1:ns) = 0
                 else
-                    call cnf_measurement(p, panel%tau(i, j), panel%tdel(i, j), d(j), z(j, 1:ns))
+                    call cnf_measurement(p, panel%tau(i, j), panel%tdel(i, j), d(j), z(j, 1:ns), panel%t(i))
                 end if
                 if (.not. use(j)) y(j) = nan()
             end do

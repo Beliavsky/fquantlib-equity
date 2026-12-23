@@ -91,6 +91,10 @@ Each entry is followed by the modules and guides that use it.
 - G. Cortazar and E. S. Schwartz (2003), Implementing a stochastic model for
   oil futures prices, *Energy Economics* 25(3), 215–238. The three-factor
   case of `qf_commodity_nf` (unverified: page range).
+- J. Back, M. Prokopczuk and M. Rudolf (2013), Seasonality and the valuation
+  of commodity options, *Journal of Banking & Finance* 37(2). Seasonal
+  volatility in `qf_commodity_nf` ([COMMODITY_NFACTOR](COMMODITY_NFACTOR.md))
+  (unverified: volume, issue and pages).
 - R. Paschke and M. Prokopczuk (2009), Integrating multiple commodities in a
   model of stochastic price dynamics, *Journal of Energy Markets* 2(3).
   `qf_commodity_pair` ([COMMODITY_PAIR](COMMODITY_PAIR.md)) (unverified:
