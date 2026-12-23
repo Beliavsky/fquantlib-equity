@@ -143,6 +143,17 @@ SPY, VIX and VXX chains (every expiration within 450 days, all columns,
 including bid and ask) and the index levels to `c:\data\yahoo_options\YYYYMMDD\`.
 Run it on weekday evenings after 16:45 New York time, when the bids and asks are live.
 
+The script also saves the last five daily bars of ES futures and the last
+five settlements of VIX futures:
+- `es_futures.csv`: the quarterly ES contracts and ES=F, from Yahoo.
+- `vx_futures.csv`: the monthly and weekly VX contracts, from Cboe's files
+  for each contract.
+
+Cboe posts the day's VX settlement late in the evening. If the session date
+is missing from `vx_futures.csv`, run the script again later with
+`--futures-only`. That run refreshes only the futures files. It writes its
+log to `info_futures.txt`, so `info.txt` is left as it was.
+
 ### Rebuilding the inputs from the chains
 
 Both scripts read the chains with the defaults used here: trades after
