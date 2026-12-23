@@ -1,0 +1,246 @@
+# Level-dependent volatility of commodity futures
+
+[Back to features](FEATURES.md)
+
+Does the volatility of a commodity futures return depend on how far the price
+has moved from its long-run level? The hypothesis is that variance is roughly
+quadratic in the price relative to its trailing multi-year average: both very
+low prices (distress, production cuts) and very high prices (low stocks,
+stock-outs) bring more volatility than normal prices do. The theory of
+storage predicts the high-price side (Deaton and Laroque 1992; Ng and Pirrong
+1994; Kogan, Livdan and Yaron 2009). The study controls for the Samuelson
+(1965) maturity effect and for calendar seasonality, and leaves out GARCH
+effects.
+
+`qf_level_vol` holds the model and estimators; `commodity_level_vol` runs the
+study on one daily futures panel.
+
+## Data and observations
+
+The panels come from `tools/futures_panel.py --daily --tenors 1,2,3,6,12`:
+the 1st, 2nd, 3rd, 6th and 12th nearby contracts, unadjusted.
+
+Each observation is a daily log return of the same contract:
+- returns on roll days, when the n-th nearby changes contract, are dropped;
+- so are returns within about a week of the last trading day (τ < 0.02
+  years);
+- returns next to a missing or non-positive price drop out too, including
+  CL in April 2020.
+
+Each return is paired with three quantities.
+- **τ**: the contract's years to its last trading day.
+- **The level deviation d**: the front contract's log price on the previous
+  day minus its mean over the previous W years (default 5). Until W years of
+  history exist the window expands. The sample starts 2 years after the first
+  date, so runs with W = 3, 5 and 10 use the same returns and their
+  likelihoods compare.
+- **The slope**: the previous day's annualized basis (ln F₁ − ln F₄)/(τ₄ − τ₁)
+  between the 1st and 6th nearbies. It is positive in backwardation.
+
+## Model
+
+Daily variance h, per trading day, follows the log form
+
+    log h = c + s e^{−κτ} + (a d + b d²)(1 + λ e^{−κτ}) + g·slope
+            + Σ_{k≤H} (u_k cos 2πkt + w_k sin 2πkt)
+
+with r = √h·e, where e is a standardized Student-t (or, with `--gaussian`,
+Gaussian) error. The terms:
+- s e^{−κτ} is the Samuelson effect: volatility rises as expiry approaches,
+  at rate κ;
+- a d + b d² is the level effect: b > 0 makes variance U-shaped in d, with
+  its minimum at d* = −a/(2b);
+- λ lets the level effect differ between short and long maturities (λ > 0
+  puts more of it at the front);
+- g·slope is the alternative state variable;
+- the harmonics give calendar seasonality in variance (`--seasonal H`; corn
+  in summer, NG in winter).
+
+`--components` instead uses
+
+    h = e^{S(t)} (e^c + e^{c_S} e^{−2κτ} e^{a d + b d² + g·slope}),
+
+in which only the short-maturity component depends on the level.
+
+**Estimation.** The composite log-likelihood treats the returns of different
+tenors on one date as independent; it is maximized by BFGS. Because the
+returns on a date are strongly correlated, plain Hessian standard errors are
+too small. The study reports:
+- date-clustered sandwich standard errors, with the scores summed by date;
+- block-bootstrap standard errors and percentile intervals: circular blocks
+  of 126 consecutive dates (about six months) are resampled as date weights
+  in the likelihood and the model is refit.
+
+The bootstrap also captures the volatility clustering that the model leaves
+out, and it gives the widest intervals.
+
+**Binned volatility.** Without any functional form, √(252·mean r²) is
+computed for d in bins of width 0.2. This is done for all maturities, for
+short maturities (τ < 0.25) and for long ones (0.4 ≤ τ < 1.5), with
+block-bootstrap 90% intervals. Each bin also reports the number of distinct
+calendar years behind it: an extreme bin often rests on only a few episodes.
+
+## Usage
+
+    commodity_level_vol c:\data\futures_panels\cl_daily.txt --seasonal 2
+    commodity_level_vol c:\data\futures_panels\cl_daily.txt --seasonal 2 --window 10 --boot 0
+
+Options:
+- `--cols` selects the tenors;
+- `--slope-col` sets the slope's far column;
+- `--kappa` fixes κ;
+- `--boot B` and `--block L` set the bootstrap (default 100 replications of
+  126-date blocks; 0 skips it);
+- `--start-years` and `--tau-min` set the sample.
+
+The program prints:
+- the binned tables;
+- five nested models (Samuelson only; + level; + level × maturity; slope
+  without level; level, interaction and slope);
+- the estimates with Hessian and clustered standard errors;
+- the bootstrap for the level × maturity model, with d* and the volatility
+  ratios at d = ±0.5;
+- that model's fitted volatility by d at τ = 0.1 and 1 year.
+
+A run with 100 bootstrap replications takes 40–60 minutes; without the
+bootstrap, about 3 minutes.
+
+## Results
+
+The data are Bloomberg daily panels, 1974–2026, with the start depending on
+the commodity. Settings: W = 5 years, two calendar harmonics, Student-t
+errors, and 200 bootstrap replications of six-month blocks.
+
+**The level effect is large everywhere.** Adding a d + b d² to the
+Samuelson-only model (8 parameters) raises the composite log-likelihood by
+400–2,000 points.
+
+| | sample | returns | LR level | b (boot se) | d* [90%] | vol ratio d = −0.5 [90%] | vol ratio d = +0.5 [90%] |
+|---|---|---|---|---|---|---|---|
+| CL | 1985–2026 | 48,048 | 2,629 | 2.53 (0.40) | 0.06 [0.00, 0.13] | 1.52 [1.37, 1.69] | 1.29 [1.16, 1.45] |
+| HO | 1988–2026 | 44,899 | 1,672 | 2.29 (0.33) | 0.06 [−0.00, 0.12] | 1.43 [1.28, 1.69] | 1.25 [1.15, 1.37] |
+| NG | 1992–2026 | 40,406 | 1,414 | 1.94 (0.42) | −0.04 [−0.12, 0.04] | 1.15 [1.08, 1.26] | 1.22 [1.14, 1.31] |
+| HG | 1990–2026 | 38,269 | 793 | 1.28 (0.51) | −0.08 [−0.62, 0.09] | 1.08 [0.92, 1.34] | 1.16 [1.11, 1.25] |
+| C | 1974–2026 | 49,541 | 2,305 | 2.68 (1.14) | −0.23 [−0.57, −0.12] | 1.02 [0.84, 1.20] | 1.55 [1.42, 1.73] |
+| W | 1974–2026 | 40,960 | 1,797 | 1.39 (0.50) | −0.39 [−0.91, −0.19] | 0.92 [0.80, 1.06] | 1.46 [1.36, 1.62] |
+| S | 1974–2026 | 48,050 | 1,829 | 2.00 (0.75) | −0.28 [−0.80, −0.14] | 0.97 [0.77, 1.20] | 1.71 [1.55, 1.87] |
+| GC | 1977–2026 | 56,608 | 3,959 | 0.94 (0.13)* | −0.63 [−3.9, −0.18] | 0.84 [0.64, 1.08] | 1.52 [1.41, 1.67] |
+
+How to read the table:
+- **LR level** is twice the log-likelihood gain of the level model over the
+  Samuelson-only model.
+- **b and its standard error** come from the level × maturity model's block
+  bootstrap.
+- **d\*** is the level of minimum variance.
+- **The volatility ratios** are relative to d = 0, at τ = 0.1 years, with
+  bootstrap 90% intervals. The ratios at τ = 1 year are close to these.
+- **\*Gold:** the Samuelson effect is absent (κ = 0.004), which leaves the
+  interaction λ unidentified. Gold's b is therefore the level model's, with
+  a date-clustered standard error.
+
+**The shape differs by sector.**
+- **Energy (CL, HO, NG): U-shaped, as hypothesized.** Variance is lowest
+  near the five-year mean (d\* within 0.06 of zero). For CL and HO, a price
+  40% (e^{−0.5}) below its five-year mean raises volatility more (×1.5) than
+  a price 65% above it (×1.3). NG's U is nearly symmetric.
+- **Copper:** a weak U.
+- **Grains (C, W, S) and gold: mostly one-sided.** Volatility rises with
+  high prices (×1.5–1.7 at d = +0.5) and is flat or slightly lower at low
+  prices. The minimum lies well below the mean.
+
+  This is the "inverse leverage" pattern of storable commodities, and the
+  theory of storage predicts it. When stocks are scarce, prices are high and
+  supply shocks cannot be buffered.
+
+The binned volatilities show the same shapes without a functional form. For
+CL short maturities, annualized volatility runs:
+
+| d bin | < −0.6 | −0.6 to −0.4 | −0.4 to −0.2 | −0.2 to 0 | 0 to 0.2 | 0.2 to 0.4 | 0.4 to 0.6 | ≥ 0.6 |
+|---|---|---|---|---|---|---|---|---|
+| volatility (%) | 85.6 | 46.8 | 38.5 | 27.9 | 28.4 | 31.5 | 41.5 | 38.1 |
+
+For corn short maturities it runs:
+
+| d bin | −0.6 to −0.4 | −0.4 to −0.2 | −0.2 to 0 | 0 to 0.2 | 0.2 to 0.4 | 0.4 to 0.6 | ≥ 0.6 |
+|---|---|---|---|---|---|---|---|
+| volatility (%) | 22.5 | 21.2 | 18.9 | 22.6 | 27.8 | 33.2 | 31.5 |
+
+The extreme bins rest on few episodes. CL's d < −0.6 bin covers 4 calendar
+years (1986, 2008–09, 2015–16 and 2020), and its 90% bootstrap interval is
+48–128%.
+
+**The level effect is not concentrated at the front.** The interaction λ is
+near zero for CL (0.08), HO (0.01) and soybeans (0.01). It is negative for
+NG (−0.34 [−0.54, −0.10]) and corn (−0.34 [−0.58, −0.04]), where the level
+moves long-maturity volatility proportionally more. The Samuelson term
+itself is large: for CL, volatility at τ = 0.1 is 1.37 times that at τ = 1
+for every d. The level effect multiplies the whole term structure rather
+than only its short end.
+
+**Window.** The table gives the LR of the level × maturity model against
+Samuelson only, for each trailing window W. The sample is the same in all
+three columns.
+
+| | W = 3 | W = 5 | W = 10 |
+|---|---|---|---|
+| CL | **3,556** | 2,629 | 1,630 |
+| HO | **2,320** | 1,672 | 923 |
+| NG | **1,514** | 1,426 | 877 |
+| HG | **1,361** | 798 | 1,300 |
+| C | 1,770 | 2,321 | **2,730** |
+| W | 1,323 | 1,800 | **2,411** |
+| S | 1,486 | **1,829** | 1,818 |
+| GC | 3,265 (not converged) | 3,972 | **4,396** |
+
+Energy and copper prefer a short window. With W = 3, CL's high-price side is
+stronger (×1.49 at d = +0.5). With W = 10 it disappears (×1.04): what
+matters for energy is distance from the last few years' prices. Grains and
+gold prefer the 10-year window and stay one-sided.
+
+**Slope against level.** The slope alone (model 4) is a much weaker state
+variable than the level: its LR is 0–1,100 against 800–4,000. Given the
+level, the slope adds a lot for wheat (+841), NG (+346), gold (+293), corn
+(+167) and copper (+109), and little for CL (+6), HO (+36) and soybeans (0).
+Its sign changes once the level is in the model, so the two states are
+collinear (correlation 0.5–0.65, except gold at −0.2). They should be read
+jointly.
+
+**Caveats.**
+- **No GARCH.** A crash makes d very negative and makes recent volatility
+  high. Without GARCH, d may partly stand for volatility clustering. The
+  energy markets' preference for a 3-year window fits that concern. The
+  block bootstrap keeps the inference honest, but it does not separate the
+  two explanations. The next step is to add the level term to a GJR or
+  NAGARCH variance (`qf_garch_fit`) and test whether a and b survive.
+- **NG's d includes its seasonal.** NG's front-month price, and hence d,
+  include the winter–summer seasonal.
+- **Composite likelihood.** The LR statistics are not χ². Their size is
+  indicative; the bootstrap and clustered standard errors carry the
+  inference.
+- **Gold's Samuelson effect is absent.** Gold's maturity effect is nil, and
+  its slope mostly reflects interest rates.
+
+## Tests
+
+`test_level_vol` checks two things.
+- **Panel to observations.** On a small synthetic panel it checks that roll
+  days, a missing price and a near-expiry contract drop out, and that d and
+  the slope match direct computation.
+- **Recovery.** It recovers the log-form parameters (Samuelson, level,
+  interaction; Gaussian errors) from 6,000 simulated dates × 3 tenors, all
+  within 1 date-clustered standard error.
+
+## References
+
+- P. A. Samuelson (1965), Proof that properly anticipated prices fluctuate
+  randomly.
+- A. Deaton and G. Laroque (1992), On the behaviour of commodity prices.
+- V. K. Ng and S. C. Pirrong (1994), Fundamentals and volatility: storage,
+  spreads, and the dynamics of metals prices.
+- H. Bessembinder, J. F. Coughenour, P. J. Seguin and M. M. Smoller (1996),
+  Is there a term structure of futures volatilities? Reevaluating the
+  Samuelson hypothesis.
+- L. Kogan, D. Livdan and A. Yaron (2009), Oil futures prices in a production
+  economy with investment constraints.
+
+See [BIBLIOGRAPHY](BIBLIOGRAPHY.md).

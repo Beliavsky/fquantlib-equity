@@ -262,3 +262,5 @@ sample ratio for the first contract on the second line of each pair:
 - **Forecasts** (`cnf_forecast`, `--forecast H`) and the dynamic Nelson–Siegel
   benchmark are in [COMMODITY_DNS](COMMODITY_DNS.md).
 - **Options on futures** are in [COMMODITY_OPTIONS](COMMODITY_OPTIONS.md).
+- **Level-dependent volatility** of futures returns is studied in
+  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md).

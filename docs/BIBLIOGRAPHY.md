@@ -104,8 +104,26 @@ Each entry is followed by the modules and guides that use it.
   `qf_schwartz97` (unverified: page range).
 - P. A. Samuelson (1965), Proof that properly anticipated prices fluctuate
   randomly, *Industrial Management Review* 6(2), 41–49. Provides the
-  maturity effect in the VIX futures GARCH (`qf_vx_garch`) and in
-  Cont–Kokholm.
+  maturity effect in the VIX futures GARCH (`qf_vx_garch`), in
+  Cont–Kokholm and in `qf_level_vol`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- H. Bessembinder, J. F. Coughenour, P. J. Seguin and M. M. Smoller (1996),
+  Is there a term structure of futures volatilities? Reevaluating the
+  Samuelson hypothesis, *Journal of Derivatives* 4(2), 45–58. The maturity
+  effect across commodities, strongest where prices mean-revert;
+  `qf_level_vol` (unverified: page range).
+- A. Deaton and G. Laroque (1992), On the behaviour of commodity prices,
+  *Review of Economic Studies* 59(1), 1–23. Storage with a stock-out
+  constraint makes volatility rise with the price level; motivates
+  `qf_level_vol`.
+- V. K. Ng and S. C. Pirrong (1994), Fundamentals and volatility: storage,
+  spreads, and the dynamics of metals prices, *Journal of Business* 67(2),
+  203–230. Volatility rising with the spread (backwardation); the slope
+  state in `qf_level_vol` (unverified: page range).
+- L. Kogan, D. Livdan and A. Yaron (2009), Oil futures prices in a
+  production economy with investment constraints, *Journal of Finance*
+  64(3), 1345–1375. A V-shaped relation between futures volatility and the
+  curve's slope; `qf_level_vol` (unverified: page range).
 - K. Demeterfi, E. Derman, M. Kamal and J. Zou (1999), More than you ever
   wanted to know about volatility swaps, Goldman Sachs Quantitative Strategies
   Research Notes. Log-contract replication in `qf_variance_swap`

@@ -1,0 +1,400 @@
+! Level-dependent volatility of commodity futures returns with the Samuelson
+! (maturity) effect, without GARCH (qf_level_vol).
+!
+! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
+!            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
+!            [--components] [--boot B] [--block L] [--seed S]
+!
+! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
+! (default all) lists the columns (tenors) whose same-contract daily returns
+! enter; d is the deviation of column 1's log price from its trailing mean
+! over W years (default 5; expanding until W years exist); the sample starts
+! Y years (default 2) after the first date, so runs with different W can
+! share it; returns with tau < T years (default 0.02, about a week) are
+! dropped; the slope is the annualized basis between column 1 and column K
+! (default 4). --seasonal H adds H calendar harmonics to log variance,
+! --kappa fixes the Samuelson decay, --gaussian replaces Student-t errors,
+! --components uses h = e^S (e^c + e^{c_S} e^{-2 kappa tau} e^{L + g slope}).
+!
+! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
+! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
+! and the number of distinct years in each bin; the model comparison
+! (Samuelson only, + level, + level x maturity, + slope, + both); the main
+! level model's estimates with Hessian, date-clustered and block-bootstrap
+! standard errors; and its fitted volatility by d at tau = 0.1 and 1 year.
+! B (default 100) bootstrap replications resample circular blocks of L
+! (default 126) consecutive dates.
+program commodity_level_vol
+    use qf_equity, only: dp
+    use qf_schwartz97, only: s97_panel, s97_read_panel
+    use qf_level_vol
+    use, intrinsic :: ieee_arithmetic, only: ieee_is_nan, ieee_value, ieee_quiet_nan
+    use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
+    implicit none
+    character(len=512) :: path, arg, colstr
+    type(s97_panel) :: pn
+    type(lv_data) :: dat
+    type(lv_spec) :: base, sp(5)
+    type(lv_fit) :: fit(5), bf
+    integer, allocatable :: cols(:)
+    integer :: na, i, k, kslope, nharm, nboot, blk, iseed, nmod, imain, nb
+    real(dp) :: window, start_years, tau_min, kfix
+    logical :: gaussian, comp, have(5), ok
+    real(dp), allocatable :: w(:, :), bpar(:, :)
+    real(dp), parameter :: edges(9) = [-huge(1.0_dp), -0.6_dp, -0.4_dp, -0.2_dp, 0.0_dp, 0.2_dp, 0.4_dp, 0.6_dp, &
+        huge(1.0_dp)]
+
+    na = command_argument_count()
+    if (na < 1) then
+        write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
+            //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--boot B] ' &
+            //'[--block L] [--seed S]'
+        error stop 1
+    end if
+    call get_command_argument(1, path)
+    colstr = ''
+    window = 5
+    start_years = 2
+    tau_min = 0.02_dp
+    kslope = 4
+    nharm = 0
+    kfix = -1
+    gaussian = .false.
+    comp = .false.
+    nboot = 100
+    blk = 126
+    iseed = 1
+    i = 2
+    do while (i <= na)
+        call get_command_argument(i, arg)
+        select case (trim(arg))
+        case ('--gaussian')
+            gaussian = .true.
+            i = i + 1
+            cycle
+        case ('--components')
+            comp = .true.
+            i = i + 1
+            cycle
+        case ('--cols')
+            call get_command_argument(i + 1, colstr)
+        case ('--window')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) window
+        case ('--start-years')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) start_years
+        case ('--tau-min')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) tau_min
+        case ('--slope-col')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) kslope
+        case ('--seasonal')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nharm
+        case ('--kappa')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) kfix
+        case ('--boot')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nboot
+        case ('--block')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) blk
+        case ('--seed')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) iseed
+        case default
+            write(error_unit, '(2a)') 'unknown option ', trim(arg)
+            error stop 1
+        end select
+        i = i + 2
+    end do
+
+    call s97_read_panel(path, pn, ok)
+    if (.not. ok) error stop 'cannot read the panel'
+    if (len_trim(colstr) > 0) then
+        call parse_list(colstr, cols)
+    else
+        cols = [(i, i = 1, pn%m)]
+    end if
+    if (any(cols < 1) .or. any(cols > pn%m) .or. kslope < 2 .or. kslope > pn%m) error stop 'column out of range'
+    call lv_build(pn, cols, window, kslope, start_years, tau_min, dat)
+    if (dat%n < 100) error stop 'too few returns'
+    call seed_rng(iseed)
+
+    write(output_unit, '(3a)') 'panel ', trim(path)
+    write(output_unit, '(a,f5.1,a,f5.2,a,i0,a,f6.3)') 'window ', window, ' years, sample from ', start_years, &
+        ' years after the first date, slope column ', kslope, ', tau_min ', tau_min
+    write(output_unit, '(a,i0,a,i0,5a)') 'returns ', dat%n, ' on ', dat%ndates, ' dates (', dat%date_str(1), ' to ', &
+        dat%date_str(dat%ndates), ')'
+    call describe()
+
+    ! bootstrap weights, shared by the bins and the refits
+    nb = max(nboot, 0)
+    allocate(w(dat%ndates, max(nb, 1)))
+    do k = 1, nb
+        call lv_block_weights(dat%ndates, blk, w(:, k))
+    end do
+    call bins()
+
+    base%student = .not. gaussian
+    base%components = comp
+    base%nharm = nharm
+    base%fix_kappa = kfix > 0
+    if (kfix > 0) base%kappa = kfix
+    sp = base
+    sp(2)%level = .true.
+    sp(3)%level = .true.
+    sp(3)%inter = .true.
+    sp(4)%slope = .true.
+    sp(5)%level = .true.
+    sp(5)%inter = .true.
+    sp(5)%slope = .true.
+    have = .true.
+    if (comp) have(3) = .false.         ! the components form has the interaction built in
+    nmod = 5
+    imain = merge(2, 3, comp)
+    call fit_models()
+    call report_main()
+
+contains
+
+    subroutine parse_list(s0, v)
+        character(len=*), intent(in) :: s0
+        integer, allocatable, intent(out) :: v(:)
+        character(len=len(s0)) :: s
+        integer :: tmp(64), nv, io, jj
+
+        s = s0
+        do jj = 1, len_trim(s)
+            if (s(jj:jj) == ',') s(jj:jj) = ' '
+        end do
+        nv = 0
+        do jj = 1, 64
+            read(s, *, iostat=io) tmp(1:jj)
+            if (io /= 0) exit
+            nv = jj
+        end do
+        v = tmp(1:nv)
+    end subroutine parse_list
+
+    subroutine seed_rng(k0)
+        integer, intent(in) :: k0
+        integer :: n0
+        integer, allocatable :: s(:)
+
+        call random_seed(size=n0)
+        allocate(s(n0))
+        s = 9973*k0 + [(37*n0, n0 = 1, size(s))]
+        call random_seed(put=s)
+    end subroutine seed_rng
+
+    subroutine describe()
+        real(dp) :: q(5), md, ms, sdd, ssl, c
+        real(dp), allocatable :: srt(:)
+        real(dp), parameter :: probs(5) = [0.05_dp, 0.25_dp, 0.5_dp, 0.75_dp, 0.95_dp]
+        integer :: jj
+
+        srt = dat%d
+        call sort(srt)
+        do jj = 1, 5
+            q(jj) = srt(max(1, nint(probs(jj)*dat%n)))
+        end do
+        md = sum(dat%d)/dat%n
+        ms = sum(dat%slope)/dat%n
+        sdd = sqrt(sum((dat%d - md)**2)/dat%n)
+        ssl = sqrt(sum((dat%slope - ms)**2)/dat%n)
+        c = sum((dat%d - md)*(dat%slope - ms))/(dat%n*sdd*ssl)
+        write(output_unit, '(a,5f8.3)') 'd quantiles (5, 25, 50, 75, 95%):', q
+        write(output_unit, '(a,f8.3,a,f8.3,a,f7.3)') 'd s.d.', sdd, ',  slope mean', ms, ',  corr(d, slope)', c
+    end subroutine describe
+
+    pure subroutine sort(a)
+        real(dp), intent(inout) :: a(:)
+        integer :: ii, jj, gap
+        real(dp) :: x
+
+        gap = size(a)/2
+        do while (gap > 0)
+            do ii = gap + 1, size(a)
+                x = a(ii)
+                jj = ii
+                do while (jj > gap)
+                    if (a(jj - gap) <= x) exit
+                    a(jj) = a(jj - gap)
+                    jj = jj - gap
+                end do
+                a(jj) = x
+            end do
+            gap = gap/2
+        end do
+    end subroutine sort
+
+    real(dp) function quantile(x, p) result(qv)
+        real(dp), intent(in) :: x(:), p
+        real(dp) :: y(size(x))
+        integer :: m
+
+        y = pack(x, .not. ieee_is_nan(x))
+        m = count(.not. ieee_is_nan(x))
+        qv = ieee_value(0.0_dp, ieee_quiet_nan)
+        if (m == 0) return
+        call sort(y(1:m))
+        qv = y(max(1, min(m, nint(p*m))))
+    end function quantile
+
+    subroutine bins()
+        real(dp) :: vol, vb(max(nb, 1)), lo(3), hi(3)
+        integer :: g, b, k2, nobs, ny, ndum, nydum
+        character(len=6), parameter :: gname(3) = ['all   ', 'short ', 'long  ']
+
+        lo = [0.0_dp, 0.0_dp, 0.4_dp]
+        hi = [100.0_dp, 0.25_dp, 1.5_dp]
+        write(output_unit, '(a)') 'annualized volatility (%) by d, with block-bootstrap 90% interval, returns and ' &
+            //'distinct years:'
+        do g = 1, 3
+            write(output_unit, '(3a)') 'maturities: ', trim(gname(g)), merge(' (tau < 0.25)           ', &
+                merge(' (0.4 <= tau < 1.5)     ', '                        ', g == 3), g == 2)
+            write(output_unit, '(a)') '          d bin      vol    5%     95%    returns  years'
+            do b = 1, 8
+                call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vol, nobs, ny)
+                if (nobs == 0) cycle
+                do k2 = 1, nb
+                    call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vb(k2), ndum, nydum, w(:, k2))
+                end do
+                write(output_unit, '(2x,a14,3f8.2,i10,i7)') bin_label(b), 100*vol, 100*quantile(vb(1:nb), 0.05_dp), &
+                    100*quantile(vb(1:nb), 0.95_dp), nobs, ny
+            end do
+        end do
+    end subroutine bins
+
+    function bin_label(b) result(s)
+        integer, intent(in) :: b
+        character(len=14) :: s
+
+        if (b == 1) then
+            write(s, '(a,f5.2)') '      < ', edges(2)
+        else if (b == 8) then
+            write(s, '(a,f5.2)') '     >= ', edges(8)
+        else
+            write(s, '(f5.2,a,f5.2)') edges(b), ' to ', edges(b + 1)
+        end if
+    end function bin_label
+
+    subroutine fit_models()
+        integer :: m, np
+        character(len=40), parameter :: label(5) = [character(len=40) :: 'Samuelson only', '+ level (a d + b d^2)', &
+            '+ level x maturity (lam)', '+ slope (no level)', '+ level, level x maturity, slope']
+
+        write(output_unit, '(a)') 'model comparison (composite log-likelihood; LR against Samuelson only):'
+        write(output_unit, '(a)') '  model                                     loglik     params       AIC        LR'
+        do m = 1, nmod
+            if (.not. have(m)) cycle
+            call lv_fit_model(sp(m), dat, lv_start(sp(m), dat), fit(m), se=.true.)
+            np = size(fit(m)%theta)
+            write(output_unit, '(2x,i1,1x,a40,f12.2,i6,f14.2,f10.2,a)') m, label(m), &
+                fit(m)%loglik, np, -2*fit(m)%loglik + 2*np, 2*(fit(m)%loglik - fit(1)%loglik), &
+                merge('   ', ' NC', fit(m)%converged)
+        end do
+        do m = 1, nmod
+            if (.not. have(m)) cycle
+            call print_params(fit(m), m)
+        end do
+    end subroutine fit_models
+
+    subroutine print_params(f, m)
+        type(lv_fit), intent(in) :: f
+        integer, intent(in) :: m
+        integer :: jj
+
+        write(output_unit, '(a,i1,a,f7.3,a,f7.2,a)') 'model ', m, ' estimates (kappa ', lv_param(f%spec, f%theta, 'kappa'), &
+            ', nu ', min(lv_nu(f%spec, f%theta), 999.0_dp), '):  name  estimate  se(Hessian)  se(date-clustered)'
+        do jj = 1, size(f%theta)
+            write(output_unit, '(4x,a8,3f12.5)') f%names(jj), f%theta(jj), f%se_hess(jj), f%se_cluster(jj)
+        end do
+    end subroutine print_params
+
+    ! main level model: bootstrap and fitted volatility by d
+    subroutine report_main()
+        type(lv_fit) :: f
+        type(lv_spec) :: s0
+        integer :: k2, jj, nok
+        real(dp) :: ds, dv(9), tv(2), sl
+        character(len=8) :: nm(size(fit(imain)%theta))
+        character(len=10), parameter :: dname(5) = ['d*        ', 'ratio-0.5s', 'ratio+0.5s', 'ratio-0.5l', &
+            'ratio+0.5l']
+
+        f = fit(imain)
+        s0 = f%spec
+        s0%nharm = 0           ! seasonal at its average (zero) in the tables
+        nm = f%names
+        sl = 0
+        if (nb > 0) then
+            allocate(bpar(size(f%theta) + 5, nb))
+            nok = 0
+            do k2 = 1, nb
+                call lv_fit_model(f%spec, dat, f%theta, bf, wdate=w(:, k2))
+                bpar(1:size(f%theta), k2) = bf%theta
+                call derived(bf, bpar(size(f%theta) + 1:, k2))
+                if (bf%converged) nok = nok + 1
+            end do
+            write(output_unit, '(a,i1,a,i0,a,i0,a,i0,a)') 'model ', imain, ': block bootstrap, ', nb, &
+                ' replications (', nok, ' converged), blocks of ', blk, ' dates'
+            write(output_unit, '(a)') '    name      estimate   se(boot)      5%         95%'
+            do jj = 1, size(f%theta)
+                write(output_unit, '(4x,a8,4f11.5)') nm(jj), f%theta(jj), sd(bpar(jj, :)), quantile(bpar(jj, :), &
+                    0.05_dp), quantile(bpar(jj, :), 0.95_dp)
+            end do
+        end if
+        call derived(f, dv(1:5))
+        write(output_unit, '(a)') 'derived: d* = -a/(2b) (minimum variance; NaN if b <= 0), and volatility at d = -0.5 ' &
+            //'and +0.5 relative to d = 0, at tau = 0.1 and 1 year:'
+        write(output_unit, '(a)') '             estimate        5%        95%'
+        do jj = 1, 5
+            if (nb > 0) then
+                write(output_unit, '(2x,a10,3f11.3)') dname(jj), dv(jj), quantile(bpar(size(f%theta) + jj, :), 0.05_dp), &
+                    quantile(bpar(size(f%theta) + jj, :), 0.95_dp)
+            else
+                write(output_unit, '(2x,a10,f11.3)') dname(jj), dv(jj)
+            end if
+        end do
+        write(output_unit, '(a)') 'fitted annualized volatility (%) by d (seasonal at its average):'
+        write(output_unit, '(a,9f7.2)') '      d    ', [(-0.8_dp + 0.2_dp*(jj - 1), jj = 1, 9)]
+        tv = [0.1_dp, 1.0_dp]
+        do k2 = 1, 2
+            do jj = 1, 9
+                ds = -0.8_dp + 0.2_dp*(jj - 1)
+                dv(jj) = 100*sqrt(252*exp(lv_logh(s0, f%theta, tv(k2), ds, sl, 0.0_dp)))
+            end do
+            write(output_unit, '(a,f4.1,a,9f7.2)') '  tau ', tv(k2), '  ', dv
+        end do
+    end subroutine report_main
+
+    ! d*, and vol(d = -0.5)/vol(0), vol(+0.5)/vol(0) at tau 0.1 and 1
+    subroutine derived(f, out)
+        type(lv_fit), intent(in) :: f
+        real(dp), intent(out) :: out(5)
+        real(dp) :: a, b, h0
+
+        a = lv_param(f%spec, f%theta, 'a')
+        b = lv_param(f%spec, f%theta, 'b')
+        out(1) = ieee_value(0.0_dp, ieee_quiet_nan)
+        if (b > 0) out(1) = -a/(2*b)
+        h0 = lv_logh(f%spec, f%theta, 0.1_dp, 0.0_dp, 0.0_dp, 0.0_dp)
+        out(2) = exp(0.5_dp*(lv_logh(f%spec, f%theta, 0.1_dp, -0.5_dp, 0.0_dp, 0.0_dp) - h0))
+        out(3) = exp(0.5_dp*(lv_logh(f%spec, f%theta, 0.1_dp, 0.5_dp, 0.0_dp, 0.0_dp) - h0))
+        h0 = lv_logh(f%spec, f%theta, 1.0_dp, 0.0_dp, 0.0_dp, 0.0_dp)
+        out(4) = exp(0.5_dp*(lv_logh(f%spec, f%theta, 1.0_dp, -0.5_dp, 0.0_dp, 0.0_dp) - h0))
+        out(5) = exp(0.5_dp*(lv_logh(f%spec, f%theta, 1.0_dp, 0.5_dp, 0.0_dp, 0.0_dp) - h0))
+    end subroutine derived
+
+    real(dp) function sd(x)
+        real(dp), intent(in) :: x(:)
+        real(dp) :: m
+
+        m = sum(x)/size(x)
+        sd = sqrt(sum((x - m)**2)/max(size(x) - 1, 1))
+    end function sd
+end program commodity_level_vol
