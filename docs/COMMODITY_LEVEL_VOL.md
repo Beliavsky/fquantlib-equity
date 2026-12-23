@@ -9,8 +9,9 @@ low prices (distress, production cuts) and very high prices (low stocks,
 stock-outs) bring more volatility than normal prices do. The theory of
 storage predicts the high-price side (Deaton and Laroque 1992; Ng and Pirrong
 1994; Kogan, Livdan and Yaron 2009). The study controls for the Samuelson
-(1965) maturity effect and for calendar seasonality, and leaves out GARCH
-effects.
+(1965) maturity effect and for calendar seasonality. Recent volatility can
+be controlled for by a RiskMetrics EWMA (`--ewma`), which adds one parameter
+where GARCH would add several and a recursion inside the likelihood.
 
 `qf_level_vol` holds the model and estimators; `commodity_level_vol` runs the
 study on one daily futures panel.
@@ -53,12 +54,18 @@ Gaussian) error. The terms:
 - λ lets the level effect differ between short and long maturities (λ > 0
   puts more of it at the front);
 - g·slope is the alternative state variable;
+- with `--ewma`, φ·log v is added, where v is the RiskMetrics EWMA variance
+  of the same column's past returns (centered at its sample mean):
+  v_t = 0.94 v_{t−1} + 0.06 r²_{t−1}, updated only by same-contract returns
+  (roll days and τ < 0.02 skip the update), started from the mean square of
+  the first 60 returns. φ = 1 would be pure RiskMetrics scaled by the
+  Samuelson, level and seasonal terms; `--ewma-lambda` changes the decay;
 - the harmonics give calendar seasonality in variance (`--seasonal H`; corn
   in summer, NG in winter).
 
 `--components` instead uses
 
-    h = e^{S(t)} (e^c + e^{c_S} e^{−2κτ} e^{a d + b d² + g·slope}),
+    h = e^{S(t) + φ log v} (e^c + e^{c_S} e^{−2κτ} e^{a d + b d² + g·slope}),
 
 in which only the short-maturity component depends on the level.
 
@@ -94,7 +101,8 @@ Options:
 - `--start-years` and `--tau-min` set the sample.
 
 The program prints:
-- the binned tables;
+- the binned tables, of volatility and of realized volatility relative to
+  the EWMA forecast;
 - five nested models (Samuelson only; + level; + level × maturity; slope
   without level; level, interaction and slope);
 - the estimates with Hessian and clustered standard errors;
@@ -206,12 +214,10 @@ collinear (correlation 0.5–0.65, except gold at −0.2). They should be read
 jointly.
 
 **Caveats.**
-- **No GARCH.** A crash makes d very negative and makes recent volatility
-  high. Without GARCH, d may partly stand for volatility clustering. The
-  energy markets' preference for a 3-year window fits that concern. The
-  block bootstrap keeps the inference honest, but it does not separate the
-  two explanations. The next step is to add the level term to a GJR or
-  NAGARCH variance (`qf_garch_fit`) and test whether a and b survive.
+- **Recent volatility.** A crash makes d very negative and makes recent
+  volatility high, so without a volatility control d partly stands for
+  volatility clustering. The EWMA section below shows this is most of the
+  effect.
 - **NG's d includes its seasonal.** NG's front-month price, and hence d,
   include the winter–summer seasonal.
 - **Composite likelihood.** The LR statistics are not χ². Their size is
@@ -220,15 +226,73 @@ jointly.
 - **Gold's Samuelson effect is absent.** Gold's maturity effect is nil, and
   its slope mostly reflects interest rates.
 
+## Controlling for recent volatility (EWMA)
+
+The table compares runs with `--ewma` (decay 0.94, W = 5, two harmonics),
+using date-clustered standard errors. "LR level" is the level model's LR
+against the Samuelson + EWMA model. The volatility ratios are relative to
+d = 0, at τ = 0.1.
+
+| | φ | LR level | b (se) | vol ratio d = −0.5 | vol ratio d = +0.5 |
+|---|---|---|---|---|---|
+| CL | 0.85 | 249 | 0.86 (0.11) | 1.12 | 1.11 |
+| HO | 0.82 | 176 | 0.76 (0.12) | 1.12 | 1.09 |
+| NG | 0.84 | 114 | 0.43 (0.10) | 1.04 | 1.07 |
+| HG | 0.81 | 50 | 0.28 (0.13) | 1.02 | 1.04 |
+| C | 0.86 | 97 | 0.55 (0.16) | 1.03 | 1.11 |
+| W | 0.85 | 112 | 0.47 (0.15) | 1.01 | 1.10 |
+| S | 0.82 | 166 | 0.77 (0.25) | 1.01 | 1.22 |
+| GC | 0.89 | 319 | 0.20 (0.12)* | 0.92 | 1.14 |
+
+\*Gold's level effect is mostly linear: a = 0.46 (0.10).
+
+Notes on the table:
+- φ is from the Samuelson + EWMA model; it falls to 0.74–0.80 once the
+  level enters.
+- For corn, HO, wheat, soybeans, copper and gold the EWMA's 60-return
+  start-up drops 35–120 early returns of the farthest column, so their
+  log-likelihoods differ slightly in sample from the runs without EWMA.
+
+**Recent volatility explains most of the level effect.**
+- **EWMA against level.** On CL and NG (identical samples), Samuelson +
+  EWMA alone beats Samuelson + level by 2,385 and 1,798 log-likelihood
+  points.
+- **What survives.** Given the EWMA, the level term still adds 25–160
+  points, with b two to eight clustered standard errors from zero (gold's
+  effect is linear, b only 1.7 standard errors). The
+  volatility ratios shrink from 1.3–1.7 to 1.0–1.2.
+- **Shapes.** The sector pattern remains in weakened form: energy keeps a
+  symmetric U (×1.1 at d = ±0.5), and grains and gold stay one-sided
+  (soybeans ×1.22 at d = +0.5).
+- **No functional form.** Realized volatility relative to the EWMA forecast,
+  √(mean r²/v), is nearly flat across the d bins: 1.02–1.10 for CL and
+  1.03–1.06 for corn. A pure RiskMetrics forecaster would gain little from
+  d. The parametric level term partly compensates for φ < 1, the EWMA's
+  under-reaction at extremes.
+- **Decay.** A decay of 0.97 instead of 0.94 lowers the Samuelson + EWMA
+  log-likelihood for seven of eight commodities (not copper). With the 0.97
+  decay, the level LR is somewhat larger for energy and wheat, and smaller
+  for corn, copper and gold.
+- **Window.** With the EWMA, a 10-year window halves the energy level LRs
+  (CL 128, NG 64, HO 94) and helps copper (92); grains and gold are about
+  unchanged.
+
+**Inference.** The block bootstrap without EWMA gave standard errors two to
+three times the clustered ones. With the EWMA soaking up the clustering, the
+gap should be smaller, but the bootstrap has not been run on the EWMA model.
+If it is about twice the clustered standard errors, b stays significant for
+CL, HO and NG, and becomes marginal (1.5–1.7 standard errors) for the grains,
+copper and gold.
+
 ## Tests
 
 `test_level_vol` checks two things.
-- **Panel to observations.** On a small synthetic panel it checks that roll
-  days, a missing price and a near-expiry contract drop out, and that d and
-  the slope match direct computation.
+- **Panel to observations.** On a 200-date synthetic panel it checks that
+  roll days, a missing price and a near-expiry contract drop out, and that d,
+  the slope and the EWMA variance (against a direct recursion) are exact.
 - **Recovery.** It recovers the log-form parameters (Samuelson, level,
-  interaction; Gaussian errors) from 6,000 simulated dates × 3 tenors, all
-  within 1 date-clustered standard error.
+  interaction, EWMA loading; Gaussian errors) from 6,000 simulated dates ×
+  3 tenors, all within 2.2 date-clustered standard errors.
 
 ## References
 

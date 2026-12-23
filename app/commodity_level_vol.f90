@@ -1,9 +1,10 @@
 ! Level-dependent volatility of commodity futures returns with the Samuelson
-! (maturity) effect, without GARCH (qf_level_vol).
+! (maturity) effect, with an optional RiskMetrics EWMA control for recent
+! volatility instead of GARCH (qf_level_vol).
 !
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
-!            [--components] [--boot B] [--block L] [--seed S]
+!            [--components] [--ewma] [--ewma-lambda L] [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
 ! (default all) lists the columns (tenors) whose same-contract daily returns
@@ -15,10 +16,15 @@
 ! (default 4). --seasonal H adds H calendar harmonics to log variance,
 ! --kappa fixes the Samuelson decay, --gaussian replaces Student-t errors,
 ! --components uses h = e^S (e^c + e^{c_S} e^{-2 kappa tau} e^{L + g slope}).
+! --ewma adds phi times the centered log RiskMetrics EWMA variance of the
+! same column's past returns to log variance in every model (decay L,
+! default 0.94, set by --ewma-lambda), so the level effect is measured
+! beyond recent volatility.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
-! and the number of distinct years in each bin; the model comparison
+! and the number of distinct years in each bin; the same bins of realized
+! volatility relative to the EWMA forecast, sqrt(mean r^2/v); the model comparison
 ! (Samuelson only, + level, + level x maturity, + slope, + both); the main
 ! level model's estimates with Hessian, date-clustered and block-bootstrap
 ! standard errors; and its fitted volatility by d at tau = 0.1 and 1 year.
@@ -39,7 +45,8 @@ program commodity_level_vol
     integer, allocatable :: cols(:)
     integer :: na, i, k, kslope, nharm, nboot, blk, iseed, nmod, imain, nb
     real(dp) :: window, start_years, tau_min, kfix
-    logical :: gaussian, comp, have(5), ok
+    logical :: gaussian, comp, have(5), ok, use_ewma
+    real(dp) :: lam_ew
     real(dp), allocatable :: w(:, :), bpar(:, :)
     real(dp), parameter :: edges(9) = [-huge(1.0_dp), -0.6_dp, -0.4_dp, -0.2_dp, 0.0_dp, 0.2_dp, 0.4_dp, 0.6_dp, &
         huge(1.0_dp)]
@@ -47,7 +54,8 @@ program commodity_level_vol
     na = command_argument_count()
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
-            //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--boot B] ' &
+            //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
+            //'[--ewma-lambda L] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -60,6 +68,8 @@ program commodity_level_vol
     nharm = 0
     kfix = -1
     gaussian = .false.
+    use_ewma = .false.
+    lam_ew = 0.94_dp
     comp = .false.
     nboot = 100
     blk = 126
@@ -72,6 +82,13 @@ program commodity_level_vol
             gaussian = .true.
             i = i + 1
             cycle
+        case ('--ewma')
+            use_ewma = .true.
+            i = i + 1
+            cycle
+        case ('--ewma-lambda')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) lam_ew
         case ('--components')
             comp = .true.
             i = i + 1
@@ -120,7 +137,7 @@ program commodity_level_vol
         cols = [(i, i = 1, pn%m)]
     end if
     if (any(cols < 1) .or. any(cols > pn%m) .or. kslope < 2 .or. kslope > pn%m) error stop 'column out of range'
-    call lv_build(pn, cols, window, kslope, start_years, tau_min, dat)
+    call lv_build(pn, cols, window, kslope, start_years, tau_min, dat, lam_ew)
     if (dat%n < 100) error stop 'too few returns'
     call seed_rng(iseed)
 
@@ -137,10 +154,12 @@ program commodity_level_vol
     do k = 1, nb
         call lv_block_weights(dat%ndates, blk, w(:, k))
     end do
-    call bins()
+    call bins(.false.)
+    call bins(.true.)
 
     base%student = .not. gaussian
     base%components = comp
+    base%ewma = use_ewma
     base%nharm = nharm
     base%fix_kappa = kfix > 0
     if (kfix > 0) base%kappa = kfix
@@ -245,27 +264,42 @@ contains
         qv = y(max(1, min(m, nint(p*m))))
     end function quantile
 
-    subroutine bins()
-        real(dp) :: vol, vb(max(nb, 1)), lo(3), hi(3)
+    subroutine bins(rel)
+        logical, intent(in) :: rel
+        real(dp) :: vol, vb(max(nb, 1)), lo(3), hi(3), sc
         integer :: g, b, k2, nobs, ny, ndum, nydum
         character(len=6), parameter :: gname(3) = ['all   ', 'short ', 'long  ']
 
         lo = [0.0_dp, 0.0_dp, 0.4_dp]
         hi = [100.0_dp, 0.25_dp, 1.5_dp]
-        write(output_unit, '(a)') 'annualized volatility (%) by d, with block-bootstrap 90% interval, returns and ' &
-            //'distinct years:'
+        sc = merge(1.0_dp, 100.0_dp, rel)
+        if (rel) then
+            write(output_unit, '(a,f5.3,a)') 'realized / EWMA volatility (decay ', dat%lam_ew, &
+                ') by d, with block-bootstrap 90% interval, returns and distinct years:'
+        else
+            write(output_unit, '(a)') 'annualized volatility (%) by d, with block-bootstrap 90% interval, returns and ' &
+                //'distinct years:'
+        end if
         do g = 1, 3
             write(output_unit, '(3a)') 'maturities: ', trim(gname(g)), merge(' (tau < 0.25)           ', &
                 merge(' (0.4 <= tau < 1.5)     ', '                        ', g == 3), g == 2)
             write(output_unit, '(a)') '          d bin      vol    5%     95%    returns  years'
             do b = 1, 8
-                call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vol, nobs, ny)
+                call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vol, nobs, ny, relative=rel)
                 if (nobs == 0) cycle
                 do k2 = 1, nb
-                    call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vb(k2), ndum, nydum, w(:, k2))
+                    call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vb(k2), ndum, nydum, w(:, k2), &
+                        relative=rel)
                 end do
-                write(output_unit, '(2x,a14,3f8.2,i10,i7)') bin_label(b), 100*vol, 100*quantile(vb(1:nb), 0.05_dp), &
-                    100*quantile(vb(1:nb), 0.95_dp), nobs, ny
+                if (nb == 0) then
+                    write(output_unit, '(2x,a14,f8.3,16x,i10,i7)') bin_label(b), sc*vol, nobs, ny
+                else if (rel) then
+                    write(output_unit, '(2x,a14,3f8.3,i10,i7)') bin_label(b), vol, quantile(vb(1:nb), 0.05_dp), &
+                        quantile(vb(1:nb), 0.95_dp), nobs, ny
+                else
+                    write(output_unit, '(2x,a14,3f8.2,i10,i7)') bin_label(b), sc*vol, sc*quantile(vb(1:nb), 0.05_dp), &
+                        sc*quantile(vb(1:nb), 0.95_dp), nobs, ny
+                end if
             end do
         end do
     end subroutine bins
@@ -360,7 +394,7 @@ contains
                 write(output_unit, '(2x,a10,f11.3)') dname(jj), dv(jj)
             end if
         end do
-        write(output_unit, '(a)') 'fitted annualized volatility (%) by d (seasonal at its average):'
+        write(output_unit, '(a)') 'fitted annualized volatility (%) by d (seasonal and EWMA at their averages):'
         write(output_unit, '(a,9f7.2)') '      d    ', [(-0.8_dp + 0.2_dp*(jj - 1), jj = 1, 9)]
         tv = [0.1_dp, 1.0_dp]
         do k2 = 1, 2

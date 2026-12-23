@@ -1,5 +1,6 @@
 ! Level-dependent volatility of commodity futures returns, with the
-! Samuelson (maturity) effect and a calendar seasonal, without GARCH.
+! Samuelson (maturity) effect and a calendar seasonal; recent volatility
+! enters through a RiskMetrics EWMA, not GARCH.
 !
 ! Observations: daily log returns r of the same contract (roll days and the
 ! last days before expiry dropped) for several tenors j of a futures panel
@@ -9,15 +10,24 @@
 !         day from its trailing mean over the previous W years (an expanding
 !         window until W years of history exist): the long-run price level,
 !   slope the annualized basis between the first and k-th columns on the
-!         previous day, (ln F_1 - ln F_k)/(tau_k - tau_1): > 0 backwardation.
+!         previous day, (ln F_1 - ln F_k)/(tau_k - tau_1): > 0 backwardation,
+!   v     the RiskMetrics EWMA variance of the same column's returns through
+!         the previous day, v_t = lam_ew v_{t-1} + (1 - lam_ew) r_{t-1}^2
+!         (lam_ew = 0.94; same-contract returns only, so roll days and
+!         returns with tau < tau_min do not update it); lew = log v minus its
+!         sample mean.
 ! Daily variance (per trading day), r = sqrt(h) e with e standardized
 ! Student-t (nu > 2) or Gaussian:
-!   log form:        log h = c + s e^{-kappa tau} + L (1 + lam e^{-kappa tau}) + g slope + S(t)
-!   components form: h = e^{S(t)} (e^c + e^{c_S} e^{-2 kappa tau} e^{L + g slope})
+!   log form:        log h = c + s e^{-kappa tau} + L (1 + lam e^{-kappa tau}) + g slope + phi lew + S(t)
+!   components form: h = e^{S(t) + phi lew} (e^c + e^{c_S} e^{-2 kappa tau} e^{L + g slope})
 ! with L = a d + b d^2 and S(t) = sum_h (u_h cos 2 pi h t + w_h sin 2 pi h t).
 ! b > 0 makes variance U-shaped in d, minimal at d* = -a/(2b); lam > 0
 ! concentrates the level effect at short maturities; in the components form
 ! the level effect acts only on the short-maturity (Samuelson) component.
+! With the EWMA term (phi near 1 is RiskMetrics with a fixed maturity and
+! level structure) the level coefficients measure what the long-run price
+! level adds beyond recent volatility: a GARCH-like control with a single
+! parameter, so estimation costs about the same.
 ! Estimation maximizes the composite log-likelihood (returns of different
 ! tenors on a date treated as independent; inference therefore clusters by
 ! date or resamples whole dates). Block bootstrap: circular blocks of
@@ -35,15 +45,17 @@ module qf_level_vol
     type, public :: lv_data
         integer :: n = 0, ndates = 0
         real(dp), allocatable :: r(:), tau(:), d(:), slope(:), t(:)
+        real(dp), allocatable :: lew(:)                ! centered log EWMA variance
+        real(dp) :: lew_mean = 0, lam_ew = 0.94_dp
         integer, allocatable :: date(:), tenor(:)     ! date index (1..ndates) and panel column
         real(dp), allocatable :: hc(:, :), hs(:, :)    ! cos, sin 2 pi h t (h = 1..3) by observation (lv_prepare)
         character(len=10), allocatable :: date_str(:)  ! by date index
     end type lv_data
 
     ! which terms the model has; the parameter vector holds the included ones
-    ! in the order c, s (or c_S), log kappa, a, b, lam, g, u_1, w_1, ..., log(nu - 2)
+    ! in the order c, s (or c_S), log kappa, a, b, lam, g, phi, u_1, w_1, ..., log(nu - 2)
     type, public :: lv_spec
-        logical :: components = .false., level = .false., inter = .false., slope = .false.
+        logical :: components = .false., level = .false., inter = .false., slope = .false., ewma = .false.
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
         real(dp) :: kappa = 2                          ! used when fix_kappa
@@ -69,21 +81,26 @@ contains
 
     ! Build the observations from a daily panel: tenors cols(:), window W
     ! years, slope between column 1 and column kslope, sample from
-    ! start_years after the first date, returns dropped when tau < tau_min.
-    subroutine lv_build(panel, cols, window, kslope, start_years, tau_min, dat)
+    ! start_years after the first date, returns dropped when tau < tau_min;
+    ! lam_ew (default 0.94) is the EWMA decay.
+    subroutine lv_build(panel, cols, window, kslope, start_years, tau_min, dat, lam_ew)
         type(s97_panel), intent(in) :: panel
         integer, intent(in) :: cols(:), kslope
         real(dp), intent(in) :: window, start_years, tau_min
         type(lv_data), intent(out) :: dat
-        real(dp), allocatable :: dd(:), sl(:), csum(:)
+        real(dp), intent(in), optional :: lam_ew
+        real(dp), allocatable :: dd(:), sl(:), csum(:), ew(:, :)
         integer, allocatable :: ccnt(:), map(:)
-        real(dp) :: t0
+        real(dp) :: t0, lam
         integer :: i, j, k, lo, n, m, nd
         real(dp) :: rr(size(cols)*panel%n), tt(size(cols)*panel%n), dv(size(cols)*panel%n), &
-            sv(size(cols)*panel%n), ti(size(cols)*panel%n)
+            sv(size(cols)*panel%n), ti(size(cols)*panel%n), ev(size(cols)*panel%n)
         integer :: di(size(cols)*panel%n), tj(size(cols)*panel%n)
 
         n = panel%n
+        lam = 0.94_dp
+        if (present(lam_ew)) lam = lam_ew
+        call ewma_panel(panel, tau_min, lam, ew)
         ! trailing mean of the front log price by cumulative sums over finite values
         allocate(dd(n), sl(n), csum(0:n), ccnt(0:n), map(n))
         csum(0) = 0
@@ -119,9 +136,8 @@ contains
             if (ieee_is_nan(dd(i - 1)) .or. ieee_is_nan(sl(i - 1))) cycle
             do k = 1, size(cols)
                 j = cols(k)
-                if (ieee_is_nan(panel%y(i, j)) .or. ieee_is_nan(panel%y(i - 1, j))) cycle
-                if (abs(panel%tdel(i, j) - panel%tdel(i - 1, j)) > 1.0e-6_dp) cycle   ! roll
-                if (panel%tau(i, j) < tau_min) cycle
+                if (.not. valid_return(panel, i, j, tau_min)) cycle
+                if (ieee_is_nan(ew(i, j))) cycle
                 if (map(i) == 0) then
                     nd = nd + 1
                     map(i) = nd
@@ -134,9 +150,14 @@ contains
                 ti(m) = panel%t(i)
                 di(m) = map(i)
                 tj(m) = j
+                ev(m) = log(ew(i, j))
             end do
         end do
         dat%n = m
+        dat%lam_ew = lam
+        dat%lew_mean = 0
+        if (m > 0) dat%lew_mean = sum(ev(1:m))/m
+        dat%lew = ev(1:m) - dat%lew_mean
         dat%ndates = nd
         dat%r = rr(1:m)
         dat%tau = tt(1:m)
@@ -151,6 +172,52 @@ contains
         end do
         call lv_prepare(dat)
     end subroutine lv_build
+
+    ! a same-contract return on date i in column j that enters the study
+    pure logical function valid_return(panel, i, j, tau_min) result(ok)
+        type(s97_panel), intent(in) :: panel
+        integer, intent(in) :: i, j
+        real(dp), intent(in) :: tau_min
+
+        ok = .false.
+        if (i < 2) return
+        if (ieee_is_nan(panel%y(i, j)) .or. ieee_is_nan(panel%y(i - 1, j))) return
+        if (abs(panel%tdel(i, j) - panel%tdel(i - 1, j)) > 1.0e-6_dp) return   ! roll
+        if (panel%tau(i, j) < tau_min) return
+        ok = .true.
+    end function valid_return
+
+    ! ew(i, j): EWMA variance of column j's valid returns through date i - 1,
+    ! started from the mean square of its first 60 valid returns (NaN until
+    ! then; the sample starts later). Invalid returns leave it unchanged.
+    pure subroutine ewma_panel(panel, tau_min, lam, ew)
+        type(s97_panel), intent(in) :: panel
+        real(dp), intent(in) :: tau_min, lam
+        real(dp), allocatable, intent(out) :: ew(:, :)
+        integer, parameter :: ninit = 60
+        real(dp) :: v, r, s0
+        integer :: i, j, cnt
+
+        allocate(ew(panel%n, panel%m))
+        do j = 1, panel%m
+            ew(:, j) = nan()
+            s0 = 0
+            cnt = 0
+            v = -1
+            do i = 2, panel%n
+                if (v > 0) ew(i, j) = v
+                if (.not. valid_return(panel, i, j, tau_min)) cycle
+                r = panel%y(i, j) - panel%y(i - 1, j)
+                if (v > 0) then
+                    v = lam*v + (1 - lam)*r*r
+                else
+                    s0 = s0 + r*r
+                    cnt = cnt + 1
+                    if (cnt == ninit) v = s0/ninit
+                end if
+            end do
+        end do
+    end subroutine ewma_panel
 
     ! cache the calendar harmonics of each observation (call after filling t)
     pure subroutine lv_prepare(dat)
@@ -169,7 +236,7 @@ contains
         type(lv_spec), intent(in) :: sp
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
-            .not. sp%components) + merge(1, 0, sp%slope) + 2*sp%nharm + merge(1, 0, sp%student)
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + 2*sp%nharm + merge(1, 0, sp%student)
     end function lv_size
 
     pure function lv_names(sp) result(nm)
@@ -196,6 +263,10 @@ contains
         if (sp%slope) then
             k = k + 1
             nm(k) = 'g_slope'
+        end if
+        if (sp%ewma) then
+            k = k + 1
+            nm(k) = 'phi_ewma'
         end if
         do h = 1, sp%nharm
             write(nm(k + 1), '(a,i0)') 'cos', h
@@ -255,24 +326,28 @@ contains
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
 
-    ! log h of observation (tau, d, slope, t)
-    pure real(dp) function lv_logh(sp, th, tau, d, slope, t) result(lh)
+    ! log h of observation (tau, d, slope, t), with centered log EWMA
+    ! variance lew (default 0, its sample average)
+    pure real(dp) function lv_logh(sp, th, tau, d, slope, t, lew) result(lh)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, t
-        real(dp) :: hc(3), hs(3)
+        real(dp), intent(in), optional :: lew
+        real(dp) :: hc(3), hs(3), le
         integer :: h
 
         do h = 1, 3
             hc(h) = cos(twopi*h*t)
             hs(h) = sin(twopi*h*t)
         end do
-        lh = logh_core(sp, th, tau, d, slope, hc, hs)
+        le = 0
+        if (present(lew)) le = lew
+        lh = logh_core(sp, th, tau, d, slope, le, hc, hs)
     end function lv_logh
 
     ! log h given cos, sin 2 pi h t
-    pure real(dp) function logh_core(sp, th, tau, d, slope, hc, hs) result(lh)
+    pure real(dp) function logh_core(sp, th, tau, d, slope, lew, hc, hs) result(lh)
         type(lv_spec), intent(in) :: sp
-        real(dp), intent(in) :: th(:), tau, d, slope, hc(3), hs(3)
+        real(dp), intent(in) :: th(:), tau, d, slope, lew, hc(3), hs(3)
         real(dp) :: kap, e, lev, seas
         integer :: k, h
 
@@ -298,6 +373,10 @@ contains
             lev = lev + th(k)*slope
         end if
         seas = 0
+        if (sp%ewma) then
+            k = k + 1
+            seas = th(k)*lew
+        end if
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
             k = k + 2
@@ -321,7 +400,7 @@ contains
         nu = lv_nu(sp, th)
         if (sp%student) cst = log_gamma(0.5_dp*(nu + 1)) - log_gamma(0.5_dp*nu) - 0.5_dp*log(pi*(nu - 2))
         do i = 1, dat%n
-            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), dat%hc(:, i), dat%hs(:, i))
+            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), dat%lew(i), dat%hc(:, i), dat%hs(:, i))
             h = exp(lh)
             if (sp%student) then
                 l(i) = cst - 0.5_dp*lh - 0.5_dp*(nu + 1)*log(1 + dat%r(i)**2/((nu - 2)*h))
@@ -480,16 +559,22 @@ contains
     ! lo <= d < hi and taulo <= tau < tauhi, weighted by date (bootstrap);
     ! nobs is the (unweighted) number of observations, nyears the number of
     ! distinct calendar years among them
-    subroutine lv_bin_vol(dat, lo, hi, taulo, tauhi, vol, nobs, nyears, wdate)
+    ! with relative, sqrt(mean r^2/v) instead: realized volatility relative
+    ! to the EWMA forecast (1 when the EWMA is unbiased)
+    subroutine lv_bin_vol(dat, lo, hi, taulo, tauhi, vol, nobs, nyears, wdate, relative)
         type(lv_data), intent(in) :: dat
         real(dp), intent(in) :: lo, hi, taulo, tauhi
         real(dp), intent(out) :: vol
         integer, intent(out) :: nobs, nyears
         real(dp), intent(in), optional :: wdate(:)
-        real(dp) :: s, w, wi
+        logical, intent(in), optional :: relative
+        real(dp) :: s, w, wi, sc
+        logical :: rel
         logical :: seen(1900:2100)
         integer :: i, y
 
+        rel = .false.
+        if (present(relative)) rel = relative
         s = 0
         w = 0
         nobs = 0
@@ -498,7 +583,9 @@ contains
             if (dat%d(i) < lo .or. dat%d(i) >= hi .or. dat%tau(i) < taulo .or. dat%tau(i) >= tauhi) cycle
             wi = 1
             if (present(wdate)) wi = wdate(dat%date(i))
-            s = s + wi*dat%r(i)**2
+            sc = 1
+            if (rel) sc = exp(-(dat%lew(i) + dat%lew_mean))
+            s = s + wi*sc*dat%r(i)**2
             w = w + wi
             nobs = nobs + 1
             y = min(2100, max(1900, int(dat%t(i))))
@@ -509,7 +596,7 @@ contains
             if (seen(y)) nyears = nyears + 1
         end do
         vol = nan()
-        if (w > 0) vol = sqrt(252*s/w)
+        if (w > 0) vol = sqrt(merge(1.0_dp, 252.0_dp, rel)*s/w)
     end subroutine lv_bin_vol
 
     ! circular block bootstrap: how many times each date is drawn, in blocks
