@@ -319,6 +319,13 @@ Each entry is followed by the modules and guides that use it.
   `qf_garch_fit`, `qf_vx_garch` and `qf_dcc`.
 - Q. H. Vuong (1989), Likelihood ratio tests for model selection and
   non-nested hypotheses, *Econometrica* 57(2), 307–333. `vxx_vol_fit`.
+- F. X. Diebold and C. Li (2006), Forecasting the term structure of
+  government bond yields, *Journal of Econometrics* 130(2), 337–364. The
+  dynamic Nelson–Siegel model of `qf_commodity_dns`
+  ([COMMODITY_DNS](COMMODITY_DNS.md)).
+- N. S. Grønborg and A. Lunde (2016), Analyzing oil futures with a dynamic
+  Nelson–Siegel model, *Journal of Futures Markets* 36(2), 153–173.
+  `qf_commodity_dns` (unverified: volume, issue and pages).
 - F. X. Diebold and R. S. Mariano (1995), Comparing predictive accuracy,
   *Journal of Business & Economic Statistics* 13(3), 253–263; with
   W. K. Newey and K. D. West (1987), A simple, positive semi-definite,

@@ -259,6 +259,8 @@ sample ratio for the first contract on the second line of each pair:
 ## Next
 
 - **Two-commodity fits** are in [COMMODITY_PAIR](COMMODITY_PAIR.md).
+- **Forecasts** (`cnf_forecast`, `--forecast H`) and the dynamic Nelson–Siegel
+  benchmark are in [COMMODITY_DNS](COMMODITY_DNS.md).
 - **Options on futures** under the fitted model. The variance of ln F(T_opt, T)
   over the option's life uses V_k, so seasonal volatility enters Black's
   formula directly.

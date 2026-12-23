@@ -2,7 +2,7 @@
 ! filter to a futures panel from tools/futures_panel.py.
 !
 ! usage: commodity_nf_fit panel.txt N [--seasonal none|monthly|hK] [--stochastic-seasonal] [--seasonal-vol K]
-!            [--start YYYY-MM-DD]
+!            [--start YYYY-MM-DD] [--forecast H]
 !            [--end YYYY-MM-DD] [--holdout j1,j2,...] [--starts S] [--states out.csv]
 !
 ! N = 1 to 4 factors. --seasonal monthly fits one value per delivery month
@@ -16,7 +16,10 @@
 ! sigma_i^2 (1 + sum_h a_h cos 2 pi h t + b_h sin 2 pi h t); the report then
 ! compares the model volatility by calendar month with the sample volatility
 ! of weekly log changes of the first contract (weeks without a roll), both
-! relative to their year average. Prints the estimates with
+! relative to their year average. --forecast H prints, from the last date,
+! the forecast H weeks ahead of each contract still trading then: median
+! price exp(mean) and 90% interval exp(mean -+ 1.645 sd), with state and
+! process uncertainty (cnf_forecast). Prints the estimates with
 ! sandwich and Hessian standard errors, log-likelihood, AIC and BIC,
 ! half-lives, the seasonal by delivery month, and per tenor the model
 ! volatility of ln F, the measurement s.d. and the pricing errors.
@@ -34,7 +37,7 @@ program commodity_nf_fit
     type(cnf_params), allocatable :: st(:)
     type(cnf_params) :: base
     type(cnf_result) :: res
-    integer :: nf, na, i, k, season, nharm, nstart, nvharm
+    integer :: nf, na, i, k, season, nharm, nstart, nvharm, nfc
     logical, allocatable :: use(:)
     logical :: ok, mo(12), sseas
     real(dp) :: kap(3, 3)
@@ -58,6 +61,7 @@ program commodity_nf_fit
     i = 3
     sseas = .false.
     nvharm = 0
+    nfc = 0
     do while (i <= na)
         call get_command_argument(i, arg)
         if (trim(arg) == '--stochastic-seasonal') then
@@ -81,6 +85,9 @@ program commodity_nf_fit
             call get_command_argument(i + 1, arg)
             read(arg, *) nvharm
             if (nvharm < 1 .or. nvharm > 3) error stop 'seasonal-vol harmonics must be 1 to 3'
+        case ('--forecast')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) nfc
         case ('--states')
             call get_command_argument(i + 1, states_path)
         case default
@@ -141,6 +148,7 @@ program commodity_nf_fit
     write(output_unit, '(a,i0,a,i0,a)') 'tenors ', pn%m, ', held out ', count(.not. use), ''
     call cnf_fit(pn, st, use, res)
     call report(res)
+    if (nfc > 0) call forecast(res%p, nfc)
     if (len_trim(states_path) > 0) call write_states(res%p, trim(states_path))
 
 contains
@@ -257,6 +265,34 @@ contains
         write(output_unit, '(a8,12f7.3)') 'model', m
         write(output_unit, '(a8,12f7.3)') 'F1 data', rel
     end subroutine vol_by_month
+
+    subroutine forecast(p, weeks)
+        type(cnf_params), intent(in) :: p
+        integer, intent(in) :: weeks
+        real(dp) :: ll(pn%n), stt(cnf_max_states, pn%n), pc(cnf_max_states, cnf_max_states, pn%n), h, mean, sd
+        integer :: jj, n
+        logical :: good
+
+        stt = 0
+        pc = 0
+        call cnf_filter(p, pn, use, ll, good, state=stt, pcov=pc)
+        n = pn%n
+        h = weeks/52.0_dp
+        write(output_unit, '(a,i0,3a)') 'forecast ', weeks, ' weeks ahead from ', pn%date(n), &
+            ' (median and 90% interval of each contract''s price)'
+        write(output_unit, '(a)') 'tenor     tau    t_del      price     median      lower      upper'
+        do jj = 1, pn%m
+            if (ieee_is_nan(pn%y(n, jj))) cycle
+            call cnf_forecast(p, stt(:, n), pc(:, :, n), pn%t(n), h, pn%tau(n, jj), pn%tdel(n, jj), mean, sd)
+            if (ieee_is_nan(mean)) then
+                write(output_unit, '(i5,f8.3,f9.3,f11.4,a)') jj, pn%tau(n, jj), pn%tdel(n, jj), exp(pn%y(n, jj)), &
+                    '   expires before the horizon'
+            else
+                write(output_unit, '(i5,f8.3,f9.3,4f11.4)') jj, pn%tau(n, jj), pn%tdel(n, jj), exp(pn%y(n, jj)), &
+                    exp(mean), exp(mean - 1.645_dp*sd), exp(mean + 1.645_dp*sd)
+            end if
+        end do
+    end subroutine forecast
 
     subroutine write_states(p, out)
         type(cnf_params), intent(in) :: p

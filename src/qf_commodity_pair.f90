@@ -54,7 +54,7 @@ module qf_commodity_pair
 
     public :: cp_init, cp_join, cp_nfactors, cp_is_rw, cp_loading, cp_size, cp_names, cp_vector, &
         cp_from_vector, cp_measurement, cp_transition, cp_filter, cp_loglik, cp_fit, cp_seasonal, &
-        cp_return_cov
+        cp_return_cov, cp_forecast, cp_predict_state
 
 contains
 
@@ -569,13 +569,13 @@ contains
 
     ! ---------------------------------------------------------------- filter
 
-    subroutine cp_filter(p, panel, use, ll, ok, state, perr)
+    subroutine cp_filter(p, panel, use, ll, ok, state, perr, pcov)
         type(cp_params), intent(in) :: p
         type(s97_panel), intent(in) :: panel
         logical, intent(in) :: use(:)
         real(dp), intent(out) :: ll(:)
         logical, intent(out) :: ok
-        real(dp), intent(out), optional :: state(:, :), perr(:, :)
+        real(dp), intent(out), optional :: state(:, :), perr(:, :), pcov(:, :, :)
         integer :: kk, i, j, k, nobs, j1, cc
         real(dp) :: a(cp_max_k), pp(cp_max_k, cp_max_k), c(cp_max_k), tt(cp_max_k, cp_max_k), &
             q(cp_max_k, cp_max_k), d(panel%m), z(panel%m, cp_max_k), h(panel%m), v(panel%m), y(panel%m), lli
@@ -626,6 +626,7 @@ contains
             end if
             if (i > 1) ll(i) = lli
             if (present(state)) state(1:kk, i) = a(1:kk)
+            if (present(pcov)) pcov(1:kk, 1:kk, i) = pp(1:kk, 1:kk)
             if (present(perr)) then
                 do j = 1, panel%m
                     perr(i, j) = panel%y(i, j) - d(j) - dot_product(z(j, 1:kk), a(1:kk))
@@ -633,6 +634,48 @@ contains
             end if
         end do
     end subroutine cp_filter
+
+    ! Predict the state h years ahead from the filtered mean a and covariance
+    ! pc (cp_filter's state and pcov): a_h = c + T a, P_h = T P T' + Q. A
+    ! forecast of any combination of the two curves (e.g. a crack spread
+    ! ln F_B - ln F_A) follows from a_h, P_h and the loadings of
+    ! cp_measurement at time to maturity tau - h.
+    pure subroutine cp_predict_state(p, a, pc, h, ah, ph)
+        type(cp_params), intent(in) :: p
+        real(dp), intent(in) :: a(:), pc(:, :), h
+        real(dp), intent(out) :: ah(:), ph(:, :)
+        real(dp) :: cc(cp_max_k), tt(cp_max_k, cp_max_k), q(cp_max_k, cp_max_k)
+        integer :: kk
+
+        kk = cp_nfactors(p)
+        call cp_transition(p, h, cc(1:kk), tt(1:kk, 1:kk), q(1:kk, 1:kk))
+        ah(1:kk) = cc(1:kk) + matmul(tt(1:kk, 1:kk), a(1:kk))
+        ph(1:kk, 1:kk) = matmul(tt(1:kk, 1:kk), matmul(pc(1:kk, 1:kk), transpose(tt(1:kk, 1:kk)))) + q(1:kk, 1:kk)
+    end subroutine cp_predict_state
+
+    ! Forecast h years ahead of ln F_c(t + h, T) for commodity c's contract
+    ! with T - t = tau and delivery tdel, from the filtered state (a, pc):
+    ! mean and s.d. (state and process uncertainty, no measurement error).
+    ! NaN if the contract has expired by t + h.
+    pure subroutine cp_forecast(p, c, a, pc, h, tau, tdel, mean, sd)
+        type(cp_params), intent(in) :: p
+        integer, intent(in) :: c
+        real(dp), intent(in) :: a(:), pc(:, :), h, tau, tdel
+        real(dp), intent(out) :: mean, sd
+        real(dp) :: ah(cp_max_k), ph(cp_max_k, cp_max_k), d, z(cp_max_k)
+        integer :: kk
+
+        if (h > tau .or. h < 0) then
+            mean = nan()
+            sd = nan()
+            return
+        end if
+        kk = cp_nfactors(p)
+        call cp_predict_state(p, a, pc, h, ah, ph)
+        call cp_measurement(p, c, tau - h, tdel, d, z(1:kk))
+        mean = d + dot_product(z(1:kk), ah(1:kk))
+        sd = sqrt(max(dot_product(z(1:kk), matmul(ph(1:kk, 1:kk), z(1:kk))), 0.0_dp))
+    end subroutine cp_forecast
 
     real(dp) function cp_loglik(p, panel, use) result(l)
         type(cp_params), intent(in) :: p

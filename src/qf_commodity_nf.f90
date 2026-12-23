@@ -83,7 +83,7 @@ module qf_commodity_nf
 
     public :: cnf_init, cnf_size, cnf_names, cnf_vector, cnf_from_vector, cnf_seasonal, cnf_month_values
     public :: cnf_measurement, cnf_transition, cnf_log_futures, cnf_filter, cnf_loglik, cnf_fit
-    public :: cnf_panel_months, cnf_states, cnf_vol_factor, cnf_vint
+    public :: cnf_panel_months, cnf_states, cnf_vol_factor, cnf_vint, cnf_predict_state, cnf_forecast
 
 contains
 
@@ -611,13 +611,13 @@ contains
     ! term (0 for the first). Optional: state(:, i) filtered, perr(i, :)
     ! pricing errors at the filtered state (all tenors), innov(i, :) one-step
     ! prediction errors (used tenors; NaN for held-out ones).
-    subroutine cnf_filter(p, panel, use, ll, ok, state, perr, innov)
+    subroutine cnf_filter(p, panel, use, ll, ok, state, perr, innov, pcov)
         type(cnf_params), intent(in) :: p
         type(s97_panel), intent(in) :: panel
         logical, intent(in) :: use(:)
         real(dp), intent(out) :: ll(:)
         logical, intent(out) :: ok
-        real(dp), intent(out), optional :: state(:, :), perr(:, :), innov(:, :)
+        real(dp), intent(out), optional :: state(:, :), perr(:, :), innov(:, :), pcov(:, :, :)
         integer :: n, ns, i, j, j1, nobs
         real(dp) :: a(cnf_max_states), pp(cnf_max_states, cnf_max_states), c(cnf_max_states), &
             tt(cnf_max_states, cnf_max_states), q(cnf_max_states, cnf_max_states), d(panel%m), &
@@ -665,6 +665,7 @@ contains
             end if
             if (i > 1) ll(i) = lli
             if (present(state)) state(1:ns, i) = a(1:ns)
+            if (present(pcov)) pcov(1:ns, 1:ns, i) = pp(1:ns, 1:ns)
             if (present(innov)) innov(i, :) = v
             if (present(perr)) then
                 do j = 1, panel%m
@@ -673,6 +674,48 @@ contains
             end if
         end do
     end subroutine cnf_filter
+
+    ! ------------------------------------------------------------- forecast
+
+    ! Predict the state h years ahead of time t from the filtered mean a and
+    ! covariance pc (cnf_filter's state and pcov): a_h = c + T a,
+    ! P_h = T P T' + Q, with the exact transition over [t, t + h] under P.
+    pure subroutine cnf_predict_state(p, a, pc, t, h, ah, ph)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: a(:), pc(:, :), t, h
+        real(dp), intent(out) :: ah(:), ph(:, :)
+        real(dp) :: c(cnf_max_states), tt(cnf_max_states, cnf_max_states), q(cnf_max_states, cnf_max_states)
+        integer :: ns
+
+        ns = nstates(p)
+        call cnf_transition(p, h, c(1:ns), tt(1:ns, 1:ns), q(1:ns, 1:ns), t)
+        ah(1:ns) = c(1:ns) + matmul(tt(1:ns, 1:ns), a(1:ns))
+        ph(1:ns, 1:ns) = matmul(tt(1:ns, 1:ns), matmul(pc(1:ns, 1:ns), transpose(tt(1:ns, 1:ns)))) + q(1:ns, 1:ns)
+    end subroutine cnf_predict_state
+
+    ! Forecast at time t, h years ahead, of ln F(t + h, T) for the contract
+    ! with T - t = tau and delivery tdel: mean and s.d. given the filtered
+    ! state (a, pc). The s.d. covers state and process uncertainty, not the
+    ! measurement error (add me_j^2 to the variance to forecast a quoted
+    ! price). NaN if the contract has expired by t + h (h > tau).
+    pure subroutine cnf_forecast(p, a, pc, t, h, tau, tdel, mean, sd)
+        type(cnf_params), intent(in) :: p
+        real(dp), intent(in) :: a(:), pc(:, :), t, h, tau, tdel
+        real(dp), intent(out) :: mean, sd
+        real(dp) :: ah(cnf_max_states), ph(cnf_max_states, cnf_max_states), d, z(cnf_max_states)
+        integer :: ns
+
+        if (h > tau .or. h < 0) then
+            mean = nan()
+            sd = nan()
+            return
+        end if
+        ns = nstates(p)
+        call cnf_predict_state(p, a, pc, t, h, ah, ph)
+        call cnf_measurement(p, tau - h, tdel, d, z(1:ns), t + h)
+        mean = d + dot_product(z(1:ns), ah(1:ns))
+        sd = sqrt(max(dot_product(z(1:ns), matmul(ph(1:ns, 1:ns), z(1:ns))), 0.0_dp))
+    end subroutine cnf_forecast
 
     real(dp) function cnf_loglik(p, panel, use) result(l)
         type(cnf_params), intent(in) :: p
