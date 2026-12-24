@@ -36,7 +36,15 @@
 ! deterministic terms then set the unconditional variance and the level
 ! coefficients measure what the price level adds beyond volatility
 ! clustering with leverage (theta > 0: falling prices raise volatility).
-! Parameters: logit p, logit of the share alpha (1 + theta^2)/p, and theta.
+! Parameters: logit p, logit of the share alpha (1 + theta^2)/p, and theta
+! (symmetric GARCH, sym: theta = 0 and only the first two).
+! ewma_fit estimates the EWMA decay too (parameter logit lam_ew after phi):
+! the EWMA is then recomputed from each column's stream of valid returns at
+! every likelihood evaluation, and centered at its sample mean.
+! Model selection: the composite likelihood counts each date about once per
+! tenor, so AIC's 2k is too small; lv_fit holds p_eff = tr(J H^-1) for the
+! CLIC (Varin and Vidoni 2005), and lv_vuong gives a date-clustered Vuong
+! statistic for non-nested comparisons.
 ! Estimation maximizes the composite log-likelihood (returns of different
 ! tenors on a date treated as independent; inference therefore clusters by
 ! date or resamples whole dates). Block bootstrap: circular blocks of
@@ -59,6 +67,12 @@ module qf_level_vol
         integer, allocatable :: date(:), tenor(:)     ! date index (1..ndates) and panel column
         real(dp), allocatable :: hc(:, :), hs(:, :)    ! cos, sin 2 pi h t (h = 1..3) by observation (lv_prepare)
         character(len=10), allocatable :: date_str(:)  ! by date index
+        ! EWMA stream (ewma_fit): each used column's valid returns after the
+        ! 60-return start-up, column by column; ews_obs is the observation
+        ! whose log EWMA variance is the value before that return's update
+        ! (0 if none); ews_v0 > 0 resets the variance at a column's start
+        real(dp), allocatable :: ews_r(:), ews_v0(:)
+        integer, allocatable :: ews_obs(:)
     end type lv_data
 
     ! which terms the model has; the parameter vector holds the included ones
@@ -66,7 +80,7 @@ module qf_level_vol
     ! u_1, w_1, ..., log(nu - 2)
     type, public :: lv_spec
         logical :: components = .false., level = .false., inter = .false., slope = .false., ewma = .false.
-        logical :: garch = .false.
+        logical :: garch = .false., sym = .false., ewma_fit = .false.
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
         real(dp) :: kappa = 2                          ! used when fix_kappa
@@ -83,7 +97,7 @@ module qf_level_vol
     end type lv_fit
 
     public :: lv_prepare, lv_build, lv_size, lv_names, lv_start, lv_loglik, lv_obs_loglik, lv_fit_model, lv_logh, &
-        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params
+        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params, lv_vuong
 
 contains
 
@@ -108,6 +122,7 @@ contains
         real(dp) :: rr(size(cols)*panel%n), tt(size(cols)*panel%n), dv(size(cols)*panel%n), &
             sv(size(cols)*panel%n), ti(size(cols)*panel%n), ev(size(cols)*panel%n)
         integer :: di(size(cols)*panel%n), tj(size(cols)*panel%n)
+        integer, allocatable :: oix(:, :)
 
         n = panel%n
         lam = 0.94_dp
@@ -140,6 +155,8 @@ contains
             end if
         end do
         t0 = panel%t(1) + start_years
+        allocate(oix(n, panel%m))
+        oix = 0
         m = 0
         map = 0
         nd = 0
@@ -163,6 +180,7 @@ contains
                 di(m) = map(i)
                 tj(m) = j
                 ev(m) = log(ew(i, j))
+                oix(i, j) = m
             end do
         end do
         dat%n = m
@@ -182,6 +200,7 @@ contains
         do i = 1, n
             if (map(i) > 0) dat%date_str(map(i)) = panel%date(i)
         end do
+        call ewma_stream(panel, cols, tau_min, oix, dat)
         call lv_prepare(dat)
     end subroutine lv_build
 
@@ -231,6 +250,61 @@ contains
         end do
     end subroutine ewma_panel
 
+    ! the EWMA stream of the used columns (see lv_data), matching ewma_panel
+    pure subroutine ewma_stream(panel, cols, tau_min, oix, dat)
+        type(s97_panel), intent(in) :: panel
+        integer, intent(in) :: cols(:), oix(:, :)
+        real(dp), intent(in) :: tau_min
+        type(lv_data), intent(inout) :: dat
+        integer, parameter :: ninit = 60
+        real(dp) :: rs(size(cols)*panel%n), v0(size(cols)*panel%n), s0, r, vstart
+        integer :: ob(size(cols)*panel%n), i, j, k, cnt, ns
+
+        ns = 0
+        do k = 1, size(cols)
+            j = cols(k)
+            s0 = 0
+            cnt = 0
+            vstart = -1
+            do i = 2, panel%n
+                if (.not. valid_return(panel, i, j, tau_min)) cycle
+                r = panel%y(i, j) - panel%y(i - 1, j)
+                if (cnt < ninit) then
+                    s0 = s0 + r*r
+                    cnt = cnt + 1
+                    if (cnt == ninit) vstart = s0/ninit
+                    cycle
+                end if
+                ns = ns + 1
+                rs(ns) = r
+                ob(ns) = oix(i, j)
+                v0(ns) = vstart
+                vstart = -1
+            end do
+        end do
+        dat%ews_r = rs(1:ns)
+        dat%ews_v0 = v0(1:ns)
+        dat%ews_obs = ob(1:ns)
+    end subroutine ewma_stream
+
+    ! centered log EWMA variance of the observations at decay lam
+    pure subroutine ewma_from_stream(dat, lam, lw)
+        type(lv_data), intent(in) :: dat
+        real(dp), intent(in) :: lam
+        real(dp), intent(out) :: lw(:)
+        real(dp) :: v
+        integer :: k
+
+        lw = 0
+        v = 1
+        do k = 1, size(dat%ews_r)
+            if (dat%ews_v0(k) > 0) v = dat%ews_v0(k)
+            if (dat%ews_obs(k) > 0) lw(dat%ews_obs(k)) = log(v)
+            v = lam*v + (1 - lam)*dat%ews_r(k)**2
+        end do
+        if (size(lw) > 0) lw = lw - sum(lw)/size(lw)
+    end subroutine ewma_from_stream
+
     ! cache the calendar harmonics of each observation (call after filling t)
     pure subroutine lv_prepare(dat)
         type(lv_data), intent(inout) :: dat
@@ -248,7 +322,8 @@ contains
         type(lv_spec), intent(in) :: sp
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
-            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(3, 0, sp%garch) + 2*sp%nharm + merge(1, 0, sp%student)
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
+            + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(1, 0, sp%student)
     end function lv_size
 
     pure function lv_names(sp) result(nm)
@@ -279,12 +354,19 @@ contains
         if (sp%ewma) then
             k = k + 1
             nm(k) = 'phi_ewma'
+            if (sp%ewma_fit) then
+                k = k + 1
+                nm(k) = 'lgt_lam'
+            end if
         end if
         if (sp%garch) then
             nm(k + 1) = 'lgt_pers'
             nm(k + 2) = 'lgt_shr'
-            nm(k + 3) = 'theta'
-            k = k + 3
+            k = k + 2
+            if (.not. sp%sym) then
+                k = k + 1
+                nm(k) = 'theta'
+            end if
         end if
         do h = 1, sp%nharm
             write(nm(k + 1), '(a,i0)') 'cos', h
@@ -341,16 +423,17 @@ contains
             th(2) = 0.3_dp
         end if
         if (.not. sp%fix_kappa) th(3) = log(sp%kappa)
-        if (sp%garch) th(garch_index(sp):garch_index(sp) + 2) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp), 0.0_dp]
+        if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
+        if (sp%garch) th(garch_index(sp):garch_index(sp) + 1) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp)]
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
 
-    ! position of the first NAGARCH parameter
+    ! position of the first NAGARCH parameter (one past the EWMA parameters)
     pure integer function garch_index(sp) result(k)
         type(lv_spec), intent(in) :: sp
 
         k = 3 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
-            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma)
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit)
     end function garch_index
 
     ! NAGARCH omega = 1 - p, alpha, beta, theta and persistence p from th
@@ -364,7 +447,8 @@ contains
         k = garch_index(sp)
         pers = 1/(1 + exp(-th(k)))
         shr = 1/(1 + exp(-th(k + 1)))
-        theta = th(k + 2)
+        theta = 0
+        if (.not. sp%sym) theta = th(k + 2)
         alpha = shr*pers/(1 + theta**2)
         beta = (1 - shr)*pers
         omega = 1 - pers
@@ -420,8 +504,9 @@ contains
         if (sp%ewma) then
             k = k + 1
             seas = th(k)*lew
+            if (sp%ewma_fit) k = k + 1
         end if
-        if (sp%garch) k = k + 3
+        if (sp%garch) k = k + merge(2, 3, sp%sym)
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
             k = k + 2
@@ -444,10 +529,16 @@ contains
         real(dp), intent(out) :: l(:)
         real(dp), intent(out), optional :: hout(:)
         real(dp) :: nu, cst, lh, h, om, al, be, tg, pe, e
-        real(dp), allocatable :: g(:)
+        real(dp), allocatable :: g(:), lw(:)
         integer :: i, j
 
         nu = lv_nu(sp, th)
+        if (sp%ewma .and. sp%ewma_fit) then
+            allocate(lw(dat%n))
+            call ewma_from_stream(dat, 1/(1 + exp(-th(garch_index(sp) - 1))), lw)
+        else
+            lw = dat%lew
+        end if
         if (sp%student) cst = log_gamma(0.5_dp*(nu + 1)) - log_gamma(0.5_dp*nu) - 0.5_dp*log(pi*(nu - 2))
         if (sp%garch) then
             call lv_garch_params(sp, th, om, al, be, tg, pe)
@@ -455,7 +546,7 @@ contains
             g = 1
         end if
         do i = 1, dat%n
-            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), dat%lew(i), dat%hc(:, i), dat%hs(:, i))
+            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), lw(i), dat%hc(:, i), dat%hs(:, i))
             if (sp%garch) then
                 j = dat%tenor(i)
                 lh = lh + log(g(j))
@@ -473,6 +564,35 @@ contains
             end if
         end do
     end subroutine lv_obs_loglik
+
+    ! Date-clustered Vuong statistic for model 1 against model 2 from their
+    ! observation log-likelihoods: (sum_t D_t - penalty)/sqrt(T S), with D_t
+    ! the sum of l1 - l2 on date t and S the Newey-West long-run variance of
+    ! D_t (Bartlett weights, lag floor(4 (T/100)^(2/9))). penalty =
+    ! p_eff1 - p_eff2 makes it a test of the CLIC difference; z > 1.96
+    ! favors model 1 at 5% (for non-nested models; nested ones at the
+    ! boundary are non-standard).
+    pure real(dp) function lv_vuong(dat, l1, l2, penalty) result(z)
+        type(lv_data), intent(in) :: dat
+        real(dp), intent(in) :: l1(:), l2(:), penalty
+        real(dp) :: dd(dat%ndates), mu, s, gk
+        integer :: i, k, nt, lag
+
+        nt = dat%ndates
+        dd = 0
+        do i = 1, dat%n
+            dd(dat%date(i)) = dd(dat%date(i)) + l1(i) - l2(i)
+        end do
+        mu = sum(dd)/nt
+        lag = int(4*(nt/100.0_dp)**(2.0_dp/9))
+        s = sum((dd - mu)**2)/nt
+        do k = 1, min(lag, nt - 1)
+            gk = sum((dd(k + 1:nt) - mu)*(dd(1:nt - k) - mu))/nt
+            s = s + 2*(1 - k/(lag + 1.0_dp))*gk
+        end do
+        z = 0
+        if (s > 0) z = (sum(dd) - penalty)/sqrt(nt*s)
+    end function lv_vuong
 
     ! composite log-likelihood, optionally weighted by date (bootstrap)
     real(dp) function lv_loglik(sp, th, dat, wdate) result(ll)

@@ -4,7 +4,8 @@
 !
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
-!            [--components] [--ewma] [--ewma-lambda L] [--nagarch] [--boot B] [--block L] [--seed S]
+!            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
+!            [--controls] [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
 ! (default all) lists the columns (tenors) whose same-contract daily returns
@@ -22,7 +23,12 @@
 ! beyond recent volatility. --nagarch instead multiplies variance in every
 ! model by a unit-mean NAGARCH(1,1) component per column (spline-GARCH
 ! style), and prints realized volatility relative to the Samuelson + NAGARCH
-! model's conditional volatility by d.
+! model's conditional volatility by d; --garch is the same with symmetric
+! GARCH(1,1) (theta = 0). --ewma-fit-lambda (implies --ewma) also estimates
+! the EWMA decay, starting from L. --controls instead fits the level model
+! (2) and the full model (5) under each of four volatility controls (EWMA
+! with decay L, EWMA with estimated decay, GARCH, NAGARCH) and prints their
+! CLIC and the pairwise date-clustered Vuong statistics; nothing else.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -48,7 +54,7 @@ program commodity_level_vol
     integer, allocatable :: cols(:)
     integer :: na, i, k, kslope, nharm, nboot, blk, iseed, nmod, imain, nb
     real(dp) :: window, start_years, tau_min, kfix
-    logical :: gaussian, comp, have(5), ok, use_ewma, use_garch
+    logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
     real(dp), allocatable :: hv(:), lobs(:)
     real(dp) :: lam_ew
     real(dp), allocatable :: w(:, :), bpar(:, :)
@@ -59,7 +65,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--nagarch] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -74,6 +80,9 @@ program commodity_level_vol
     gaussian = .false.
     use_ewma = .false.
     use_garch = .false.
+    use_sym = .false.
+    fit_lam = .false.
+    controls = .false.
     lam_ew = 0.94_dp
     comp = .false.
     nboot = 100
@@ -93,6 +102,20 @@ program commodity_level_vol
             cycle
         case ('--nagarch')
             use_garch = .true.
+            i = i + 1
+            cycle
+        case ('--garch')
+            use_garch = .true.
+            use_sym = .true.
+            i = i + 1
+            cycle
+        case ('--ewma-fit-lambda')
+            use_ewma = .true.
+            fit_lam = .true.
+            i = i + 1
+            cycle
+        case ('--controls')
+            controls = .true.
             i = i + 1
             cycle
         case ('--ewma-lambda')
@@ -156,6 +179,11 @@ program commodity_level_vol
     write(output_unit, '(a,i0,a,i0,5a)') 'returns ', dat%n, ' on ', dat%ndates, ' dates (', dat%date_str(1), ' to ', &
         dat%date_str(dat%ndates), ')'
     call describe()
+    if (use_ewma .and. use_garch) error stop 'choose one of the EWMA and GARCH controls'
+    if (controls) then
+        call compare_controls()
+        stop
+    end if
 
     ! bootstrap weights, shared by the bins and the refits
     nb = max(nboot, 0)
@@ -170,6 +198,8 @@ program commodity_level_vol
     base%components = comp
     base%ewma = use_ewma
     base%garch = use_garch
+    base%sym = use_sym
+    base%ewma_fit = fit_lam
     base%nharm = nharm
     base%fix_kappa = kfix > 0
     if (kfix > 0) base%kappa = kfix
@@ -373,9 +403,87 @@ contains
         end do
         if (f%spec%garch) then
             call lv_garch_params(f%spec, f%theta, gom, gal, gbe, gth, gpe)
-            write(output_unit, '(4x,a,4f9.4)') 'NAGARCH alpha, beta, theta, persistence:', gal, gbe, gth, gpe
+            write(output_unit, '(4x,a,4f9.4)') merge('NAGARCH', 'GARCH  ', .not. f%spec%sym) &
+                //' alpha, beta, theta, persistence:', gal, gbe, gth, gpe
         end if
+        if (f%spec%ewma .and. f%spec%ewma_fit) write(output_unit, '(4x,a,f9.4)') 'EWMA decay:', &
+            1/(1 + exp(-lv_param(f%spec, f%theta, 'lgt_lam')))
     end subroutine print_params
+
+    ! models 2 (level) and 5 (level, interaction, slope) under four volatility
+    ! controls: CLIC table and pairwise date-clustered Vuong statistics
+    subroutine compare_controls()
+        integer, parameter :: nc = 4
+        character(len=22), parameter :: cname(nc) = [character(len=22) :: 'EWMA, fixed decay', 'EWMA, estimated decay', &
+            'GARCH (symmetric)', 'NAGARCH']
+        type(lv_spec) :: s1, sc(nc)
+        type(lv_fit) :: fc(nc)
+        real(dp), allocatable :: lc(:, :)
+        real(dp) :: clic(nc), gom, gal, gbe, gth, gpe, lam
+        integer :: mm, c1, c2, mods(2)
+        character(len=40) :: extra
+
+        mods = [2, 5]
+        allocate(lc(dat%n, nc))
+        do mm = 1, 2
+            s1 = lv_spec()
+            s1%student = .not. gaussian
+            s1%components = comp
+            s1%nharm = nharm
+            s1%fix_kappa = kfix > 0
+            if (kfix > 0) s1%kappa = kfix
+            s1%level = .true.
+            if (mods(mm) == 5) then
+                s1%inter = .true.
+                s1%slope = .true.
+            end if
+            sc = s1
+            sc(1)%ewma = .true.
+            sc(2)%ewma = .true.
+            sc(2)%ewma_fit = .true.
+            sc(3)%garch = .true.
+            sc(3)%sym = .true.
+            sc(4)%garch = .true.
+            do c1 = 1, nc
+                call lv_fit_model(sc(c1), dat, lv_start(sc(c1), dat), fc(c1), se=.true.)
+                call lv_obs_loglik(sc(c1), fc(c1)%theta, dat, lc(:, c1))
+                clic(c1) = -2*fc(c1)%loglik + 2*fc(c1)%p_eff
+            end do
+            write(output_unit, '(a,i1,a,f5.3,a)') 'model ', mods(mm), ' under four volatility controls (fixed EWMA decay ', &
+                dat%lam_ew, '); dCLIC against the best:'
+            write(output_unit, '(a)') '  control                     loglik  params   p_eff          CLIC     dCLIC  ' &
+                //'key parameters'
+            do c1 = 1, nc
+                extra = ''
+                if (sc(c1)%ewma) then
+                    lam = dat%lam_ew
+                    if (sc(c1)%ewma_fit) lam = 1/(1 + exp(-lv_param(sc(c1), fc(c1)%theta, 'lgt_lam')))
+                    write(extra, '(a,f6.3,a,f7.4)') 'phi ', lv_param(sc(c1), fc(c1)%theta, 'phi_ewma'), '  decay ', lam
+                else
+                    call lv_garch_params(sc(c1), fc(c1)%theta, gom, gal, gbe, gth, gpe)
+                    write(extra, '(a,f7.4,a,f6.3)') 'persistence ', gpe, '  theta ', gth
+                end if
+                write(output_unit, '(2x,a22,f14.2,i6,f9.2,f14.2,f10.2,2x,a,a)') cname(c1), fc(c1)%loglik, &
+                    size(fc(c1)%theta), fc(c1)%p_eff, clic(c1), clic(c1) - minval(clic), trim(extra), &
+                    merge('    ', '  NC', fc(c1)%converged)
+            end do
+            write(output_unit, '(a)') '  Vuong z (row against column; CLIC-penalized, date-clustered Newey-West; ' &
+                //'> 1.96 favors the row):'
+            write(output_unit, '(24x,4a10)') 'EWMA', 'EWMA-fit', 'GARCH', 'NAGARCH'
+            do c1 = 1, nc
+                write(output_unit, '(2x,a22)', advance='no') cname(c1)
+                do c2 = 1, nc
+                    if (c1 == c2) then
+                        write(output_unit, '(a10)', advance='no') '-'
+                    else
+                        write(output_unit, '(f10.2)', advance='no') lv_vuong(dat, lc(:, c1), lc(:, c2), &
+                            fc(c1)%p_eff - fc(c2)%p_eff)
+                    end if
+                end do
+                write(output_unit, '(a)') ''
+            end do
+        end do
+    end subroutine compare_controls
 
     ! main level model: bootstrap and fitted volatility by d
     subroutine report_main()

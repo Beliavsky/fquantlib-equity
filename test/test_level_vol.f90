@@ -116,7 +116,43 @@ contains
         print '(a,2i5,a,es10.2,a,es10.2)', 'build: returns kept, expected', dat%n, nexp, '; d and slope error', err, &
             '; EWMA error', eerr
         call expect(dat%n == nexp .and. err < 1.0e-12_dp .and. eerr < 1.0e-12_dp, 'panel to returns')
+        call check_variants(dat)
     end subroutine check_build
+
+    ! the estimated-decay EWMA at the build's decay, and NAGARCH at theta = 0,
+    ! give the same likelihood as the fixed EWMA and the symmetric GARCH;
+    ! the Vuong statistic is antisymmetric and zero against itself
+    subroutine check_variants(dat)
+        type(lv_data), intent(in) :: dat
+        type(lv_spec) :: s1, s2
+        real(dp) :: l1(dat%n), l2(dat%n), e1, e2, z12, z21
+
+        s1%level = .true.
+        s1%ewma = .true.
+        s2 = s1
+        s2%ewma_fit = .true.
+        call lv_obs_loglik(s1, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 0.7_dp, log(4.0_dp)], dat, l1)
+        call lv_obs_loglik(s2, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 0.7_dp, log(0.9_dp/0.1_dp), &
+            log(4.0_dp)], dat, l2)
+        e1 = maxval(abs(l1 - l2))
+        s1 = lv_spec()
+        s1%level = .true.
+        s1%garch = .true.
+        s2 = s1
+        s1%sym = .true.
+        call lv_obs_loglik(s1, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, log(4.0_dp)], dat, l1)
+        call lv_obs_loglik(s2, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, 0.0_dp, log(4.0_dp)], &
+            dat, l2)
+        e2 = maxval(abs(l1 - l2))
+        call lv_obs_loglik(s2, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, 0.5_dp, log(4.0_dp)], &
+            dat, l2)
+        z12 = lv_vuong(dat, l1, l2, 1.5_dp)
+        z21 = lv_vuong(dat, l2, l1, -1.5_dp)
+        print '(a,2es10.2,a,2f9.4,a,f6.2)', 'variants: fitted-decay EWMA and theta = 0 errors', e1, e2, &
+            '; Vuong z12, z21', z12, z21, '; self', lv_vuong(dat, l1, l1, 0.0_dp)
+        call expect(e1 < 1.0e-10_dp .and. e2 < 1.0e-12_dp .and. abs(z12 + z21) < 1.0e-12_dp .and. abs(z12) > 0 .and. &
+            lv_vuong(dat, l1, l1, 0.0_dp) == 0, 'EWMA decay, symmetric GARCH and Vuong')
+    end subroutine check_variants
 
     ! simulate returns from the log form with level x maturity, fit, compare
     subroutine check_recovery()

@@ -114,7 +114,10 @@ Options:
 - `--kappa` fixes κ;
 - `--boot B` and `--block L` set the bootstrap (default 100 replications of
   126-date blocks; 0 skips it);
-- `--start-years` and `--tau-min` set the sample.
+- `--start-years` and `--tau-min` set the sample;
+- `--ewma` (with `--ewma-lambda L`, default 0.94), `--ewma-fit-lambda`,
+  `--garch` and `--nagarch` add a volatility control;
+- `--controls` runs only the comparison of the four controls (below).
 
 The program prints:
 - the binned tables, of volatility and of realized volatility relative to
@@ -392,15 +395,83 @@ clustering was modeled. The quadratic is a poor form for the commodities
 where the effect is monotone; a linear level term, or the slope, fits them
 almost as well.
 
+## Comparing the volatility controls
+
+`--controls` fits the level model (2) and the full model (5) under four
+controls:
+- the EWMA with decay 0.94;
+- the EWMA with estimated decay;
+- symmetric GARCH(1,1), which is NAGARCH with θ = 0;
+- NAGARCH.
+
+For each control it prints CLIC and pairwise Vuong statistics. A Vuong
+statistic takes the composite log-likelihood difference summed by date,
+subtracts the p_eff difference so that it tests the CLIC difference, and
+divides by the date-clustered Newey–West standard error. All eight
+commodities run in about 20 minutes in parallel.
+
+The table below is for the level model.
+- **ΔCLIC** is measured against the best control.
+- **z** is the Vuong statistic of the best control against the runner-up
+  from the other family (EWMA or GARCH), and of NAGARCH against symmetric
+  GARCH.
+
+| | best | EWMA | EWMA, λ̂ | GARCH | NAGARCH | λ̂ | z best vs other family | z NAGARCH vs GARCH |
+|---|---|---|---|---|---|---|---|---|
+| CL | NAGARCH | 185 | 129 | 207 | 0 | 0.918 | 1.44 | 3.07 |
+| HO | NAGARCH | 73 | 71 | 91 | 0 | 0.926 | 1.07 | 1.99 |
+| HG | NAGARCH | 95 | 80 | 130 | 0 | 0.956 | 1.49 | 2.38 |
+| NG | NAGARCH | 109 | 99 | 12 | 0 | 0.928 | 1.66 | 0.58 |
+| GC | GARCH | 85 | 88 | 0 | 4 | 0.947 | 1.08 | −0.33 |
+| C | EWMA, λ̂ | 1 | 0 | 150 | 159 | 0.930 | 2.25 | −2.51 |
+| W | EWMA, λ̂ | 9 | 0 | 33 | 25 | 0.956 | 0.39 | 0.50 |
+| S | EWMA, λ̂ | 1 | 0 | 99 | 103 | 0.932 | 1.70 | −0.42 |
+
+Model 5 gives the same ranking, except that:
+- for wheat the fixed-decay EWMA is best;
+- for NG, GARCH and NAGARCH tie (z = 0.02).
+
+**Findings.**
+- **NAGARCH beats the EWMA for energy and copper only through leverage.**
+  Symmetric GARCH fits no better than the EWMA, or worse. θ is 0.41–0.63,
+  and NAGARCH against GARCH is significant (z 2.0–3.2).
+- **NG and gold prefer GARCH, without leverage.** For NG, GARCH and NAGARCH
+  are close (θ 0.2). For gold, symmetric GARCH is best (θ −0.11). Both beat
+  the EWMA by 85–109 CLIC points.
+- **The grains prefer the EWMA.** Corn's preference is significant in the
+  level model (z 2.2–2.4), but not in model 5 (z 1.9). For wheat the four controls are within 33 CLIC
+  points, and no Vuong statistic exceeds 0.6.
+- **Estimating the decay helps little.** λ̂ is 0.918–0.956. It gains 56 CLIC
+  points for CL and 10–15 for copper and NG, and no ranking against GARCH
+  changes. The EWMA loading φ is 0.72–0.82 everywhere: variance responds
+  less than one-for-one to the EWMA.
+- **Large CLIC differences are not significant.** Differences of 85–185 CLIC
+  points give Vuong z of only 1.1–1.8, because the daily log-likelihood
+  differences are heavy-tailed and clustered. Most comparisons between the
+  EWMA and GARCH families are not significant at 5%. Leverage is the
+  exception: the leverage parameter θ is identified sharply, so the
+  NAGARCH–GARCH comparison is significant.
+- **Caveats.**
+  - GARCH is nested in NAGARCH at θ = 0, so their Vuong statistic is only a
+    guide. A Wald test on θ with the clustered standard error makes the same
+    point.
+  - Two fits stopped at the iteration limit: corn NAGARCH and soybean GARCH
+    in model 5.
+
 ## Tests
 
-`test_level_vol` checks two things.
+`test_level_vol` checks the following.
 - **Panel to observations.** On a 200-date synthetic panel it checks that
   roll days, a missing price and a near-expiry contract drop out, and that d,
   the slope and the EWMA variance (against a direct recursion) are exact.
 - **Recovery.** It recovers the log-form parameters (Samuelson, level,
   interaction, EWMA loading; Gaussian errors) from 6,000 simulated dates ×
   3 tenors, all within 2.2 date-clustered standard errors.
+- **Control variants.** On the same panel:
+  - the estimated-decay EWMA at the build's decay matches the fixed EWMA's
+    likelihood (error 6e-15);
+  - NAGARCH at θ = 0 matches symmetric GARCH exactly;
+  - the Vuong statistic is antisymmetric, and zero against itself.
 - **NAGARCH recovery.** Level model × NAGARCH component (persistence 0.97,
   θ = 0.5), simulated per tenor; all eight parameters within 2 standard
   errors.
