@@ -314,8 +314,14 @@ Each entry is followed by the modules and guides that use it.
   `qf_gjr_garch`, `qf_gjr_garch_mc` and `qf_vx_garch`.
 - R. F. Engle and V. K. Ng (1993), Measuring and testing the impact of news on
   volatility, *Journal of Finance* 48(5), 1749–1778. NAGARCH in
-  `qf_garch_fit`, `qf_garch_options` and `qf_vx_garch`
-  ([VX_GARCH](VX_GARCH.md), [VXX_VOL](VXX_VOL.md)).
+  `qf_garch_fit`, `qf_garch_options`, `qf_vx_garch` and `qf_level_vol`
+  ([VX_GARCH](VX_GARCH.md), [VXX_VOL](VXX_VOL.md),
+  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- R. F. Engle and J. G. Rangel (2008), The spline-GARCH model for
+  low-frequency volatility and its global macroeconomic causes, *Review of
+  Financial Studies* 21(3), 1187–1222. A unit-mean GARCH component times a
+  slowly varying deterministic variance; the NAGARCH form of `qf_level_vol`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)) (unverified: page range).
 - J.-C. Duan (1995), The GARCH option pricing model, *Mathematical Finance*
   5(1), 13–32. Risk-neutral NAGARCH in `qf_garch_options`
   ([GARCH_OPTIONS](GARCH_OPTIONS.md)).

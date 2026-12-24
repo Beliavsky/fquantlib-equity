@@ -4,7 +4,7 @@
 !
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
-!            [--components] [--ewma] [--ewma-lambda L] [--boot B] [--block L] [--seed S]
+!            [--components] [--ewma] [--ewma-lambda L] [--nagarch] [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
 ! (default all) lists the columns (tenors) whose same-contract daily returns
@@ -19,7 +19,10 @@
 ! --ewma adds phi times the centered log RiskMetrics EWMA variance of the
 ! same column's past returns to log variance in every model (decay L,
 ! default 0.94, set by --ewma-lambda), so the level effect is measured
-! beyond recent volatility.
+! beyond recent volatility. --nagarch instead multiplies variance in every
+! model by a unit-mean NAGARCH(1,1) component per column (spline-GARCH
+! style), and prints realized volatility relative to the Samuelson + NAGARCH
+! model's conditional volatility by d.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -45,7 +48,8 @@ program commodity_level_vol
     integer, allocatable :: cols(:)
     integer :: na, i, k, kslope, nharm, nboot, blk, iseed, nmod, imain, nb
     real(dp) :: window, start_years, tau_min, kfix
-    logical :: gaussian, comp, have(5), ok, use_ewma
+    logical :: gaussian, comp, have(5), ok, use_ewma, use_garch
+    real(dp), allocatable :: hv(:), lobs(:)
     real(dp) :: lam_ew
     real(dp), allocatable :: w(:, :), bpar(:, :)
     real(dp), parameter :: edges(9) = [-huge(1.0_dp), -0.6_dp, -0.4_dp, -0.2_dp, 0.0_dp, 0.2_dp, 0.4_dp, 0.6_dp, &
@@ -55,7 +59,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--boot B] ' &
+            //'[--ewma-lambda L] [--nagarch] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -69,6 +73,7 @@ program commodity_level_vol
     kfix = -1
     gaussian = .false.
     use_ewma = .false.
+    use_garch = .false.
     lam_ew = 0.94_dp
     comp = .false.
     nboot = 100
@@ -84,6 +89,10 @@ program commodity_level_vol
             cycle
         case ('--ewma')
             use_ewma = .true.
+            i = i + 1
+            cycle
+        case ('--nagarch')
+            use_garch = .true.
             i = i + 1
             cycle
         case ('--ewma-lambda')
@@ -160,6 +169,7 @@ program commodity_level_vol
     base%student = .not. gaussian
     base%components = comp
     base%ewma = use_ewma
+    base%garch = use_garch
     base%nharm = nharm
     base%fix_kappa = kfix > 0
     if (kfix > 0) base%kappa = kfix
@@ -176,6 +186,11 @@ program commodity_level_vol
     nmod = 5
     imain = merge(2, 3, comp)
     call fit_models()
+    if (use_garch) then
+        allocate(hv(dat%n), lobs(dat%n))
+        call lv_obs_loglik(fit(1)%spec, fit(1)%theta, dat, lobs, hv)
+        call bins(.false., hv)
+    end if
     call report_main()
 
 contains
@@ -264,16 +279,22 @@ contains
         qv = y(max(1, min(m, nint(p*m))))
     end function quantile
 
-    subroutine bins(rel)
-        logical, intent(in) :: rel
+    subroutine bins(rel0, hvar)
+        logical, intent(in) :: rel0
+        real(dp), intent(in), optional :: hvar(:)
+        logical :: rel
         real(dp) :: vol, vb(max(nb, 1)), lo(3), hi(3), sc
         integer :: g, b, k2, nobs, ny, ndum, nydum
         character(len=6), parameter :: gname(3) = ['all   ', 'short ', 'long  ']
 
         lo = [0.0_dp, 0.0_dp, 0.4_dp]
         hi = [100.0_dp, 0.25_dp, 1.5_dp]
+        rel = rel0 .or. present(hvar)
         sc = merge(1.0_dp, 100.0_dp, rel)
-        if (rel) then
+        if (present(hvar)) then
+            write(output_unit, '(a)') 'realized / model 1 (Samuelson + NAGARCH) conditional volatility by d, with ' &
+                //'block-bootstrap 90% interval (model not refit), returns and distinct years:'
+        else if (rel) then
             write(output_unit, '(a,f5.3,a)') 'realized / EWMA volatility (decay ', dat%lam_ew, &
                 ') by d, with block-bootstrap 90% interval, returns and distinct years:'
         else
@@ -285,11 +306,11 @@ contains
                 merge(' (0.4 <= tau < 1.5)     ', '                        ', g == 3), g == 2)
             write(output_unit, '(a)') '          d bin      vol    5%     95%    returns  years'
             do b = 1, 8
-                call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vol, nobs, ny, relative=rel)
+                call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vol, nobs, ny, relative=rel0, hvar=hvar)
                 if (nobs == 0) cycle
                 do k2 = 1, nb
                     call lv_bin_vol(dat, edges(b), edges(b + 1), lo(g), hi(g), vb(k2), ndum, nydum, w(:, k2), &
-                        relative=rel)
+                        relative=rel0, hvar=hvar)
                 end do
                 if (nb == 0) then
                     write(output_unit, '(2x,a14,f8.3,16x,i10,i7)') bin_label(b), sc*vol, nobs, ny
@@ -342,12 +363,17 @@ contains
         type(lv_fit), intent(in) :: f
         integer, intent(in) :: m
         integer :: jj
+        real(dp) :: gom, gal, gbe, gth, gpe
 
         write(output_unit, '(a,i1,a,f7.3,a,f7.2,a)') 'model ', m, ' estimates (kappa ', lv_param(f%spec, f%theta, 'kappa'), &
             ', nu ', min(lv_nu(f%spec, f%theta), 999.0_dp), '):  name  estimate  se(Hessian)  se(date-clustered)'
         do jj = 1, size(f%theta)
             write(output_unit, '(4x,a8,3f12.5)') f%names(jj), f%theta(jj), f%se_hess(jj), f%se_cluster(jj)
         end do
+        if (f%spec%garch) then
+            call lv_garch_params(f%spec, f%theta, gom, gal, gbe, gth, gpe)
+            write(output_unit, '(4x,a,4f9.4)') 'NAGARCH alpha, beta, theta, persistence:', gal, gbe, gth, gpe
+        end if
     end subroutine print_params
 
     ! main level model: bootstrap and fitted volatility by d
@@ -394,7 +420,7 @@ contains
                 write(output_unit, '(2x,a10,f11.3)') dname(jj), dv(jj)
             end if
         end do
-        write(output_unit, '(a)') 'fitted annualized volatility (%) by d (seasonal and EWMA at their averages):'
+        write(output_unit, '(a)') 'fitted annualized volatility (%) by d (seasonal, EWMA or NAGARCH component at their averages):'
         write(output_unit, '(a,9f7.2)') '      d    ', [(-0.8_dp + 0.2_dp*(jj - 1), jj = 1, 9)]
         tv = [0.1_dp, 1.0_dp]
         do k2 = 1, 2

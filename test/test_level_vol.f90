@@ -9,6 +9,7 @@ program test_level_vol
     pass = .true.
     call check_build()
     call check_recovery()
+    call check_recovery_garch()
     if (.not. pass) then
         print '(a)', 'test_level_vol: FAILED'
         error stop 1
@@ -169,4 +170,60 @@ contains
         end do
         call expect(zmax < 4 .and. res%converged, 'level-volatility recovery')
     end subroutine check_recovery
+
+    ! simulate the level model times a unit-mean NAGARCH component per tenor, fit, compare
+    subroutine check_recovery_garch()
+        type(lv_data) :: dat
+        type(lv_spec) :: sp
+        type(lv_fit) :: res
+        integer, parameter :: nd = 6000, nt = 3
+        real(dp), parameter :: taus(3) = [0.05_dp, 0.4_dp, 1.0_dp]
+        real(dp) :: truth(8), d, zmax, z, u, g(nt), om, al, be, tg, pe, h, e
+        integer :: i, j, m
+
+        call random_seed(put=[(61*i + 7, i = 1, 64)])
+        sp%level = .true.
+        sp%garch = .true.
+        sp%student = .false.
+        sp%kappa = 2
+        truth = [log(0.0003_dp), 0.8_dp, log(2.5_dp), -0.3_dp, 2.0_dp, log(0.97_dp/0.03_dp), &
+            log(0.0773_dp/(1 - 0.0773_dp)), 0.5_dp]
+        call lv_garch_params(sp, truth, om, al, be, tg, pe)
+        dat%n = nd*nt
+        dat%ndates = nd
+        allocate(dat%r(dat%n), dat%tau(dat%n), dat%d(dat%n), dat%slope(dat%n), dat%t(dat%n), dat%date(dat%n), &
+            dat%tenor(dat%n), dat%date_str(nd), dat%lew(dat%n))
+        dat%date_str = '2000-01-01'
+        dat%lew = 0
+        d = 0
+        g = 1
+        m = 0
+        do i = 1, nd
+            d = 0.995_dp*d + 0.03_dp*normal()
+            do j = 1, nt
+                m = m + 1
+                call random_number(u)
+                dat%tau(m) = taus(j) + 0.1_dp*u
+                dat%d(m) = d
+                dat%slope(m) = 0
+                dat%t(m) = 2000 + i/252.0_dp
+                dat%date(m) = i
+                dat%tenor(m) = j
+                h = g(j)*exp(lv_logh(sp, truth, dat%tau(m), d, 0.0_dp, dat%t(m)))
+                e = normal()
+                dat%r(m) = sqrt(h)*e
+                g(j) = om + be*g(j) + al*g(j)*(e - tg)**2
+            end do
+        end do
+        call lv_prepare(dat)
+        call lv_fit_model(sp, dat, lv_start(sp, dat), res, se=.true.)
+        zmax = 0
+        print '(a,l2)', 'level x NAGARCH recovery from 6000 simulated dates x 3 tenors, converged', res%converged
+        do i = 1, 8
+            z = (res%theta(i) - truth(i))/res%se_cluster(i)
+            zmax = max(zmax, abs(z))
+            print '(4x,a8,3f11.5,f7.2)', res%names(i), truth(i), res%theta(i), res%se_cluster(i), z
+        end do
+        call expect(zmax < 4 .and. res%converged, 'level x NAGARCH recovery')
+    end subroutine check_recovery_garch
 end program test_level_vol

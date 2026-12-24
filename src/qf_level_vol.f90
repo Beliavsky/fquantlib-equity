@@ -28,6 +28,15 @@
 ! level structure) the level coefficients measure what the long-run price
 ! level adds beyond recent volatility: a GARCH-like control with a single
 ! parameter, so estimation costs about the same.
+! NAGARCH alternative (spline-GARCH style, Engle and Rangel 2008): h = g exp(D)
+! with D the log form above and, per column, a unit-mean NAGARCH(1,1)
+! component driven by the standardized return e = r/sqrt(h),
+!   g' = (1 - p) + beta g + alpha g (e - theta)^2,  p = beta + alpha (1 + theta^2),
+! updated at each of the column's observations (g = 1 at the start). The
+! deterministic terms then set the unconditional variance and the level
+! coefficients measure what the price level adds beyond volatility
+! clustering with leverage (theta > 0: falling prices raise volatility).
+! Parameters: logit p, logit of the share alpha (1 + theta^2)/p, and theta.
 ! Estimation maximizes the composite log-likelihood (returns of different
 ! tenors on a date treated as independent; inference therefore clusters by
 ! date or resamples whole dates). Block bootstrap: circular blocks of
@@ -53,9 +62,11 @@ module qf_level_vol
     end type lv_data
 
     ! which terms the model has; the parameter vector holds the included ones
-    ! in the order c, s (or c_S), log kappa, a, b, lam, g, phi, u_1, w_1, ..., log(nu - 2)
+    ! in the order c, s (or c_S), log kappa, a, b, lam, g, phi, (logit p, logit share, theta),
+    ! u_1, w_1, ..., log(nu - 2)
     type, public :: lv_spec
         logical :: components = .false., level = .false., inter = .false., slope = .false., ewma = .false.
+        logical :: garch = .false.
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
         real(dp) :: kappa = 2                          ! used when fix_kappa
@@ -71,7 +82,7 @@ module qf_level_vol
     end type lv_fit
 
     public :: lv_prepare, lv_build, lv_size, lv_names, lv_start, lv_loglik, lv_obs_loglik, lv_fit_model, lv_logh, &
-        lv_bin_vol, lv_block_weights, lv_param, lv_nu
+        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params
 
 contains
 
@@ -236,7 +247,7 @@ contains
         type(lv_spec), intent(in) :: sp
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
-            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + 2*sp%nharm + merge(1, 0, sp%student)
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(3, 0, sp%garch) + 2*sp%nharm + merge(1, 0, sp%student)
     end function lv_size
 
     pure function lv_names(sp) result(nm)
@@ -267,6 +278,12 @@ contains
         if (sp%ewma) then
             k = k + 1
             nm(k) = 'phi_ewma'
+        end if
+        if (sp%garch) then
+            nm(k + 1) = 'lgt_pers'
+            nm(k + 2) = 'lgt_shr'
+            nm(k + 3) = 'theta'
+            k = k + 3
         end if
         do h = 1, sp%nharm
             write(nm(k + 1), '(a,i0)') 'cos', h
@@ -323,8 +340,34 @@ contains
             th(2) = 0.3_dp
         end if
         if (.not. sp%fix_kappa) th(3) = log(sp%kappa)
+        if (sp%garch) th(garch_index(sp):garch_index(sp) + 2) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp), 0.0_dp]
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
+
+    ! position of the first NAGARCH parameter
+    pure integer function garch_index(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = 3 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma)
+    end function garch_index
+
+    ! NAGARCH omega = 1 - p, alpha, beta, theta and persistence p from th
+    pure subroutine lv_garch_params(sp, th, omega, alpha, beta, theta, pers)
+        type(lv_spec), intent(in) :: sp
+        real(dp), intent(in) :: th(:)
+        real(dp), intent(out) :: omega, alpha, beta, theta, pers
+        real(dp) :: shr
+        integer :: k
+
+        k = garch_index(sp)
+        pers = 1/(1 + exp(-th(k)))
+        shr = 1/(1 + exp(-th(k + 1)))
+        theta = th(k + 2)
+        alpha = shr*pers/(1 + theta**2)
+        beta = (1 - shr)*pers
+        omega = 1 - pers
+    end subroutine lv_garch_params
 
     ! log h of observation (tau, d, slope, t), with centered log EWMA
     ! variance lew (default 0, its sample average)
@@ -377,6 +420,7 @@ contains
             k = k + 1
             seas = th(k)*lew
         end if
+        if (sp%garch) k = k + 3
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
             k = k + 2
@@ -389,23 +433,42 @@ contains
     end function logh_core
 
     ! log-likelihood of each observation
-    pure subroutine lv_obs_loglik(sp, th, dat, l)
+    ! (observations are in date order, so the NAGARCH recursion of each
+    ! column runs through its observations); hout returns the conditional
+    ! variances
+    pure subroutine lv_obs_loglik(sp, th, dat, l, hout)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:)
         type(lv_data), intent(in) :: dat
         real(dp), intent(out) :: l(:)
-        real(dp) :: nu, cst, lh, h
-        integer :: i
+        real(dp), intent(out), optional :: hout(:)
+        real(dp) :: nu, cst, lh, h, om, al, be, tg, pe, e
+        real(dp), allocatable :: g(:)
+        integer :: i, j
 
         nu = lv_nu(sp, th)
         if (sp%student) cst = log_gamma(0.5_dp*(nu + 1)) - log_gamma(0.5_dp*nu) - 0.5_dp*log(pi*(nu - 2))
+        if (sp%garch) then
+            call lv_garch_params(sp, th, om, al, be, tg, pe)
+            allocate(g(maxval(dat%tenor)))
+            g = 1
+        end if
         do i = 1, dat%n
             lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), dat%lew(i), dat%hc(:, i), dat%hs(:, i))
+            if (sp%garch) then
+                j = dat%tenor(i)
+                lh = lh + log(g(j))
+            end if
             h = exp(lh)
+            if (present(hout)) hout(i) = h
             if (sp%student) then
                 l(i) = cst - 0.5_dp*lh - 0.5_dp*(nu + 1)*log(1 + dat%r(i)**2/((nu - 2)*h))
             else
                 l(i) = -0.5_dp*(log(twopi) + lh + dat%r(i)**2/h)
+            end if
+            if (sp%garch) then
+                e = dat%r(i)/sqrt(h)
+                g(j) = om + be*g(j) + al*g(j)*(e - tg)**2
             end if
         end do
     end subroutine lv_obs_loglik
@@ -561,13 +624,15 @@ contains
     ! distinct calendar years among them
     ! with relative, sqrt(mean r^2/v) instead: realized volatility relative
     ! to the EWMA forecast (1 when the EWMA is unbiased)
-    subroutine lv_bin_vol(dat, lo, hi, taulo, tauhi, vol, nobs, nyears, wdate, relative)
+    ! (or, given hvar, relative to the conditional variances hvar)
+    subroutine lv_bin_vol(dat, lo, hi, taulo, tauhi, vol, nobs, nyears, wdate, relative, hvar)
         type(lv_data), intent(in) :: dat
         real(dp), intent(in) :: lo, hi, taulo, tauhi
         real(dp), intent(out) :: vol
         integer, intent(out) :: nobs, nyears
         real(dp), intent(in), optional :: wdate(:)
         logical, intent(in), optional :: relative
+        real(dp), intent(in), optional :: hvar(:)
         real(dp) :: s, w, wi, sc
         logical :: rel
         logical :: seen(1900:2100)
@@ -575,6 +640,7 @@ contains
 
         rel = .false.
         if (present(relative)) rel = relative
+        if (present(hvar)) rel = .true.
         s = 0
         w = 0
         nobs = 0
@@ -585,6 +651,7 @@ contains
             if (present(wdate)) wi = wdate(dat%date(i))
             sc = 1
             if (rel) sc = exp(-(dat%lew(i) + dat%lew_mean))
+            if (present(hvar)) sc = 1/hvar(i)
             s = s + wi*sc*dat%r(i)**2
             w = w + wi
             nobs = nobs + 1

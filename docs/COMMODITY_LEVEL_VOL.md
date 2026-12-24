@@ -10,8 +10,8 @@ stock-outs) bring more volatility than normal prices do. The theory of
 storage predicts the high-price side (Deaton and Laroque 1992; Ng and Pirrong
 1994; Kogan, Livdan and Yaron 2009). The study controls for the Samuelson
 (1965) maturity effect and for calendar seasonality. Recent volatility can
-be controlled for by a RiskMetrics EWMA (`--ewma`), which adds one parameter
-where GARCH would add several and a recursion inside the likelihood.
+be controlled for by a RiskMetrics EWMA (`--ewma`, one parameter) or by a
+NAGARCH(1,1) component (`--nagarch`, three parameters).
 
 `qf_level_vol` holds the model and estimators; `commodity_level_vol` runs the
 study on one daily futures panel.
@@ -284,6 +284,75 @@ If it is about twice the clustered standard errors, b stays significant for
 CL, HO and NG, and becomes marginal (1.5–1.7 standard errors) for the grains,
 copper and gold.
 
+## Controlling for volatility clustering with NAGARCH
+
+`--nagarch` multiplies the deterministic variance by a unit-mean NAGARCH(1,1)
+component, in the style of spline-GARCH (Engle and Rangel 2008):
+
+    h = g·e^D,   g' = (1 − p) + β g + α g (e − θ)²,   p = β + α(1 + θ²),
+
+Here:
+- D is the log form above;
+- e = r/√h is the standardized return;
+- each tenor column has its own g, updated at its observations and started
+  at 1.
+
+The deterministic terms set the long-run variance that g reverts to. θ > 0
+is the leverage effect: falling prices raise volatility. The parameters are
+logit p, the logit of α(1 + θ²)/p, and θ, so the process is always
+stationary. All eight commodities fit in 4 minutes in parallel without the
+bootstrap. The program also prints realized volatility relative to the
+conditional volatility of the Samuelson + NAGARCH model, by d bin.
+
+The table uses W = 5, two harmonics, Student-t errors and date-clustered
+standard errors. The columns:
+- **θ** is from model 1 → model 2;
+- **ratios** are at τ = 0.1, relative to d = 0, for the long-run variance;
+- **vs EWMA** is the level + NAGARCH log-likelihood minus level + EWMA.
+
+| | persistence | θ | LR level | a (se) | b (se) | vol ratio d = −0.5 | vol ratio d = +0.5 | vs EWMA |
+|---|---|---|---|---|---|---|---|---|
+| CL | 0.992 | 0.32 → 0.55 | 294 | 0.80 (0.27) | 1.76 (0.28) | 1.01 | 1.51 | +106 |
+| HO | 0.993 | 0.18 → 0.41 | 221 | 0.50 (0.39) | 1.87 (0.38) | 1.13 | 1.47 | +52 |
+| NG | 0.994 | −0.15 → 0.22 | 108 | 1.30 (0.39) | 0.39 (0.25) | 0.74 | 1.51 | +66 |
+| HG | 0.996 | 0.17 → 0.63 | 124 | 1.76 (0.49) | 0.00 (0.49) | 0.67 | 1.50 | +62 |
+| C | 0.995 | −0.14 → −0.04 | 32 | 0.89 (0.56) | −1.32 (0.65) | 0.68 | 1.06 | −63 |
+| W | 0.996 | −0.33 → −0.21 | 24 | 0.37 (0.35) | 0.73 (0.41) | 1.00 | 1.19 | +7 |
+| S | 0.990 | −0.18 → 0.08 | 104 | 1.88 (0.47) | −1.28 (1.19) | 0.45 | 1.47 | −37 |
+| GC | 0.998 | −0.54 → −0.11 | 77 | 2.78 (0.81) | −0.08 (0.49) | 0.50 | 1.97 | +55 |
+
+**Findings.**
+- **NAGARCH against EWMA.** NAGARCH fits better than EWMA for six of eight
+  commodities, by 7–106 points with two more parameters. Corn and soybeans
+  are better with the EWMA. Persistence is 0.990–0.998.
+- **The level term survives.** Given NAGARCH it adds 12–147 log-likelihood
+  points (LR 24–294): more than with the EWMA for CL, HO and copper, less
+  for corn and wheat. In corn and wheat the level barely matters once
+  clustering is modeled.
+- **Energy's U splits in two.** For CL the low-price side disappears
+  (ratio 1.01 at d = −0.5). When the level enters, the leverage parameter θ
+  rises from 0.32 to 0.55: the high volatility after crashes is clustering
+  plus leverage. The high-price side remains, ×1.5 for CL and HO. HO keeps a
+  small low-price effect (1.13).
+- **Elsewhere the effect is monotone: volatility rises with the price.**
+  This holds for NG, copper, soybeans and gold. b is insignificant or
+  negative, so d\* is undefined. The ratios are large (gold 0.50 and 1.97),
+  but they describe the long-run variance that a near-unit-root GARCH
+  reverts to. With persistence above 0.99 the level term mostly captures
+  low-frequency volatility, and over d = ±0.5 it extrapolates beyond most of
+  the data (d has a standard deviation of 0.2–0.36).
+- **Residual check.** Realized volatility relative to the Samuelson +
+  NAGARCH conditional volatility is mildly U-shaped for energy:
+  - CL: 0.95–0.99 near d = 0, 1.08–1.10 in the extreme bins;
+  - NG: 0.96 near d = 0, 1.10–1.16 at the extremes;
+  - gold: within 0.98–1.07.
+
+**Caveats.** The bootstrap has not been run on these models, and the
+date-clustered standard errors were 2–3 times too small before volatility
+clustering was modeled. The quadratic is a poor form for the commodities
+where the effect is monotone; a linear level term, or the slope, fits them
+almost as well.
+
 ## Tests
 
 `test_level_vol` checks two things.
@@ -293,6 +362,9 @@ copper and gold.
 - **Recovery.** It recovers the log-form parameters (Samuelson, level,
   interaction, EWMA loading; Gaussian errors) from 6,000 simulated dates ×
   3 tenors, all within 2.2 date-clustered standard errors.
+- **NAGARCH recovery.** Level model × NAGARCH component (persistence 0.97,
+  θ = 0.5), simulated per tenor; all eight parameters within 2 standard
+  errors.
 
 ## References
 
@@ -306,5 +378,9 @@ copper and gold.
   Samuelson hypothesis.
 - L. Kogan, D. Livdan and A. Yaron (2009), Oil futures prices in a production
   economy with investment constraints.
+- R. F. Engle and V. K. Ng (1993), Measuring and testing the impact of news
+  on volatility (NAGARCH).
+- R. F. Engle and J. G. Rangel (2008), The spline-GARCH model for
+  low-frequency volatility and its global macroeconomic causes.
 
 See [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
