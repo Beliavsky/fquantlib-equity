@@ -77,6 +77,7 @@ module qf_level_vol
         real(dp), allocatable :: theta(:), se_hess(:), se_cluster(:)
         character(len=8), allocatable :: names(:)
         real(dp) :: loglik = 0
+        real(dp) :: p_eff = 0                          ! tr(J H^-1), composite-likelihood effective parameters
         integer :: iterations = 0
         logical :: converged = .false.
     end type lv_fit
@@ -569,6 +570,10 @@ contains
         call invert(hs, hi, ok)
         if (.not. ok) return
         b = matmul(transpose(sc), sc)
+        res%p_eff = 0
+        do i = 1, np
+            res%p_eff = res%p_eff + dot_product(b(i, :), hi(:, i))
+        end do
         b = matmul(hi, matmul(b, hi))
         do i = 1, np
             res%se_hess(i) = sqrt(max(hi(i, i), 0.0_dp))

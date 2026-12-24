@@ -343,15 +343,16 @@ contains
         character(len=40), parameter :: label(5) = [character(len=40) :: 'Samuelson only', '+ level (a d + b d^2)', &
             '+ level x maturity (lam)', '+ slope (no level)', '+ level, level x maturity, slope']
 
-        write(output_unit, '(a)') 'model comparison (composite log-likelihood; LR against Samuelson only):'
-        write(output_unit, '(a)') '  model                                     loglik     params       AIC        LR'
+        write(output_unit, '(a)') 'model comparison (composite log-likelihood; LR against Samuelson only;'
+        write(output_unit, '(a)') '  p_eff = tr(J H^-1) with J the date-clustered score outer product, CLIC = -2 loglik + 2 p_eff):'
+        write(output_unit, '(a)') '  model                                     loglik     params       AIC        LR     p_eff          CLIC'
         do m = 1, nmod
             if (.not. have(m)) cycle
             call lv_fit_model(sp(m), dat, lv_start(sp(m), dat), fit(m), se=.true.)
             np = size(fit(m)%theta)
-            write(output_unit, '(2x,i1,1x,a40,f12.2,i6,f14.2,f10.2,a)') m, label(m), &
+            write(output_unit, '(2x,i1,1x,a40,f12.2,i6,f14.2,f10.2,f10.2,f14.2,a)') m, label(m), &
                 fit(m)%loglik, np, -2*fit(m)%loglik + 2*np, 2*(fit(m)%loglik - fit(1)%loglik), &
-                merge('   ', ' NC', fit(m)%converged)
+                fit(m)%p_eff, -2*fit(m)%loglik + 2*fit(m)%p_eff, merge('   ', ' NC', fit(m)%converged)
         end do
         do m = 1, nmod
             if (.not. have(m)) cycle

@@ -322,6 +322,10 @@ Each entry is followed by the modules and guides that use it.
   Financial Studies* 21(3), 1187–1222. A unit-mean GARCH component times a
   slowly varying deterministic variance; the NAGARCH form of `qf_level_vol`
   ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)) (unverified: page range).
+- C. Varin and P. Vidoni (2005), A note on composite likelihood inference and
+  model selection, *Biometrika* 92(3), 519–528. The CLIC with effective
+  parameters tr(J H⁻¹), printed by `commodity_level_vol`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
 - J.-C. Duan (1995), The GARCH option pricing model, *Mathematical Finance*
   5(1), 13–32. Risk-neutral NAGARCH in `qf_garch_options`
   ([GARCH_OPTIONS](GARCH_OPTIONS.md)).

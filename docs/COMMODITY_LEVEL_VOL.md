@@ -81,6 +81,22 @@ too small. The study reports:
 The bootstrap also captures the volatility clustering that the model leaves
 out, and it gives the widest intervals.
 
+**Model selection.** Because the composite likelihood counts each date about
+five times, AIC's penalty of 2k is far too small, and the LR statistics are
+not χ². The model table therefore also prints the composite-likelihood
+information criterion of Varin and Vidoni (2005):
+
+    CLIC = −2 ℓ_c + 2 p_eff,   p_eff = tr(J H⁻¹)
+
+Here:
+- ℓ_c is the composite log-likelihood;
+- H is the negative Hessian;
+- J is the outer product of the scores summed by date (the "meat" of the
+  sandwich).
+
+When the likelihood is correctly specified and the tenors are independent,
+p_eff equals k. In these fits it is 3.0–4.4 times k.
+
 **Binned volatility.** Without any functional form, √(252·mean r²) is
 computed for d in bins of width 0.2. This is done for all maturities, for
 short maturities (τ < 0.25) and for long ones (0.4 ≤ τ < 1.5), with
@@ -322,9 +338,10 @@ standard errors. The columns:
 | GC | 0.998 | −0.54 → −0.11 | 77 | 2.78 (0.81) | −0.08 (0.49) | 0.50 | 1.97 | +55 |
 
 **Findings.**
-- **NAGARCH against EWMA.** NAGARCH fits better than EWMA for six of eight
-  commodities, by 7–106 points with two more parameters. Corn and soybeans
-  are better with the EWMA. Persistence is 0.990–0.998.
+- **NAGARCH against EWMA.** NAGARCH has the higher log-likelihood for six
+  of eight commodities, by 7–106 points with two more parameters. Corn and
+  soybeans are better with the EWMA. By CLIC (below), wheat also prefers the
+  EWMA. Persistence is 0.990–0.998.
 - **The level term survives.** Given NAGARCH it adds 12–147 log-likelihood
   points (LR 24–294): more than with the EWMA for CL, HO and copper, less
   for corn and wheat. In corn and wheat the level barely matters once
@@ -346,6 +363,28 @@ standard errors. The columns:
   - CL: 0.95–0.99 near d = 0, 1.08–1.10 in the extreme bins;
   - NG: 0.96 near d = 0, 1.10–1.16 at the extremes;
   - gold: within 0.98–1.07.
+
+**AIC and CLIC.** NAGARCH has two more parameters than the EWMA (model 1:
+11 against 9). AIC charges only 4 points for them. CLIC charges 23–32, because
+p_eff rises by 11.5–15.9. The table compares CLIC between EWMA (λ = 0.94) and
+NAGARCH; positive values favor NAGARCH.
+
+| | p_eff, level model (EWMA → NAGARCH) | ΔCLIC, level model | ΔCLIC, best model of each family |
+|---|---|---|---|
+| CL | 41.8 → 54.8 | +185 | +211 (EWMA 2, NAGARCH 5) |
+| HO | 42.9 → 58.7 | +73 | +119 (5, 5) |
+| NG | 39.3 → 50.8 | +109 | +115 (2, 3) |
+| HG | 40.6 → 55.1 | +95 | +89 (5, 2) |
+| C | 35.3 → 51.1 | −158 | −144 (2, 5) |
+| W | 33.3 → 48.0 | −16 | −60 (5, 2) |
+| S | 35.8 → 50.0 | −102 | −93 (3, 5) |
+| GC | 41.0 → 55.2 | +81 | +81 (2, 2) |
+
+CLIC confirms NAGARCH for energy, copper and gold. Corn, wheat and soybeans
+prefer the EWMA: wheat flips from AIC's +10 to −16. Within each family CLIC
+still selects a level model over the Samuelson model, by 8–303 points. For
+corn, NAGARCH models 4 and 5 stop at the iteration limit, with the same
+log-likelihood as runs that converged.
 
 **Caveats.** The bootstrap has not been run on these models, and the
 date-clustered standard errors were 2–3 times too small before volatility
@@ -382,5 +421,7 @@ almost as well.
   on volatility (NAGARCH).
 - R. F. Engle and J. G. Rangel (2008), The spline-GARCH model for
   low-frequency volatility and its global macroeconomic causes.
+- C. Varin and P. Vidoni (2005), A note on composite likelihood inference
+  and model selection.
 
 See [BIBLIOGRAPHY](BIBLIOGRAPHY.md).
