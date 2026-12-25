@@ -385,7 +385,20 @@ Each entry is followed by the modules and guides that use it.
   `tools/spy_realized.py`.
 - M. Parkinson (1980), The extreme value method for estimating the variance of
   the rate of return, *Journal of Business* 53(1), 61–65.
-  [VIX_FUTURES_HISTORY](VIX_FUTURES_HISTORY.md).
+  [VIX_FUTURES_HISTORY](VIX_FUTURES_HISTORY.md),
+  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md).
+- M. B. Garman and M. J. Klass (1980), On the estimation of security price
+  volatilities from historical data, *Journal of Business* 53(1), 67–78.
+  Range estimator of `qf_level_vol` ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- L. C. G. Rogers and S. E. Satchell (1991), Estimating variance from high,
+  low and closing prices, *Annals of Applied Probability* 1(4), 504–512.
+  Drift-robust range estimator of `qf_level_vol`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- N. Shephard and K. Sheppard (2010), Realising the future: forecasting with
+  high-frequency-based volatility (HEAVY) models, *Journal of Applied
+  Econometrics* 25(2), 197–231. Realized measures driving short-run and
+  returns long-run volatility; compare the combined close and range EWMA
+  of [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md).
 
 ## Smiles, surfaces and densities
 

@@ -5,7 +5,8 @@
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
 !            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
-!            [--controls] [--calendar H] [--cross] [--boot B] [--block L] [--seed S]
+!            [--controls] [--calendar H] [--cross] [--ohlc FILE [--range-est K] [--range-lambda L]]
+!            [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
 ! (default all) lists the columns (tenors) whose same-contract daily returns
@@ -43,6 +44,14 @@
 ! columns, + the shorter and the longer columns' EWMAs separately, and the
 ! other columns' EWMA alone, compared by CLIC, with the loadings and their
 ! date-clustered standard errors.
+! --ohlc FILE (from tools/futures_panel.py --ohlc) instead asks whether a
+! range-based EWMA (squared overnight return plus an intraday estimator from
+! the open, high, low and settlement: K = 1 Parkinson, 2 Garman-Klass, the
+! default, 3 Rogers-Satchell; decay L, default the EWMA decay) predicts
+! close-to-close volatility better than the close-return EWMA: the level
+! model (with harmonics) with the close EWMA at fixed and estimated decay,
+! the range EWMA at fixed and estimated decay, and both, compared by CLIC,
+! with Vuong statistics of range against close.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -71,6 +80,10 @@ program commodity_level_vol
     logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
     integer :: ncal
     logical :: cross
+    character(len=512) :: ohlc_path
+    integer :: rest
+    real(dp) :: lam_r
+    real(dp), allocatable :: ohlc(:, :, :)
     real(dp), allocatable :: hv(:), lobs(:)
     real(dp) :: lam_ew
     real(dp), allocatable :: w(:, :), bpar(:, :)
@@ -81,7 +94,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -101,6 +114,9 @@ program commodity_level_vol
     controls = .false.
     ncal = -1
     cross = .false.
+    ohlc_path = ''
+    rest = 2
+    lam_r = -1
     lam_ew = 0.94_dp
     comp = .false.
     nboot = 100
@@ -136,6 +152,14 @@ program commodity_level_vol
             controls = .true.
             i = i + 1
             cycle
+        case ('--ohlc')
+            call get_command_argument(i + 1, ohlc_path)
+        case ('--range-est')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) rest
+        case ('--range-lambda')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) lam_r
         case ('--cross')
             cross = .true.
             i = i + 1
@@ -194,7 +218,14 @@ program commodity_level_vol
         cols = [(i, i = 1, pn%m)]
     end if
     if (any(cols < 1) .or. any(cols > pn%m) .or. kslope < 2 .or. kslope > pn%m) error stop 'column out of range'
-    call lv_build(pn, cols, window, kslope, start_years, tau_min, dat, lam_ew)
+    if (len_trim(ohlc_path) > 0) then
+        call lv_read_ohlc(ohlc_path, pn, ohlc, ok)
+        if (.not. ok) error stop 'cannot read the OHLC file, or its dates differ from the panel'
+        if (lam_r <= 0) lam_r = lam_ew
+        call lv_build(pn, cols, window, kslope, start_years, tau_min, dat, lam_ew, ohlc=ohlc, est=rest, lam_r=lam_r)
+    else
+        call lv_build(pn, cols, window, kslope, start_years, tau_min, dat, lam_ew)
+    end if
     if (dat%n < 100) error stop 'too few returns'
     call seed_rng(iseed)
 
@@ -211,6 +242,10 @@ program commodity_level_vol
     end if
     if (cross) then
         call cross_study()
+        stop
+    end if
+    if (len_trim(ohlc_path) > 0) then
+        call range_study()
         stop
     end if
 
@@ -517,6 +552,70 @@ contains
             end do
         end do
     end subroutine compare_controls
+
+    ! range-based EWMA against the close-return EWMA
+    subroutine range_study()
+        integer, parameter :: nc = 5
+        character(len=30), parameter :: cname(nc) = [character(len=30) :: 'close EWMA, fixed decay', &
+            'close EWMA, estimated decay', 'range EWMA, fixed decay', 'range EWMA, estimated decay', &
+            'close + range, est. decays']
+        character(len=16), parameter :: ename(3) = [character(len=16) :: 'Parkinson', 'Garman-Klass', 'Rogers-Satchell']
+        type(lv_spec) :: s1, sc(nc)
+        type(lv_fit) :: fc(nc)
+        real(dp) :: clic(nc), lc(dat%n, nc), lam
+        integer :: c1, kk
+
+        write(output_unit, '(3a,f6.3)') 'range estimator: overnight^2 + ', trim(ename(max(1, min(3, rest)))), &
+            ', range EWMA decay', dat%lam_r
+        write(output_unit, '(a,f7.3,a,f7.3,a,f7.3)') 'share of proxies falling back to r^2', dat%range_fallback, &
+            ';  mean proxy / mean r^2', dat%range_ratio, ';  corr(log close EWMA, log range EWMA)', &
+            corr_where(dat%lew, dat%lew_r, dat%lew_r == dat%lew_r)
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%nharm = nharm
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        sc = s1
+        sc(1)%ewma = .true.
+        sc(2)%ewma = .true.
+        sc(2)%ewma_fit = .true.
+        sc(3)%range = .true.
+        sc(4)%range = .true.
+        sc(4)%range_fit = .true.
+        sc(5)%ewma = .true.
+        sc(5)%ewma_fit = .true.
+        sc(5)%range = .true.
+        sc(5)%range_fit = .true.
+        do c1 = 1, nc
+            call lv_fit_model(sc(c1), dat, lv_start(sc(c1), dat), fc(c1), se=.true.)
+            call lv_obs_loglik(sc(c1), fc(c1)%theta, dat, lc(:, c1))
+            clic(c1) = -2*fc(c1)%loglik + 2*fc(c1)%p_eff
+        end do
+        write(output_unit, '(a)') 'level model with close and range EWMA terms; dCLIC against the best:'
+        write(output_unit, '(a)') '  EWMA terms                          loglik  params   p_eff          CLIC     dCLIC  ' &
+            //'loadings (se date-clustered), decays'
+        do c1 = 1, nc
+            write(output_unit, '(2x,a30,f14.2,i6,f9.2,f14.2,f10.2,2x)', advance='no') cname(c1), fc(c1)%loglik, &
+                size(fc(c1)%theta), fc(c1)%p_eff, clic(c1), clic(c1) - minval(clic)
+            do kk = 1, size(fc(c1)%theta)
+                select case (fc(c1)%names(kk))
+                case ('phi_ewma', 'phi_rng')
+                    write(output_unit, '(a,f7.3,a,f6.3,a)', advance='no') trim(fc(c1)%names(kk))//' ', &
+                        fc(c1)%theta(kk), ' (', fc(c1)%se_cluster(kk), ')  '
+                case ('lgt_lam', 'lgt_lamr')
+                    lam = 1/(1 + exp(-fc(c1)%theta(kk)))
+                    write(output_unit, '(a,f7.4,a)', advance='no') merge('lam_c ', 'lam_r ', fc(c1)%names(kk) == 'lgt_lam'), &
+                        lam, '  '
+                end select
+            end do
+            write(output_unit, '(a)') merge('    ', '  NC', fc(c1)%converged)
+        end do
+        write(output_unit, '(a,2f7.2)') '  Vuong z, range against close (fixed decays; estimated decays):', &
+            lv_vuong(dat, lc(:, 3), lc(:, 1), fc(3)%p_eff - fc(1)%p_eff), lv_vuong(dat, lc(:, 4), lc(:, 2), &
+            fc(4)%p_eff - fc(2)%p_eff)
+    end subroutine range_study
 
     ! other contract months' EWMA variance against the own EWMA
     subroutine cross_study()

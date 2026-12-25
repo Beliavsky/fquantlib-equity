@@ -33,10 +33,19 @@ compounded) from --rates, or nan. --rates is a CSV of date,close of the
 13-week T-bill discount yield in percent (Yahoo ^IRX); --fetch-irx PATH
 downloads it with yfinance and saves it to PATH.
 
+--ohlc DIR PATH also writes PATH, aligned line by line with the panel:
+  date  O_1 H_1 L_1 C_1  ...  O_m H_m L_m C_m
+from the per-contract files DIR/SYM.csv (columns date, PX_OPEN, PX_HIGH,
+PX_LOW, PX_LAST; one-letter roots padded, e.g. C_Z10.csv), nan where the
+file, the date or a field is missing, or where PX_LAST differs from the
+panel price by more than 0.5% (a different contract under a reused
+two-digit year).
+
 The panel is derived from the input; keep it outside the repository when the
 input is licensed data.
 """
 import argparse
+import os
 import datetime as dt
 import math
 import re
@@ -134,6 +143,8 @@ def main():
     ap.add_argument("--end", default=None, help="last date YYYY-MM-DD")
     ap.add_argument("--rates", default=None, help="CSV date,close of ^IRX (percent)")
     ap.add_argument("--fetch-irx", default=None, metavar="PATH", help="download ^IRX history to PATH and use it")
+    ap.add_argument("--ohlc", nargs=2, default=None, metavar=("DIR", "PATH"),
+                    help="per-contract OHLC files and the aligned OHLC output")
     a = ap.parse_args()
 
     tenors = [int(x) for x in a.tenors.split(",")]
@@ -167,6 +178,32 @@ def main():
     cache = {}
     nbad = 0
     lines = []
+    olines = []
+    ofiles = {}
+    nmis = nchk = 0
+
+    def ohlc_row(sym, d, f):
+        """O, H, L, C of contract sym on date d from its Bloomberg file, or nans."""
+        nonlocal nmis, nchk
+        if sym not in ofiles:
+            fn = os.path.join(a.ohlc[0], sym + ".csv")
+            if os.path.exists(fn):
+                t = pd.read_csv(fn, na_values=["NA"])
+                t.index = pd.to_datetime(t["date"]).dt.date
+                ofiles[sym] = t[~t.index.duplicated()]
+            else:
+                ofiles[sym] = None
+        t = ofiles[sym]
+        if t is None or d not in t.index:
+            return [math.nan] * 4
+        r = t.loc[d]
+        v = [float(r[c]) for c in ("PX_OPEN", "PX_HIGH", "PX_LOW", "PX_LAST")]
+        if v[3] == v[3]:
+            nchk += 1
+            if abs(v[3] - f) > 0.005 * abs(f):
+                nmis += 1
+                return [math.nan] * 4
+        return v
     for _, row in df.iterrows():
         d = row.Date.date()
         fields = [d.isoformat(), f"{decimal_year(d):.6f}"]
@@ -176,6 +213,7 @@ def main():
         else:
             fields.append("nan")
         nok = 0
+        ofields = [d.isoformat()]
         for k in tenors:
             p = row.get(f"{root}{k}")
             s = row.get(f"sym{k}")
@@ -199,13 +237,22 @@ def main():
             if f == f:
                 nok += 1
             fields += [f"{tau:.6f}", f"{tdel:.4f}", f"{f:.6g}"]
+            if a.ohlc:
+                ov = ohlc_row(s, d, f) if f == f else [math.nan] * 4
+                ofields += [f"{x:.6g}" for x in ov]
         if nok:
             lines.append(" ".join(fields))
+            olines.append(" ".join(ofields))
     with open(a.out, "w", encoding="utf-8", newline="\n") as fo:
         fo.write(f"# {root} tenors {' '.join(map(str, tenors))} {'daily' if a.daily else 'weekly'}"
                  f" rates {'yes' if rates is not None else 'no'}\n")
         fo.write("\n".join(lines) + "\n")
     print(f"wrote {a.out}: {len(lines)} dates, {len(tenors)} tenors, {nbad} contracts dropped (expired or price <= 0)")
+    if a.ohlc:
+        with open(a.ohlc[1], "w", encoding="utf-8", newline="\n") as fo:
+            fo.write(f"# {root} tenors {' '.join(map(str, tenors))} ohlc\n")
+            fo.write("\n".join(olines) + "\n")
+        print(f"wrote {a.ohlc[1]}: {nchk} closes checked, {nmis} differing from the panel by more than 0.5% (set to nan)")
 
 
 if __name__ == "__main__":

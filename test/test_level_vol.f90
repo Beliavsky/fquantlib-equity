@@ -149,7 +149,54 @@ contains
             count(dat%cal == 8) > 0 .and. count(dat%cal == 7) > 0, 'panel to returns')
         call check_variants(dat)
         call check_other(dat)
+        call check_range(pn)
     end subroutine check_build
+
+    ! without usable bars the range EWMA is the close EWMA; with bars the
+    ! proxy is the squared overnight return plus Garman-Klass
+    subroutine check_range(pn)
+        type(s97_panel), intent(in) :: pn
+        type(lv_data) :: d1, d2
+        real(dp), allocatable :: ohlc(:, :, :)
+        real(dp) :: e1, qx, o, h, l, c, cp
+        integer :: i, j, k, kk
+        real(dp), parameter :: ln2 = 0.6931471805599453_dp
+
+        allocate(ohlc(pn%n, pn%m, 4))
+        ohlc = ieee_value(0.0_dp, ieee_quiet_nan)
+        call lv_build(pn, [1, 2], 1.0_dp, 2, 1.5_dp, 0.02_dp, d1, 0.9_dp, ohlc=ohlc)
+        e1 = maxval(abs(d1%lew_r - d1%lew))
+        do i = 2, pn%n
+            do j = 1, pn%m
+                cp = exp(pn%y(i - 1, j))
+                c = exp(pn%y(i, j))
+                ohlc(i, j, 1) = cp*exp(0.002_dp*sin(1.0_dp*i + j))
+                ohlc(i, j, 2) = max(ohlc(i, j, 1), c)*(1 + 0.01_dp*(1 + cos(0.3_dp*i)))
+                ohlc(i, j, 3) = min(ohlc(i, j, 1), c)*(1 - 0.008_dp*(1 + sin(0.2_dp*i*j)))
+                ohlc(i, j, 4) = c
+            end do
+        end do
+        call lv_build(pn, [1, 2], 1.0_dp, 2, 1.5_dp, 0.02_dp, d2, 0.9_dp, ohlc=ohlc, est=2)
+        ! observation of column 1 at date 130
+        qx = -1
+        do k = 1, d2%n
+            if (abs(d2%t(k) - pn%t(130)) < 1.0e-9_dp .and. d2%tenor(k) == 1) then
+                do kk = 1, size(d2%ewr_obs)
+                    if (d2%ewr_obs(kk) == k) qx = d2%ewr_q(kk)
+                end do
+            end if
+        end do
+        o = ohlc(130, 1, 1)
+        h = ohlc(130, 1, 2)
+        l = ohlc(130, 1, 3)
+        c = exp(pn%y(130, 1))
+        cp = exp(pn%y(129, 1))
+        qx = qx - (0.5_dp*log(h/l)**2 - (2*ln2 - 1)*log(c/o)**2 + log(o/cp)**2)
+        print '(a,es10.2,a,f5.2,a,es10.2,a,f5.2)', 'range: no bars, range - close EWMA', e1, ' (fallback share', &
+            d1%range_fallback, '); Garman-Klass proxy error', qx, ' (fallback share', d2%range_fallback
+        call expect(e1 < 1.0e-12_dp .and. d1%range_fallback == 1 .and. abs(qx) < 1.0e-14_dp .and. &
+            d2%range_fallback == 0, 'range-based EWMA')
+    end subroutine check_range
 
     ! with two columns the other-month EWMA of column 1 is column 2's own
     ! (up to centering), there is no shorter column for column 1 and no

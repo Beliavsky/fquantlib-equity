@@ -58,6 +58,15 @@
 ! the observations where it is defined and zero elsewhere. With or without
 ! the own EWMA term, they measure whether other months' recent volatility
 ! predicts a contract's volatility beyond its own.
+! Range-based variance (lv_build with ohlc): for each same-contract return
+! the daily variance proxy q = ln(O/C_prev)^2 + an intraday estimator from
+! the day's open, high, low and settlement (high and low widened to cover
+! the open and the settlement): Garman-Klass 0.5 ln(H/L)^2 - (2 ln 2 - 1)
+! ln(C/O)^2 (default), Parkinson ln(H/L)^2/(4 ln 2) or Rogers-Satchell
+! u (u - c) + d (d - c) with u, d, c the logs of H, L, C over O. Days
+! without a usable bar (a missing field or H = L) use r^2. Its EWMA (decay
+! lam_r, started like the close EWMA) enters log variance as phi_r times the
+! centered log (range); range_fit estimates lam_r.
 ! Model selection: the composite likelihood counts each date about once per
 ! tenor, so AIC's 2k is too small; lv_fit holds p_eff = tr(J H^-1) for the
 ! CLIC (Varin and Vidoni 2005), and lv_vuong gives a date-clustered Vuong
@@ -90,6 +99,12 @@ module qf_level_vol
         ! (0 if none); ews_v0 > 0 resets the variance at a column's start
         real(dp), allocatable :: ews_r(:), ews_v0(:)
         integer, allocatable :: ews_obs(:)
+        ! the same for the range-based proxy q (ewr_q holds q, not a return),
+        ! its centered log EWMA at decay lam_r, the share of proxy values that
+        ! fell back to r^2 and mean q / mean r^2 over the observations
+        real(dp), allocatable :: ewr_q(:), ewr_v0(:), lew_r(:)
+        integer, allocatable :: ewr_obs(:)
+        real(dp) :: lam_r = 0.94_dp, range_fallback = 0, range_ratio = 0
         integer, allocatable :: cal(:)                 ! calendar code (see above; 0 if unknown)
         ! centered log mean EWMA variance of the other, shorter and longer
         ! used columns (zero where there are none)
@@ -104,6 +119,7 @@ module qf_level_vol
         logical :: garch = .false., sym = .false., ewma_fit = .false.
         logical :: weekday = .false., weekend = .false.
         integer :: other = 0                           ! other months' EWMA: 0 none, 1 all others, 2 shorter and longer
+        logical :: range = .false., range_fit = .false.  ! range-based EWMA term, its decay estimated
         integer :: nwk = 0                             ! harmonics of the weekend effect
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
@@ -121,7 +137,8 @@ module qf_level_vol
     end type lv_fit
 
     public :: lv_prepare, lv_build, lv_size, lv_names, lv_start, lv_loglik, lv_obs_loglik, lv_fit_model, lv_logh, &
-        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params, lv_vuong, lv_cal_ratio, lv_weekend_log
+        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params, lv_vuong, lv_cal_ratio, lv_weekend_log, &
+        lv_read_ohlc
 
 contains
 
@@ -132,13 +149,17 @@ contains
     ! Build the observations from a daily panel: tenors cols(:), window W
     ! years, slope between column 1 and column kslope, sample from
     ! start_years after the first date, returns dropped when tau < tau_min;
-    ! lam_ew (default 0.94) is the EWMA decay.
-    subroutine lv_build(panel, cols, window, kslope, start_years, tau_min, dat, lam_ew)
+    ! lam_ew (default 0.94) is the EWMA decay. With ohlc(n, m, 4) (open,
+    ! high, low, settlement, aligned with the panel) the range-based EWMA is
+    ! built too, with estimator est (1 Parkinson, 2 Garman-Klass, the
+    ! default, 3 Rogers-Satchell) and decay lam_r (default lam_ew).
+    subroutine lv_build(panel, cols, window, kslope, start_years, tau_min, dat, lam_ew, ohlc, est, lam_r)
         type(s97_panel), intent(in) :: panel
         integer, intent(in) :: cols(:), kslope
         real(dp), intent(in) :: window, start_years, tau_min
         type(lv_data), intent(out) :: dat
-        real(dp), intent(in), optional :: lam_ew
+        real(dp), intent(in), optional :: lam_ew, ohlc(:, :, :), lam_r
+        integer, intent(in), optional :: est
         real(dp), allocatable :: dd(:), sl(:), csum(:), ew(:, :)
         integer, allocatable :: ccnt(:), map(:)
         real(dp) :: t0, lam
@@ -233,8 +254,173 @@ contains
             if (map(i) > 0) dat%date_str(map(i)) = panel%date(i)
         end do
         call ewma_stream(panel, cols, tau_min, oix, dat)
+        if (present(ohlc)) then
+            dat%lam_r = lam
+            if (present(lam_r)) dat%lam_r = lam_r
+            k = 2
+            if (present(est)) k = est
+            call range_stream(panel, cols, tau_min, oix, ohlc, k, dat)
+            allocate(dat%lew_r(dat%n))
+            call ewma_from(dat%ewr_q, dat%ewr_v0, dat%ewr_obs, dat%lam_r, dat%lew_r)
+        end if
         call lv_prepare(dat)
     end subroutine lv_build
+
+    ! Read an OHLC file from tools/futures_panel.py --ohlc, aligned line by
+    ! line with the panel: ohlc(i, j, 1:4) = open, high, low, settlement
+    ! (NaN if missing); ok is false if a date differs from the panel's.
+    subroutine lv_read_ohlc(path, panel, ohlc, ok)
+        character(len=*), intent(in) :: path
+        type(s97_panel), intent(in) :: panel
+        real(dp), allocatable, intent(out) :: ohlc(:, :, :)
+        logical, intent(out) :: ok
+        character(len=4096) :: line
+        character(len=10) :: dstr
+        character(len=32) :: tok(4*panel%m + 1)
+        integer :: u, io, i, j, q
+
+        allocate(ohlc(panel%n, panel%m, 4))
+        ohlc = nan()
+        ok = .false.
+        open(newunit=u, file=path, status='old', action='read', iostat=io)
+        if (io /= 0) return
+        i = 0
+        do
+            read(u, '(a)', iostat=io) line
+            if (io /= 0) exit
+            if (line(1:1) == '#' .or. len_trim(line) == 0) cycle
+            i = i + 1
+            if (i > panel%n) then
+                close(u)
+                return
+            end if
+            read(line, *, iostat=io) tok
+            if (io /= 0) then
+                close(u)
+                return
+            end if
+            dstr = tok(1)(1:10)
+            if (dstr /= panel%date(i)) then
+                close(u)
+                return
+            end if
+            do j = 1, panel%m
+                do q = 1, 4
+                    if (tok(1 + 4*(j - 1) + q)(1:3) /= 'nan') read(tok(1 + 4*(j - 1) + q), *, iostat=io) ohlc(i, j, q)
+                    if (io /= 0) ohlc(i, j, q) = nan()
+                end do
+            end do
+        end do
+        close(u)
+        ok = i == panel%n
+    end subroutine lv_read_ohlc
+
+    ! range-based variance proxy of the return on date i in column j (see the
+    ! module header), or r^2 without a usable bar; fell is true then
+    pure subroutine range_proxy(panel, ohlc, i, j, est, q, fell)
+        type(s97_panel), intent(in) :: panel
+        real(dp), intent(in) :: ohlc(:, :, :)
+        integer, intent(in) :: i, j, est
+        real(dp), intent(out) :: q
+        logical, intent(out) :: fell
+        real(dp) :: o, h, l, c, cp, u, dn, cc, hl
+        real(dp), parameter :: ln2 = 0.6931471805599453_dp
+
+        q = (panel%y(i, j) - panel%y(i - 1, j))**2
+        fell = .true.
+        o = ohlc(i, j, 1)
+        h = ohlc(i, j, 2)
+        l = ohlc(i, j, 3)
+        c = exp(panel%y(i, j))
+        cp = exp(panel%y(i - 1, j))
+        if (ieee_is_nan(o) .or. ieee_is_nan(h) .or. ieee_is_nan(l)) return
+        if (o <= 0 .or. l <= 0) return
+        h = max(h, o, c)
+        l = min(l, o, c)
+        if (h <= l) return
+        hl = log(h/l)
+        u = log(h/o)
+        dn = log(l/o)
+        cc = log(c/o)
+        select case (est)
+        case (1)
+            q = hl**2/(4*ln2)
+        case (3)
+            q = u*(u - cc) + dn*(dn - cc)
+        case default
+            q = 0.5_dp*hl**2 - (2*ln2 - 1)*cc**2
+        end select
+        q = max(q, 0.0_dp) + log(o/cp)**2
+        fell = .false.
+    end subroutine range_proxy
+
+    ! the stream of range proxies of the used columns, like ewma_stream
+    pure subroutine range_stream(panel, cols, tau_min, oix, ohlc, est, dat)
+        type(s97_panel), intent(in) :: panel
+        integer, intent(in) :: cols(:), oix(:, :), est
+        real(dp), intent(in) :: tau_min, ohlc(:, :, :)
+        type(lv_data), intent(inout) :: dat
+        integer, parameter :: ninit = 60
+        real(dp) :: qs(size(cols)*panel%n), v0(size(cols)*panel%n), s0, q, vstart, sq, sr
+        integer :: ob(size(cols)*panel%n), i, j, k, cnt, ns, nf, nq
+        logical :: fell
+
+        ns = 0
+        nf = 0
+        nq = 0
+        sq = 0
+        sr = 0
+        do k = 1, size(cols)
+            j = cols(k)
+            s0 = 0
+            cnt = 0
+            vstart = -1
+            do i = 2, panel%n
+                if (.not. valid_return(panel, i, j, tau_min)) cycle
+                call range_proxy(panel, ohlc, i, j, est, q, fell)
+                if (cnt < ninit) then
+                    s0 = s0 + q
+                    cnt = cnt + 1
+                    if (cnt == ninit) vstart = s0/ninit
+                    cycle
+                end if
+                ns = ns + 1
+                qs(ns) = q
+                ob(ns) = oix(i, j)
+                v0(ns) = vstart
+                vstart = -1
+                if (oix(i, j) > 0) then
+                    nq = nq + 1
+                    if (fell) nf = nf + 1
+                    sq = sq + q
+                    sr = sr + (panel%y(i, j) - panel%y(i - 1, j))**2
+                end if
+            end do
+        end do
+        dat%ewr_q = qs(1:ns)
+        dat%ewr_v0 = v0(1:ns)
+        dat%ewr_obs = ob(1:ns)
+        dat%range_fallback = real(nf, dp)/max(nq, 1)
+        dat%range_ratio = sq/max(sr, tiny(1.0_dp))
+    end subroutine range_stream
+
+    ! centered log EWMA, at decay lam, of a stream of variance proxies
+    pure subroutine ewma_from(sq, sv0, sob, lam, lw)
+        real(dp), intent(in) :: sq(:), sv0(:), lam
+        integer, intent(in) :: sob(:)
+        real(dp), intent(out) :: lw(:)
+        real(dp) :: v
+        integer :: k
+
+        lw = 0
+        v = 1
+        do k = 1, size(sq)
+            if (sv0(k) > 0) v = sv0(k)
+            if (sob(k) > 0) lw(sob(k)) = log(v)
+            v = lam*v + (1 - lam)*sq(k)
+        end do
+        if (size(lw) > 0) lw = lw - sum(lw)/size(lw)
+    end subroutine ewma_from
 
     ! log mean EWMA variance of the used columns other than cols(k), shorter
     ! (cols(1:k-1)) and longer (cols(k+1:)), over those with a finite value
@@ -439,6 +625,10 @@ contains
             allocate(dat%cal(dat%n))
             dat%cal = 0
         end if
+        if (.not. allocated(dat%lew_r)) then
+            allocate(dat%lew_r(dat%n))
+            dat%lew_r = 0
+        end if
         if (.not. allocated(dat%lew_o)) then
             allocate(dat%lew_o(dat%n), dat%lew_s(dat%n), dat%lew_l(dat%n))
             dat%lew_o = 0
@@ -458,7 +648,7 @@ contains
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
             .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
-            + sp%other + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(3, 0, sp%weekday) &
+            + sp%other + n_range(sp) + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(3, 0, sp%weekday) &
             + merge(1 + 2*sp%nwk, 0, sp%weekend) + merge(1, 0, sp%student)
     end function lv_size
 
@@ -502,6 +692,14 @@ contains
             nm(k + 1) = 'psi_shrt'
             nm(k + 2) = 'psi_long'
             k = k + 2
+        end if
+        if (sp%range) then
+            k = k + 1
+            nm(k) = 'phi_rng'
+            if (sp%range_fit) then
+                k = k + 1
+                nm(k) = 'lgt_lamr'
+            end if
         end if
         if (sp%garch) then
             nm(k + 1) = 'lgt_pers'
@@ -580,7 +778,8 @@ contains
             th(2) = 0.3_dp
         end if
         if (.not. sp%fix_kappa) th(3) = log(sp%kappa)
-        if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - sp%other - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
+        if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - sp%other - n_range(sp) - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
+        if (sp%range .and. sp%range_fit) th(garch_index(sp) - 1) = log(dat%lam_r/(1 - dat%lam_r))
         if (sp%garch) th(garch_index(sp):garch_index(sp) + 1) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp)]
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
@@ -591,8 +790,15 @@ contains
 
         k = 3 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
             .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
-            + sp%other
+            + sp%other + n_range(sp)
     end function garch_index
+
+    ! number of range-EWMA parameters
+    pure integer function n_range(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = merge(1, 0, sp%range) + merge(1, 0, sp%range .and. sp%range_fit)
+    end function n_range
 
     ! NAGARCH omega = 1 - p, alpha, beta, theta and persistence p from th
     pure subroutine lv_garch_params(sp, th, omega, alpha, beta, theta, pers)
@@ -631,7 +837,7 @@ contains
         if (present(lew)) le = lew
         c = 0
         if (present(cal)) c = cal
-        lh = logh_core(sp, th, tau, d, slope, le, hc, hs, c, [0.0_dp, 0.0_dp, 0.0_dp])
+        lh = logh_core(sp, th, tau, d, slope, le, hc, hs, c, [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
     end function lv_logh
 
     ! the weekend log variance effect delta(t) (0 without the weekend term)
@@ -684,7 +890,7 @@ contains
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, lew, hc(3), hs(3)
         integer, intent(in) :: cal
-        real(dp), intent(in) :: oth(3)          ! lew_o, lew_s, lew_l
+        real(dp), intent(in) :: oth(4)          ! lew_o, lew_s, lew_l, lew_r
         real(dp) :: kap, e, lev, seas
         integer :: k, h
 
@@ -722,6 +928,11 @@ contains
             seas = seas + th(k + 1)*oth(2) + th(k + 2)*oth(3)
             k = k + 2
         end if
+        if (sp%range) then
+            k = k + 1
+            seas = seas + th(k)*oth(4)
+            if (sp%range_fit) k = k + 1
+        end if
         if (sp%garch) k = k + merge(2, 3, sp%sym)
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
@@ -746,15 +957,21 @@ contains
         real(dp), intent(out) :: l(:)
         real(dp), intent(out), optional :: hout(:)
         real(dp) :: nu, cst, lh, h, om, al, be, tg, pe, e
-        real(dp), allocatable :: g(:), lw(:)
+        real(dp), allocatable :: g(:), lw(:), lwr(:)
         integer :: i, j
 
         nu = lv_nu(sp, th)
         if (sp%ewma .and. sp%ewma_fit) then
             allocate(lw(dat%n))
-            call ewma_from_stream(dat, 1/(1 + exp(-th(garch_index(sp) - sp%other - 1))), lw)
+            call ewma_from_stream(dat, 1/(1 + exp(-th(garch_index(sp) - sp%other - n_range(sp) - 1))), lw)
         else
             lw = dat%lew
+        end if
+        if (sp%range .and. sp%range_fit) then
+            allocate(lwr(dat%n))
+            call ewma_from(dat%ewr_q, dat%ewr_v0, dat%ewr_obs, 1/(1 + exp(-th(garch_index(sp) - 1))), lwr)
+        else
+            lwr = dat%lew_r
         end if
         if (sp%student) cst = log_gamma(0.5_dp*(nu + 1)) - log_gamma(0.5_dp*nu) - 0.5_dp*log(pi*(nu - 2))
         if (sp%garch) then
@@ -764,7 +981,7 @@ contains
         end if
         do i = 1, dat%n
             lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), lw(i), dat%hc(:, i), dat%hs(:, i), dat%cal(i), &
-                [dat%lew_o(i), dat%lew_s(i), dat%lew_l(i)])
+                [dat%lew_o(i), dat%lew_s(i), dat%lew_l(i), lwr(i)])
             if (sp%garch) then
                 j = dat%tenor(i)
                 lh = lh + log(g(j))

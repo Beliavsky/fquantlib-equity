@@ -119,7 +119,9 @@ Options:
   `--garch` and `--nagarch` add a volatility control;
 - `--controls` runs only the comparison of the four controls (below);
 - `--calendar H` runs only the weekend and weekday study (below);
-- `--cross` runs only the study of other contract months (below).
+- `--cross` runs only the study of other contract months (below);
+- `--ohlc FILE` runs only the comparison of range-based and close-based
+  volatility (below), with `--range-est K` and `--range-lambda L`.
 
 The program prints:
 - the binned tables, of volatility and of realized volatility relative to
@@ -633,6 +635,90 @@ The columns of the table:
   a common volatility factor would serve better than separate per-column
   GARCH factors.
 
+## Do daily OHLC ranges predict close-to-close volatility better?
+
+**Data.** `tools/futures_panel.py --ohlc DIR PATH` writes a companion file
+aligned line by line with the daily panel. For each date and tenor it holds
+the open, high, low and settlement of the panel's contract, taken from the
+per-contract Bloomberg files (`PX_OPEN`, `PX_HIGH`, `PX_LOW`, `PX_LAST`).
+- Every one of the 41,000–60,000 settlements per commodity matches the panel
+  price.
+- Tenors 1–4 have usable bars on nearly every day since the 1970s and 1980s.
+- The 12th month often has degenerate bars, with no trades (O = H = L = C).
+
+**Proxy.** For each same-contract return:
+
+    q = ln(O/C_prev)² + intraday estimator
+
+The intraday estimator is one of:
+- Parkinson, ln(H/L)²/(4 ln 2);
+- Garman–Klass, 0.5 ln(H/L)² − (2 ln 2 − 1) ln(C/O)²;
+- Rogers–Satchell, u(u − c) + d(d − c), with u, d and c the logs of H, L and
+  C relative to O.
+
+H and L are widened to cover the open and the settlement. A day without a
+usable bar (a missing field, or H = L) uses r² instead. The share of such
+days is 0.2–6% for energy and the grains and about 21% for copper and gold,
+mostly from the 12th month.
+
+**Models.** The proxy's EWMA enters log variance like the close EWMA.
+`--ohlc` fits the level model, with two harmonics, five ways:
+- the close EWMA at decay 0.94;
+- the close EWMA with estimated decay;
+- the range EWMA at decay 0.94;
+- the range EWMA with estimated decay;
+- both, with estimated decays.
+
+All eight commodities run in about 20 minutes per estimator in parallel.
+
+**Choice of estimator.** Parkinson is the best range proxy for every
+commodity. Garman–Klass is next, and Rogers–Satchell is worst. The two that
+use the open and the settlement suffer from timing mismatches: in the
+electronic era the open is the evening session's open, and H and L cover
+hours after the settlement. Parkinson uses only H and L.
+
+The table is for Parkinson, with estimated decays. The columns:
+- **range vs close** is the CLIC improvement of the range EWMA alone over
+  the close EWMA alone, with its Vuong z;
+- **both vs best single** is the CLIC improvement of the combined model;
+- the loadings and decays are those of the combined model.
+
+| | range vs close (z) | both vs best single | φ_close (se) | φ_range (se) | λ_close | λ_range |
+|---|---|---|---|---|---|---|
+| CL | +567 (5.9) | +15 | 0.17 (0.07) | 0.64 (0.07) | 0.97 | 0.83 |
+| HO | +295 (3.1) | +117 | 0.31 (0.05) | 0.52 (0.05) | 0.98 | 0.80 |
+| S | +195 (2.9) | +60 | 0.23 (0.05) | 0.69 (0.04) | 1.00 | 0.89 |
+| NG | +30 (0.4) | +141 | 0.43 (0.05) | 0.41 (0.06) | 0.95 | 0.83 |
+| HG | +8 (0.1) | +231 | 0.46 (0.05) | 0.41 (0.05) | 0.98 | 0.83 |
+| C | +6 (0.1) | +185 | 0.31 (0.05) | 0.55 (0.05) | 0.82 | 0.96 |
+| W | −28 (−0.3) | +248 | 0.47 (0.05) | 0.44 (0.05) | 0.99 | 0.83 |
+| GC | −161 (−1.3) | +191 | 0.52 (0.04) | 0.30 (0.04) | 0.96 | 0.84 |
+
+**Findings.**
+- **Ranges add information everywhere.** For every commodity the combined
+  model beats either EWMA alone, by 15–248 CLIC points. Both loadings are
+  significant: the range loading has z 7–17, and the close loading z 2.4–12.
+- **Ranges alone beat closes alone only for CL, HO and soybeans** (z
+  2.9–5.9). For CL, the range EWMA alone captures nearly everything: the
+  combined model gains only 15 more points. For NG, copper, corn and wheat
+  the two single proxies are about equal. For gold the close EWMA is better
+  (z −1.3). Gold's mean range proxy is 1.3–1.6 times its mean r², so its H
+  and L cover more than the settlement-to-settlement window, or contain bad
+  prints.
+- **The two proxies work at different horizons.** The range EWMA decays
+  fast (λ 0.80–0.89 in the combined model) and the close EWMA slowly
+  (0.95–1.00). Recent ranges measure short-run volatility, and closes
+  measure the slow component. This is the structure of the HEAVY model
+  (Shephard and Sheppard 2010), which drives short-run volatility with
+  realized measures and long-run volatility with returns. Corn reverses the
+  pattern (λ 0.82 close, 0.96 range).
+- **Caveats.**
+  - The proxies enter a fixed-decay recursion in log variance with no GARCH
+    component. A NAGARCH or HEAVY-style recursion driven by the range would
+    be the parametric counterpart.
+  - The pre-electronic and electronic eras mix different session definitions
+    of H and L; the sample is not split by era here.
+
 ## Tests
 
 `test_level_vol` checks the following.
@@ -650,6 +736,9 @@ The columns of the table:
 - **Other months.** With two columns, column 1's other-month EWMA equals
   column 2's own EWMA up to centering (spread 0). The shorter and longer
   terms vanish where they are undefined.
+- **Range proxy.** Without usable bars, the range EWMA equals the close EWMA
+  (error 9e-16). With synthetic bars, a Garman–Klass proxy (overnight plus
+  intraday) matches a hand computation exactly.
 - **Calendar codes.** On real 2001 business dates with a Friday holiday,
   the code of every return is exact, including weekends and the 4-day
   holiday weekend.
