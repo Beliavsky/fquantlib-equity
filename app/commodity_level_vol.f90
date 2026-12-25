@@ -5,7 +5,7 @@
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
 !            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
-!            [--controls] [--calendar H] [--cross] [--ohlc FILE [--range-est K] [--range-lambda L]]
+!            [--controls] [--calendar H] [--cross] [--ohlc FILE [--range-est K] [--range-lambda L] [--range-garch]]
 !            [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
@@ -51,7 +51,10 @@
 ! close-to-close volatility better than the close-return EWMA: the level
 ! model (with harmonics) with the close EWMA at fixed and estimated decay,
 ! the range EWMA at fixed and estimated decay, and both, compared by CLIC,
-! with Vuong statistics of range against close.
+! with Vuong statistics of range against close. With --range-garch it
+! instead compares NAGARCH, NAGARCH-range (the day's range proxy in the
+! GARCH factor), NAGARCH with the range EWMA in log variance and the close +
+! range EWMA model, all with the level terms.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -79,7 +82,7 @@ program commodity_level_vol
     real(dp) :: window, start_years, tau_min, kfix
     logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
     integer :: ncal
-    logical :: cross
+    logical :: cross, range_garch
     character(len=512) :: ohlc_path
     integer :: rest
     real(dp) :: lam_r
@@ -94,7 +97,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--range-garch] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -114,6 +117,7 @@ program commodity_level_vol
     controls = .false.
     ncal = -1
     cross = .false.
+    range_garch = .false.
     ohlc_path = ''
     rest = 2
     lam_r = -1
@@ -162,6 +166,10 @@ program commodity_level_vol
             read(arg, *) lam_r
         case ('--cross')
             cross = .true.
+            i = i + 1
+            cycle
+        case ('--range-garch')
+            range_garch = .true.
             i = i + 1
             cycle
         case ('--calendar')
@@ -245,7 +253,11 @@ program commodity_level_vol
         stop
     end if
     if (len_trim(ohlc_path) > 0) then
-        call range_study()
+        if (range_garch) then
+            call range_garch_study()
+        else
+            call range_study()
+        end if
         stop
     end if
 
@@ -616,6 +628,71 @@ contains
             lv_vuong(dat, lc(:, 3), lc(:, 1), fc(3)%p_eff - fc(1)%p_eff), lv_vuong(dat, lc(:, 4), lc(:, 2), &
             fc(4)%p_eff - fc(2)%p_eff)
     end subroutine range_study
+
+    ! NAGARCH-range against NAGARCH and the EWMA models
+    subroutine range_garch_study()
+        integer, parameter :: nc = 4
+        character(len=30), parameter :: cname(nc) = [character(len=30) :: 'NAGARCH', 'NAGARCH-range', &
+            'NAGARCH + range EWMA', 'close + range EWMA']
+        character(len=16), parameter :: ename(3) = [character(len=16) :: 'Parkinson', 'Garman-Klass', 'Rogers-Satchell']
+        type(lv_spec) :: s1, sc(nc)
+        type(lv_fit) :: fc(nc)
+        real(dp) :: clic(nc), lc(dat%n, nc), gom, gal, gbe, gth, gpe, gga
+        integer :: c1, c2
+
+        write(output_unit, '(3a,f7.3,a,f7.3)') 'range estimator: overnight^2 + ', trim(ename(max(1, min(3, rest)))), &
+            ';  share of proxies falling back to r^2', dat%range_fallback, ';  mean proxy / mean r^2', dat%range_ratio
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%nharm = nharm
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        sc = s1
+        sc(1:3)%garch = .true.
+        sc(2)%garch_range = .true.
+        sc(3)%range = .true.
+        sc(3)%range_fit = .true.
+        sc(4)%ewma = .true.
+        sc(4)%ewma_fit = .true.
+        sc(4)%range = .true.
+        sc(4)%range_fit = .true.
+        do c1 = 1, nc
+            call lv_fit_model(sc(c1), dat, lv_start(sc(c1), dat), fc(c1), se=.true.)
+            call lv_obs_loglik(sc(c1), fc(c1)%theta, dat, lc(:, c1))
+            clic(c1) = -2*fc(c1)%loglik + 2*fc(c1)%p_eff
+        end do
+        write(output_unit, '(a)') 'level model under NAGARCH and NAGARCH-range factors; dCLIC against the best:'
+        write(output_unit, '(a)') '  model                               loglik  params   p_eff          CLIC     dCLIC  ' &
+            //'a(1+t^2)   gamma    beta   theta  persist'
+        do c1 = 1, nc
+            write(output_unit, '(2x,a30,f14.2,i6,f9.2,f14.2,f10.2)', advance='no') cname(c1), fc(c1)%loglik, &
+                size(fc(c1)%theta), fc(c1)%p_eff, clic(c1), clic(c1) - minval(clic)
+            if (sc(c1)%garch) then
+                call lv_garch_params(sc(c1), fc(c1)%theta, gom, gal, gbe, gth, gpe, gga)
+                write(output_unit, '(2x,3f8.4,f8.3,f9.4)', advance='no') gal*(1 + gth**2), gga, gbe, gth, gpe
+            end if
+            if (sc(c1)%range) write(output_unit, '(a,f6.3,a,f7.4)', advance='no') '  phi_rng ', &
+                lv_param(sc(c1), fc(c1)%theta, 'phi_rng'), ' lam_r ', 1/(1 + exp(-lv_param(sc(c1), fc(c1)%theta, 'lgt_lamr')))
+            write(output_unit, '(a)') merge('    ', '  NC', fc(c1)%converged)
+        end do
+        write(output_unit, '(a)') '  Vuong z (row against column; CLIC-penalized, date-clustered Newey-West; ' &
+            //'> 1.96 favors the row):'
+        write(output_unit, '(24x,4a12)') 'NAGARCH', 'NAG-range', 'NAG+rEWMA', 'EWMA c+r'
+        do c1 = 1, nc
+            write(output_unit, '(2x,a22)', advance='no') cname(c1)
+            do c2 = 1, nc
+                if (c1 == c2) then
+                    write(output_unit, '(a12)', advance='no') '-'
+                else
+                    write(output_unit, '(f12.2)', advance='no') lv_vuong(dat, lc(:, c1), lc(:, c2), &
+                        fc(c1)%p_eff - fc(c2)%p_eff)
+                end if
+            end do
+            write(output_unit, '(a)') ''
+        end do
+    end subroutine range_garch_study
 
     ! other contract months' EWMA variance against the own EWMA
     subroutine cross_study()

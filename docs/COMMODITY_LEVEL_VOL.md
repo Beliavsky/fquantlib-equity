@@ -121,7 +121,8 @@ Options:
 - `--calendar H` runs only the weekend and weekday study (below);
 - `--cross` runs only the study of other contract months (below);
 - `--ohlc FILE` runs only the comparison of range-based and close-based
-  volatility (below), with `--range-est K` and `--range-lambda L`.
+  volatility (below), with `--range-est K` and `--range-lambda L`; with
+  `--range-garch` it compares NAGARCH-range instead (below).
 
 The program prints:
 - the binned tables, of volatility and of realized volatility relative to
@@ -714,10 +715,79 @@ The table is for Parkinson, with estimated decays. The columns:
   pattern (λ 0.82 close, 0.96 range).
 - **Caveats.**
   - The proxies enter a fixed-decay recursion in log variance with no GARCH
-    component. A NAGARCH or HEAVY-style recursion driven by the range would
-    be the parametric counterpart.
+    component. NAGARCH-range, the parametric counterpart, is next.
   - The pre-electronic and electronic eras mix different session definitions
     of H and L; the sample is not split by era here.
+
+## NAGARCH-range: the range inside the GARCH factor
+
+```
+commodity_level_vol cl_daily.txt --seasonal 2 --ohlc cl_ohlc.txt --range-est 1 --range-garch
+```
+
+**The model.** This is the panel version of the ETF model in
+[GARCH_OHLC](GARCH_OHLC.md). The unit-mean factor of each tenor becomes
+
+    g' = (1 − p) + β g + α g (e − θ)² + γ g x,   x = q/(ρ h),
+
+with the following pieces:
+- q is the return's own range proxy (squared overnight return +
+  Parkinson);
+- ρ = mean q / mean r², so x, like e², has mean about 1;
+- p = α(1 + θ²) + γ + β is the persistence;
+- γ = s_r p, where s_r is the logistic of one new parameter (`lgt_grng`).
+
+Four level models (with two harmonics) are compared:
+1. NAGARCH;
+2. NAGARCH-range;
+3. NAGARCH with the range EWMA (estimated decay) in log variance;
+4. the close + range EWMA model of the previous section.
+
+Each takes about 8 minutes per commodity.
+
+**Results.** The first three columns are the CLIC loss against the best
+model.
+
+| | NAGARCH | NAGARCH-range | NAGARCH + range EWMA | close + range EWMA | γ, θ (NAGARCH-range) | Vuong z, NAGARCH-range vs NAGARCH |
+|---|---|---|---|---|---|---|
+| CL | 630 | 147 | **0** | 177 | 0.089, 3.72 | 4.74 |
+| HO | 340 | 88 | 12 | **0** | 0.061, 1.19 | 2.98 |
+| NG | 177 | **0** | 100 | 105 | 0.044, 0.53 | 3.26 |
+| HG | 159 | 41 | 48 | **0** | 0.039, 1.35 | 2.58 |
+| C | 350 | 196 | 60 | **0** | 0.047, −0.06 | 2.78 |
+| W | 273 | 162 | 90 | **0** | 0.039, −0.56 | 2.09 |
+| S | 358 | 107 | 60 | **0** | 0.064, 0.26 | 3.85 |
+| GC | 126 | 126 | **0** | 18 | 0.000, −0.11 | 0 (coincide) |
+
+**Findings.**
+- **The range improves NAGARCH for every commodity except gold.** Putting
+  the day's range in the recursion gains 118–483 CLIC points, with Vuong z
+  2.1–4.7. γ is 0.04–0.09, and persistence stays at 0.99.
+- **For gold, γ goes to 0** and NAGARCH-range is NAGARCH. Two features of
+  gold's range proxy explain it:
+  - 20% of its proxies fall back to r²;
+  - its mean proxy is 1.28 times its mean r², with the scale changing by
+    era.
+
+  In the recursion, x enters on the variance scale, so a proxy that is
+  biased by era misleads it. The log-variance range EWMA is centered, so the
+  scale does not matter; it still helps gold (126 CLIC points over NAGARCH,
+  z 2.66).
+- **NAGARCH-range is best only for natural gas.** There it beats every
+  alternative, by 100 CLIC points or more (z 2.07 against NAGARCH + range
+  EWMA, 1.78 against the EWMA model).
+- **For the others, a range EWMA in log variance does better than the range
+  inside the GARCH recursion.**
+  - In CL, it is best on top of NAGARCH (z 2.05 against NAGARCH-range).
+  - In HO, copper and the grains, the close + range EWMA model is best,
+    by 12–196 CLIC points. Those gaps are mostly not significant (z 0.2–2.6).
+
+  The range EWMA has its own fast decay (λ 0.83–0.97), separate from the
+  slow decay of the close returns. NAGARCH-range ties both to a single
+  persistence, as GARCH does, and that costs it. This is the HEAVY result:
+  realized measures need their own short memory.
+- **θ inflates in energy when γ takes the shock** (CL 0.55 → 3.7, HO
+  0.41 → 1.19), as it did for the ETFs. For the grains it stays near 0.
 
 ## Tests
 
@@ -732,7 +802,12 @@ The table is for Parkinson, with estimated decays. The columns:
   - the estimated-decay EWMA at the build's decay matches the fixed EWMA's
     likelihood (error 6e-15);
   - NAGARCH at θ = 0 matches symmetric GARCH exactly;
-  - the Vuong statistic is antisymmetric, and zero against itself.
+  - NAGARCH-range with a vanishing range share matches NAGARCH (2e-15).
+    Without OHLC (x = e²), symmetric NAGARCH-range matches GARCH with the
+    range share moved to the news term (4e-15);
+  - the Vuong statistic is antisymmetric, and zero against itself. It is
+    also zero for two models that coincide, such as a nested model at its
+    boundary.
 - **Other months.** With two columns, column 1's other-month EWMA equals
   column 2's own EWMA up to centering (spread 0). The shorter and longer
   terms vanish where they are undefined.

@@ -282,8 +282,8 @@ contains
     ! the Vuong statistic is antisymmetric and zero against itself
     subroutine check_variants(dat)
         type(lv_data), intent(in) :: dat
-        type(lv_spec) :: s1, s2
-        real(dp) :: l1(dat%n), l2(dat%n), e1, e2, z12, z21
+        type(lv_spec) :: s1, s2, s3
+        real(dp) :: l1(dat%n), l2(dat%n), l3(dat%n), e1, e2, e3, e4, z12, z21
 
         s1%level = .true.
         s1%ewma = .true.
@@ -302,14 +302,32 @@ contains
         call lv_obs_loglik(s2, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, 0.0_dp, log(4.0_dp)], &
             dat, l2)
         e2 = maxval(abs(l1 - l2))
+        ! NAGARCH-range with a vanishing range share is NAGARCH
+        s3 = s2
+        s3%garch_range = .true.
         call lv_obs_loglik(s2, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, 0.5_dp, log(4.0_dp)], &
             dat, l2)
+        call lv_obs_loglik(s3, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, 0.5_dp, -60.0_dp, &
+            log(4.0_dp)], dat, l1)
+        e3 = maxval(abs(l1 - l2))
+        ! and without OHLC (x = e^2), symmetric NAGARCH-range is GARCH with the
+        ! range share moved to the news term
+        s3%sym = .true.
+        call lv_obs_loglik(s3, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, 0.0_dp, 0.0_dp, &
+            log(4.0_dp)], dat, l1)
+        s3%garch_range = .false.
+        call lv_obs_loglik(s3, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, log(0.75_dp/0.25_dp), &
+            log(4.0_dp)], dat, l3)
+        e4 = maxval(abs(l1 - l3))
+        call lv_obs_loglik(s1, [-8.0_dp, 0.3_dp, log(2.0_dp), 0.4_dp, 1.1_dp, 2.0_dp, -2.5_dp, log(4.0_dp)], dat, l1)
         z12 = lv_vuong(dat, l1, l2, 1.5_dp)
         z21 = lv_vuong(dat, l2, l1, -1.5_dp)
         print '(a,2es10.2,a,2f9.4,a,f6.2)', 'variants: fitted-decay EWMA and theta = 0 errors', e1, e2, &
             '; Vuong z12, z21', z12, z21, '; self', lv_vuong(dat, l1, l1, 0.0_dp)
+        print '(a,2es10.2)', 'variants: NAGARCH-range with zero range share, and with x = e^2, errors', e3, e4
         call expect(e1 < 1.0e-10_dp .and. e2 < 1.0e-12_dp .and. abs(z12 + z21) < 1.0e-12_dp .and. abs(z12) > 0 .and. &
-            lv_vuong(dat, l1, l1, 0.0_dp) == 0, 'EWMA decay, symmetric GARCH and Vuong')
+            lv_vuong(dat, l1, l1, 0.0_dp) == 0 .and. e3 < 1.0e-12_dp .and. e4 < 1.0e-12_dp, &
+            'EWMA decay, symmetric GARCH, NAGARCH-range and Vuong')
     end subroutine check_variants
 
     ! simulate returns from the log form with level x maturity, fit, compare

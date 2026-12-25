@@ -67,6 +67,12 @@
 ! without a usable bar (a missing field or H = L) use r^2. Its EWMA (decay
 ! lam_r, started like the close EWMA) enters log variance as phi_r times the
 ! centered log (range); range_fit estimates lam_r.
+! NAGARCH-range (garch_range, after nagarch_range_fit of qf_garch_fit): the
+! unit-mean factor adds the day's range proxy, g' = (1 - p) + beta g +
+! alpha g (e - theta)^2 + gamma g x, x = q/(rho h) with rho = mean q / mean
+! r^2 (x = e^2 without OHLC), persistence p = alpha (1 + theta^2) + gamma +
+! beta; gamma = s_r p, alpha (1 + theta^2) = (1 - s_r) shr p and beta =
+! (1 - s_r)(1 - shr) p, with s_r = logistic(lgt_grng).
 ! Model selection: the composite likelihood counts each date about once per
 ! tenor, so AIC's 2k is too small; lv_fit holds p_eff = tr(J H^-1) for the
 ! CLIC (Varin and Vidoni 2005), and lv_vuong gives a date-clustered Vuong
@@ -105,6 +111,9 @@ module qf_level_vol
         real(dp), allocatable :: ewr_q(:), ewr_v0(:), lew_r(:)
         integer, allocatable :: ewr_obs(:)
         real(dp) :: lam_r = 0.94_dp, range_fallback = 0, range_ratio = 0
+        ! the range proxy of each observation's own return over range_ratio
+        ! (r^2 without OHLC), the x of NAGARCH-range
+        real(dp), allocatable :: qx(:)
         integer, allocatable :: cal(:)                 ! calendar code (see above; 0 if unknown)
         ! centered log mean EWMA variance of the other, shorter and longer
         ! used columns (zero where there are none)
@@ -120,6 +129,7 @@ module qf_level_vol
         logical :: weekday = .false., weekend = .false.
         integer :: other = 0                           ! other months' EWMA: 0 none, 1 all others, 2 shorter and longer
         logical :: range = .false., range_fit = .false.  ! range-based EWMA term, its decay estimated
+        logical :: garch_range = .false.               ! NAGARCH-range: the range proxy enters the GARCH factor
         integer :: nwk = 0                             ! harmonics of the weekend effect
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
@@ -365,6 +375,9 @@ contains
         integer :: ob(size(cols)*panel%n), i, j, k, cnt, ns, nf, nq
         logical :: fell
 
+        if (allocated(dat%qx)) deallocate(dat%qx)
+        allocate(dat%qx(dat%n))
+        dat%qx = dat%r**2
         ns = 0
         nf = 0
         nq = 0
@@ -378,6 +391,7 @@ contains
             do i = 2, panel%n
                 if (.not. valid_return(panel, i, j, tau_min)) cycle
                 call range_proxy(panel, ohlc, i, j, est, q, fell)
+                if (oix(i, j) > 0) dat%qx(oix(i, j)) = q
                 if (cnt < ninit) then
                     s0 = s0 + q
                     cnt = cnt + 1
@@ -402,6 +416,7 @@ contains
         dat%ewr_obs = ob(1:ns)
         dat%range_fallback = real(nf, dp)/max(nq, 1)
         dat%range_ratio = sq/max(sr, tiny(1.0_dp))
+        if (dat%range_ratio > 0) dat%qx = dat%qx/dat%range_ratio
     end subroutine range_stream
 
     ! centered log EWMA, at decay lam, of a stream of variance proxies
@@ -625,6 +640,7 @@ contains
             allocate(dat%cal(dat%n))
             dat%cal = 0
         end if
+        if (.not. allocated(dat%qx)) dat%qx = dat%r**2
         if (.not. allocated(dat%lew_r)) then
             allocate(dat%lew_r(dat%n))
             dat%lew_r = 0
@@ -648,7 +664,7 @@ contains
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
             .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
-            + sp%other + n_range(sp) + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(3, 0, sp%weekday) &
+            + sp%other + n_range(sp) + n_garch(sp) + 2*sp%nharm + merge(3, 0, sp%weekday) &
             + merge(1 + 2*sp%nwk, 0, sp%weekend) + merge(1, 0, sp%student)
     end function lv_size
 
@@ -708,6 +724,10 @@ contains
             if (.not. sp%sym) then
                 k = k + 1
                 nm(k) = 'theta'
+            end if
+            if (sp%garch_range) then
+                k = k + 1
+                nm(k) = 'lgt_grng'
             end if
         end if
         do h = 1, sp%nharm
@@ -781,6 +801,7 @@ contains
         if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - sp%other - n_range(sp) - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
         if (sp%range .and. sp%range_fit) th(garch_index(sp) - 1) = log(dat%lam_r/(1 - dat%lam_r))
         if (sp%garch) th(garch_index(sp):garch_index(sp) + 1) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp)]
+        if (sp%garch .and. sp%garch_range) th(garch_index(sp) + n_garch(sp) - 1) = log(0.1_dp/0.9_dp)
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
 
@@ -793,6 +814,14 @@ contains
             + sp%other + n_range(sp)
     end function garch_index
 
+    ! number of GARCH parameters
+    pure integer function n_garch(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = 0
+        if (sp%garch) k = merge(2, 3, sp%sym) + merge(1, 0, sp%garch_range)
+    end function n_garch
+
     ! number of range-EWMA parameters
     pure integer function n_range(sp) result(k)
         type(lv_spec), intent(in) :: sp
@@ -800,12 +829,14 @@ contains
         k = merge(1, 0, sp%range) + merge(1, 0, sp%range .and. sp%range_fit)
     end function n_range
 
-    ! NAGARCH omega = 1 - p, alpha, beta, theta and persistence p from th
-    pure subroutine lv_garch_params(sp, th, omega, alpha, beta, theta, pers)
+    ! NAGARCH omega = 1 - p, alpha, beta, theta, persistence p and the
+    ! NAGARCH-range gamma (0 without garch_range) from th
+    pure subroutine lv_garch_params(sp, th, omega, alpha, beta, theta, pers, gamma)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:)
         real(dp), intent(out) :: omega, alpha, beta, theta, pers
-        real(dp) :: shr
+        real(dp), intent(out), optional :: gamma
+        real(dp) :: shr, sr
         integer :: k
 
         k = garch_index(sp)
@@ -813,9 +844,12 @@ contains
         shr = 1/(1 + exp(-th(k + 1)))
         theta = 0
         if (.not. sp%sym) theta = th(k + 2)
-        alpha = shr*pers/(1 + theta**2)
-        beta = (1 - shr)*pers
+        sr = 0
+        if (sp%garch_range) sr = 1/(1 + exp(-th(k + n_garch(sp) - 1)))
+        alpha = (1 - sr)*shr*pers/(1 + theta**2)
+        beta = (1 - sr)*(1 - shr)*pers
         omega = 1 - pers
+        if (present(gamma)) gamma = sr*pers
     end subroutine lv_garch_params
 
     ! log h of observation (tau, d, slope, t), with centered log EWMA
@@ -860,7 +894,7 @@ contains
     pure integer function cal_index(sp) result(k)
         type(lv_spec), intent(in) :: sp
 
-        k = garch_index(sp) + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm
+        k = garch_index(sp) + n_garch(sp) + 2*sp%nharm
     end function cal_index
 
     ! calendar term of log variance for code c
@@ -933,7 +967,7 @@ contains
             seas = seas + th(k)*oth(4)
             if (sp%range_fit) k = k + 1
         end if
-        if (sp%garch) k = k + merge(2, 3, sp%sym)
+        k = k + n_garch(sp)
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
             k = k + 2
@@ -956,7 +990,7 @@ contains
         type(lv_data), intent(in) :: dat
         real(dp), intent(out) :: l(:)
         real(dp), intent(out), optional :: hout(:)
-        real(dp) :: nu, cst, lh, h, om, al, be, tg, pe, e
+        real(dp) :: nu, cst, lh, h, om, al, be, tg, pe, e, ga
         real(dp), allocatable :: g(:), lw(:), lwr(:)
         integer :: i, j
 
@@ -975,7 +1009,7 @@ contains
         end if
         if (sp%student) cst = log_gamma(0.5_dp*(nu + 1)) - log_gamma(0.5_dp*nu) - 0.5_dp*log(pi*(nu - 2))
         if (sp%garch) then
-            call lv_garch_params(sp, th, om, al, be, tg, pe)
+            call lv_garch_params(sp, th, om, al, be, tg, pe, ga)
             allocate(g(maxval(dat%tenor)))
             g = 1
         end if
@@ -995,7 +1029,11 @@ contains
             end if
             if (sp%garch) then
                 e = dat%r(i)/sqrt(h)
-                g(j) = om + be*g(j) + al*g(j)*(e - tg)**2
+                if (sp%garch_range) then
+                    g(j) = om + g(j)*(be + al*(e - tg)**2 + ga*dat%qx(i)/h)
+                else
+                    g(j) = om + be*g(j) + al*g(j)*(e - tg)**2
+                end if
             end if
         end do
     end subroutine lv_obs_loglik
@@ -1025,8 +1063,10 @@ contains
             gk = sum((dd(k + 1:nt) - mu)*(dd(1:nt - k) - mu))/nt
             s = s + 2*(1 - k/(lag + 1.0_dp))*gk
         end do
+        ! models that coincide (a nested model at its boundary) have D_t of
+        ! rounding size and are not distinguished: z = 0
         z = 0
-        if (s > 0) z = (sum(dd) - penalty)/sqrt(nt*s)
+        if (sqrt(nt*s) > 1.0e-2_dp) z = (sum(dd) - penalty)/sqrt(nt*s)
     end function lv_vuong
 
     ! mean squared return of calendar codes clo..chi relative to that of all
