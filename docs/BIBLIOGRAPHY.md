@@ -316,7 +316,7 @@ Each entry is followed by the modules and guides that use it.
   volatility, *Journal of Finance* 48(5), 1749–1778. NAGARCH in
   `qf_garch_fit`, `qf_garch_options`, `qf_vx_garch` and `qf_level_vol`
   ([VX_GARCH](VX_GARCH.md), [VXX_VOL](VXX_VOL.md),
-  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md), [GARCH_OHLC](GARCH_OHLC.md)).
 - R. F. Engle and J. G. Rangel (2008), The spline-GARCH model for
   low-frequency volatility and its global macroeconomic causes, *Review of
   Financial Studies* 21(3), 1187–1222. A unit-mean GARCH component times a
@@ -386,14 +386,15 @@ Each entry is followed by the modules and guides that use it.
 - M. Parkinson (1980), The extreme value method for estimating the variance of
   the rate of return, *Journal of Business* 53(1), 61–65.
   [VIX_FUTURES_HISTORY](VIX_FUTURES_HISTORY.md),
-  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md).
+  [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md), [GARCH_OHLC](GARCH_OHLC.md).
 - M. B. Garman and M. J. Klass (1980), On the estimation of security price
   volatilities from historical data, *Journal of Business* 53(1), 67–78.
-  Range estimator of `qf_level_vol` ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+  Range estimator of `qf_level_vol` and `qf_garch_fit`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md), [GARCH_OHLC](GARCH_OHLC.md)).
 - L. C. G. Rogers and S. E. Satchell (1991), Estimating variance from high,
   low and closing prices, *Annals of Applied Probability* 1(4), 504–512.
-  Drift-robust range estimator of `qf_level_vol`
-  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+  Drift-robust range estimator of `qf_level_vol` and `qf_garch_fit`
+  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md), [GARCH_OHLC](GARCH_OHLC.md)).
 - N. Shephard and K. Sheppard (2010), Realising the future: forecasting with
   high-frequency-based volatility (HEAVY) models, *Journal of Applied
   Econometrics* 25(2), 197–231. Realized measures driving short-run and
