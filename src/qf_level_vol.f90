@@ -41,6 +41,23 @@
 ! ewma_fit estimates the EWMA decay too (parameter logit lam_ew after phi):
 ! the EWMA is then recomputed from each column's stream of valid returns at
 ! every likelihood evaluation, and centered at its sample mean.
+! Calendar effects: each return has a code from its end date's weekday and
+! the calendar days since the previous trading date, 1-5 for a one-day return
+! ending Monday-Friday, 6, 7 and 8 for returns spanning 2, 3 (a weekend) and
+! 4 or more days. weekday adds one-day effects for Tuesday-Thursday (Friday
+! is minus their sum, so the four average zero; Monday has no one-day
+! returns); weekend adds delta(t) = delta_0 + sum_h (p_h cos 2 pi h t +
+! q_h sin 2 pi h t) (nwk harmonics) to the log variance of multi-day returns,
+! so exp(delta) is their variance relative to the average one-day return:
+! 1 if variance accrues in trading time, 3 for a weekend in calendar time.
+! Other contract months: other = 1 adds psi times the centered log of the
+! mean EWMA variance of the other used columns (same date, through the
+! previous day) to log variance; other = 2 instead adds psi_s times that of
+! the shorter columns (for every column but the first) and psi_l times that
+! of the longer columns (for every column but the last), each centered over
+! the observations where it is defined and zero elsewhere. With or without
+! the own EWMA term, they measure whether other months' recent volatility
+! predicts a contract's volatility beyond its own.
 ! Model selection: the composite likelihood counts each date about once per
 ! tenor, so AIC's 2k is too small; lv_fit holds p_eff = tr(J H^-1) for the
 ! CLIC (Varin and Vidoni 2005), and lv_vuong gives a date-clustered Vuong
@@ -73,6 +90,10 @@ module qf_level_vol
         ! (0 if none); ews_v0 > 0 resets the variance at a column's start
         real(dp), allocatable :: ews_r(:), ews_v0(:)
         integer, allocatable :: ews_obs(:)
+        integer, allocatable :: cal(:)                 ! calendar code (see above; 0 if unknown)
+        ! centered log mean EWMA variance of the other, shorter and longer
+        ! used columns (zero where there are none)
+        real(dp), allocatable :: lew_o(:), lew_s(:), lew_l(:)
     end type lv_data
 
     ! which terms the model has; the parameter vector holds the included ones
@@ -81,6 +102,9 @@ module qf_level_vol
     type, public :: lv_spec
         logical :: components = .false., level = .false., inter = .false., slope = .false., ewma = .false.
         logical :: garch = .false., sym = .false., ewma_fit = .false.
+        logical :: weekday = .false., weekend = .false.
+        integer :: other = 0                           ! other months' EWMA: 0 none, 1 all others, 2 shorter and longer
+        integer :: nwk = 0                             ! harmonics of the weekend effect
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
         real(dp) :: kappa = 2                          ! used when fix_kappa
@@ -97,7 +121,7 @@ module qf_level_vol
     end type lv_fit
 
     public :: lv_prepare, lv_build, lv_size, lv_names, lv_start, lv_loglik, lv_obs_loglik, lv_fit_model, lv_logh, &
-        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params, lv_vuong
+        lv_bin_vol, lv_block_weights, lv_param, lv_nu, lv_garch_params, lv_vuong, lv_cal_ratio, lv_weekend_log
 
 contains
 
@@ -121,7 +145,9 @@ contains
         integer :: i, j, k, lo, n, m, nd
         real(dp) :: rr(size(cols)*panel%n), tt(size(cols)*panel%n), dv(size(cols)*panel%n), &
             sv(size(cols)*panel%n), ti(size(cols)*panel%n), ev(size(cols)*panel%n)
-        integer :: di(size(cols)*panel%n), tj(size(cols)*panel%n)
+        integer :: di(size(cols)*panel%n), tj(size(cols)*panel%n), cv(size(cols)*panel%n)
+        real(dp) :: eo(size(cols)*panel%n), es(size(cols)*panel%n), el(size(cols)*panel%n)
+        logical :: ho(size(cols)*panel%n), hs_(size(cols)*panel%n), hl(size(cols)*panel%n)
         integer, allocatable :: oix(:, :)
 
         n = panel%n
@@ -180,6 +206,8 @@ contains
                 di(m) = map(i)
                 tj(m) = j
                 ev(m) = log(ew(i, j))
+                cv(m) = calendar_code(panel%date(i - 1), panel%date(i))
+                call other_ewma(ew(i, :), cols, k, eo(m), es(m), el(m), ho(m), hs_(m), hl(m))
                 oix(i, j) = m
             end do
         end do
@@ -196,6 +224,10 @@ contains
         dat%t = ti(1:m)
         dat%date = di(1:m)
         dat%tenor = tj(1:m)
+        dat%cal = cv(1:m)
+        call center_where(eo(1:m), ho(1:m), dat%lew_o)
+        call center_where(es(1:m), hs_(1:m), dat%lew_s)
+        call center_where(el(1:m), hl(1:m), dat%lew_l)
         allocate(dat%date_str(nd))
         do i = 1, n
             if (map(i) > 0) dat%date_str(map(i)) = panel%date(i)
@@ -203,6 +235,99 @@ contains
         call ewma_stream(panel, cols, tau_min, oix, dat)
         call lv_prepare(dat)
     end subroutine lv_build
+
+    ! log mean EWMA variance of the used columns other than cols(k), shorter
+    ! (cols(1:k-1)) and longer (cols(k+1:)), over those with a finite value
+    pure subroutine other_ewma(ewrow, cols, k, eo, es, el, ho, hs, hl)
+        real(dp), intent(in) :: ewrow(:)
+        integer, intent(in) :: cols(:), k
+        real(dp), intent(out) :: eo, es, el
+        logical, intent(out) :: ho, hs, hl
+        real(dp) :: so, ss, sl
+        integer :: q, no, ns, nl
+
+        so = 0
+        ss = 0
+        sl = 0
+        no = 0
+        ns = 0
+        nl = 0
+        do q = 1, size(cols)
+            if (q == k .or. ieee_is_nan(ewrow(cols(q)))) cycle
+            so = so + ewrow(cols(q))
+            no = no + 1
+            if (q < k) then
+                ss = ss + ewrow(cols(q))
+                ns = ns + 1
+            else
+                sl = sl + ewrow(cols(q))
+                nl = nl + 1
+            end if
+        end do
+        ho = no > 0
+        hs = ns > 0
+        hl = nl > 0
+        eo = 0
+        es = 0
+        el = 0
+        if (ho) eo = log(so/no)
+        if (hs) es = log(ss/ns)
+        if (hl) el = log(sl/nl)
+    end subroutine other_ewma
+
+    ! x centered at its mean over mask, and zero off the mask
+    pure subroutine center_where(x, mask, y)
+        real(dp), intent(in) :: x(:)
+        logical, intent(in) :: mask(:)
+        real(dp), allocatable, intent(out) :: y(:)
+
+        allocate(y(size(x)))
+        y = 0
+        if (count(mask) > 0) y = merge(x - sum(x, mask=mask)/count(mask), 0.0_dp, mask)
+    end subroutine center_where
+
+    ! days since 1970-01-01 of a proleptic Gregorian date
+    pure integer function days_civil(y, mo, dd) result(z)
+        integer, intent(in) :: y, mo, dd
+        integer :: yy, era, yoe, doy, doe
+
+        yy = y - merge(1, 0, mo <= 2)
+        era = merge(yy, yy - 399, yy >= 0)/400
+        yoe = yy - era*400
+        doy = (153*(mo + merge(-3, 9, mo > 2)) + 2)/5 + dd - 1
+        doe = yoe*365 + yoe/4 - yoe/100 + doy
+        z = era*146097 + doe - 719468
+    end function days_civil
+
+    ! calendar code of a return from date a to date b ('YYYY-MM-DD'); 0 if unreadable
+    pure integer function calendar_code(a, b) result(c)
+        character(len=*), intent(in) :: a, b
+        integer :: ya, ma, da, yb, mb, db, ia, ib, gap, io
+
+        c = 0
+        read(a(1:4), '(i4)', iostat=io) ya
+        if (io /= 0) return
+        read(a(6:7), '(i2)', iostat=io) ma
+        if (io /= 0) return
+        read(a(9:10), '(i2)', iostat=io) da
+        if (io /= 0) return
+        read(b(1:4), '(i4)', iostat=io) yb
+        if (io /= 0) return
+        read(b(6:7), '(i2)', iostat=io) mb
+        if (io /= 0) return
+        read(b(9:10), '(i2)', iostat=io) db
+        if (io /= 0) return
+        ia = days_civil(ya, ma, da)
+        ib = days_civil(yb, mb, db)
+        gap = ib - ia
+        if (gap <= 0) return
+        if (gap == 1) then
+            c = modulo(ib + 3, 7) + 1          ! 1 = Monday (1970-01-01 was a Thursday)
+            if (c > 5) c = 0
+        else
+            c = min(gap, 4) + 4
+        end if
+    end function calendar_code
 
     ! a same-contract return on date i in column j that enters the study
     pure logical function valid_return(panel, i, j, tau_min) result(ok)
@@ -310,6 +435,16 @@ contains
         type(lv_data), intent(inout) :: dat
         integer :: h
 
+        if (.not. allocated(dat%cal)) then
+            allocate(dat%cal(dat%n))
+            dat%cal = 0
+        end if
+        if (.not. allocated(dat%lew_o)) then
+            allocate(dat%lew_o(dat%n), dat%lew_s(dat%n), dat%lew_l(dat%n))
+            dat%lew_o = 0
+            dat%lew_s = 0
+            dat%lew_l = 0
+        end if
         if (allocated(dat%hc)) deallocate(dat%hc, dat%hs)
         allocate(dat%hc(3, dat%n), dat%hs(3, dat%n))
         do h = 1, 3
@@ -323,7 +458,8 @@ contains
 
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
             .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
-            + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(1, 0, sp%student)
+            + sp%other + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm + merge(3, 0, sp%weekday) &
+            + merge(1 + 2*sp%nwk, 0, sp%weekend) + merge(1, 0, sp%student)
     end function lv_size
 
     pure function lv_names(sp) result(nm)
@@ -359,6 +495,14 @@ contains
                 nm(k) = 'lgt_lam'
             end if
         end if
+        if (sp%other == 1) then
+            k = k + 1
+            nm(k) = 'psi_oth'
+        else if (sp%other == 2) then
+            nm(k + 1) = 'psi_shrt'
+            nm(k + 2) = 'psi_long'
+            k = k + 2
+        end if
         if (sp%garch) then
             nm(k + 1) = 'lgt_pers'
             nm(k + 2) = 'lgt_shr'
@@ -373,6 +517,19 @@ contains
             write(nm(k + 2), '(a,i0)') 'sin', h
             k = k + 2
         end do
+        if (sp%weekday) then
+            nm(k + 1:k + 3) = ['wd_tue  ', 'wd_wed  ', 'wd_thu  ']
+            k = k + 3
+        end if
+        if (sp%weekend) then
+            k = k + 1
+            nm(k) = 'wkend'
+            do h = 1, sp%nwk
+                write(nm(k + 1), '(a,i0)') 'wk_cos', h
+                write(nm(k + 2), '(a,i0)') 'wk_sin', h
+                k = k + 2
+            end do
+        end if
         if (sp%student) nm(k + 1) = 'lognu_2'
     end function lv_names
 
@@ -423,7 +580,7 @@ contains
             th(2) = 0.3_dp
         end if
         if (.not. sp%fix_kappa) th(3) = log(sp%kappa)
-        if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
+        if (sp%ewma .and. sp%ewma_fit) th(garch_index(sp) - sp%other - 1) = log(dat%lam_ew/(1 - dat%lam_ew))
         if (sp%garch) th(garch_index(sp):garch_index(sp) + 1) = [log(0.97_dp/0.03_dp), log(0.06_dp/0.94_dp)]
         if (sp%student) th(size(th)) = log(4.0_dp)
     end function lv_start
@@ -433,7 +590,8 @@ contains
         type(lv_spec), intent(in) :: sp
 
         k = 3 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
-            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit)
+            .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
+            + sp%other
     end function garch_index
 
     ! NAGARCH omega = 1 - p, alpha, beta, theta and persistence p from th
@@ -455,13 +613,15 @@ contains
     end subroutine lv_garch_params
 
     ! log h of observation (tau, d, slope, t), with centered log EWMA
-    ! variance lew (default 0, its sample average)
-    pure real(dp) function lv_logh(sp, th, tau, d, slope, t, lew) result(lh)
+    ! variance lew (default 0, its sample average) and calendar code cal
+    ! (default 0: the average one-day return)
+    pure real(dp) function lv_logh(sp, th, tau, d, slope, t, lew, cal) result(lh)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, t
         real(dp), intent(in), optional :: lew
+        integer, intent(in), optional :: cal
         real(dp) :: hc(3), hs(3), le
-        integer :: h
+        integer :: h, c
 
         do h = 1, 3
             hc(h) = cos(twopi*h*t)
@@ -469,13 +629,62 @@ contains
         end do
         le = 0
         if (present(lew)) le = lew
-        lh = logh_core(sp, th, tau, d, slope, le, hc, hs)
+        c = 0
+        if (present(cal)) c = cal
+        lh = logh_core(sp, th, tau, d, slope, le, hc, hs, c, [0.0_dp, 0.0_dp, 0.0_dp])
     end function lv_logh
 
+    ! the weekend log variance effect delta(t) (0 without the weekend term)
+    pure real(dp) function lv_weekend_log(sp, th, t) result(dl)
+        type(lv_spec), intent(in) :: sp
+        real(dp), intent(in) :: th(:), t
+        real(dp) :: hc(3), hs(3)
+        integer :: h
+
+        dl = 0
+        if (.not. sp%weekend) return
+        do h = 1, 3
+            hc(h) = cos(twopi*h*t)
+            hs(h) = sin(twopi*h*t)
+        end do
+        dl = calendar_effect(sp, th, 7, hc, hs)
+    end function lv_weekend_log
+
+    ! position of the first calendar parameter
+    pure integer function cal_index(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = garch_index(sp) + merge(merge(2, 3, sp%sym), 0, sp%garch) + 2*sp%nharm
+    end function cal_index
+
+    ! calendar term of log variance for code c
+    pure real(dp) function calendar_effect(sp, th, c, hc, hs) result(v)
+        type(lv_spec), intent(in) :: sp
+        real(dp), intent(in) :: th(:), hc(3), hs(3)
+        integer, intent(in) :: c
+        integer :: k, h
+
+        v = 0
+        k = cal_index(sp)
+        if (sp%weekday) then
+            if (c >= 2 .and. c <= 4) v = th(k + c - 2)
+            if (c == 5) v = -sum(th(k:k + 2))
+            k = k + 3
+        end if
+        if (sp%weekend .and. c >= 6) then
+            v = th(k)
+            do h = 1, sp%nwk
+                v = v + th(k + 2*h - 1)*hc(h) + th(k + 2*h)*hs(h)
+            end do
+        end if
+    end function calendar_effect
+
     ! log h given cos, sin 2 pi h t
-    pure real(dp) function logh_core(sp, th, tau, d, slope, lew, hc, hs) result(lh)
+    pure real(dp) function logh_core(sp, th, tau, d, slope, lew, hc, hs, cal, oth) result(lh)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, lew, hc(3), hs(3)
+        integer, intent(in) :: cal
+        real(dp), intent(in) :: oth(3)          ! lew_o, lew_s, lew_l
         real(dp) :: kap, e, lev, seas
         integer :: k, h
 
@@ -506,11 +715,19 @@ contains
             seas = th(k)*lew
             if (sp%ewma_fit) k = k + 1
         end if
+        if (sp%other == 1) then
+            k = k + 1
+            seas = seas + th(k)*oth(1)
+        else if (sp%other == 2) then
+            seas = seas + th(k + 1)*oth(2) + th(k + 2)*oth(3)
+            k = k + 2
+        end if
         if (sp%garch) k = k + merge(2, 3, sp%sym)
         do h = 1, sp%nharm
             seas = seas + th(k + 1)*hc(h) + th(k + 2)*hs(h)
             k = k + 2
         end do
+        if (sp%weekday .or. sp%weekend) seas = seas + calendar_effect(sp, th, cal, hc, hs)
         if (sp%components) then
             lh = seas + log(exp(th(1)) + exp(th(2) + lev)*e*e)
         else
@@ -535,7 +752,7 @@ contains
         nu = lv_nu(sp, th)
         if (sp%ewma .and. sp%ewma_fit) then
             allocate(lw(dat%n))
-            call ewma_from_stream(dat, 1/(1 + exp(-th(garch_index(sp) - 1))), lw)
+            call ewma_from_stream(dat, 1/(1 + exp(-th(garch_index(sp) - sp%other - 1))), lw)
         else
             lw = dat%lew
         end if
@@ -546,7 +763,8 @@ contains
             g = 1
         end if
         do i = 1, dat%n
-            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), lw(i), dat%hc(:, i), dat%hs(:, i))
+            lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), lw(i), dat%hc(:, i), dat%hs(:, i), dat%cal(i), &
+                [dat%lew_o(i), dat%lew_s(i), dat%lew_l(i)])
             if (sp%garch) then
                 j = dat%tenor(i)
                 lh = lh + log(g(j))
@@ -593,6 +811,44 @@ contains
         z = 0
         if (s > 0) z = (sum(dd) - penalty)/sqrt(nt*s)
     end function lv_vuong
+
+    ! mean squared return of calendar codes clo..chi relative to that of all
+    ! one-day returns (codes 1-5), in calendar months m with mon(m) true,
+    ! optionally weighted by date; nobs counts the returns in clo..chi
+    pure subroutine lv_cal_ratio(dat, clo, chi, mon, ratio, nobs, wdate)
+        type(lv_data), intent(in) :: dat
+        integer, intent(in) :: clo, chi
+        logical, intent(in) :: mon(12)
+        real(dp), intent(out) :: ratio
+        integer, intent(out) :: nobs
+        real(dp), intent(in), optional :: wdate(:)
+        real(dp) :: s1, w1, s2, w2, wt
+        integer :: i, m, c
+
+        s1 = 0
+        w1 = 0
+        s2 = 0
+        w2 = 0
+        nobs = 0
+        do i = 1, dat%n
+            m = min(12, int(12*(dat%t(i) - floor(dat%t(i)))) + 1)
+            if (.not. mon(m)) cycle
+            c = dat%cal(i)
+            wt = 1
+            if (present(wdate)) wt = wdate(dat%date(i))
+            if (c >= 1 .and. c <= 5) then
+                s1 = s1 + wt*dat%r(i)**2
+                w1 = w1 + wt
+            end if
+            if (c >= clo .and. c <= chi) then
+                s2 = s2 + wt*dat%r(i)**2
+                w2 = w2 + wt
+                nobs = nobs + 1
+            end if
+        end do
+        ratio = nan()
+        if (w1 > 0 .and. w2 > 0 .and. s1 > 0) ratio = (s2/w2)/(s1/w1)
+    end subroutine lv_cal_ratio
 
     ! composite log-likelihood, optionally weighted by date (bootstrap)
     real(dp) function lv_loglik(sp, th, dat, wdate) result(ll)

@@ -5,7 +5,7 @@
 ! usage: commodity_level_vol panel.txt [--cols 1,2,3,4,5] [--window W] [--start-years Y]
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
 !            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
-!            [--controls] [--boot B] [--block L] [--seed S]
+!            [--controls] [--calendar H] [--cross] [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
 ! (default all) lists the columns (tenors) whose same-contract daily returns
@@ -29,6 +29,20 @@
 ! (2) and the full model (5) under each of four volatility controls (EWMA
 ! with decay L, EWMA with estimated decay, GARCH, NAGARCH) and prints their
 ! CLIC and the pairwise date-clustered Vuong statistics; nothing else.
+! --calendar H instead studies weekend and weekday effects: the mean
+! squared return of one-day returns by weekday and of returns spanning 2, 3
+! (weekends) and 4+ calendar days, relative to all one-day returns, by
+! season and by month with block-bootstrap intervals; then the level model
+! (with the chosen control and harmonics) without calendar terms, with a
+! weekend effect, with weekday effects too, and with H harmonics in the
+! weekend effect, compared by CLIC, with the fitted weekend variance ratio
+! by month.
+! --cross instead asks whether other contract months' recent volatility
+! predicts a contract's volatility beyond its own: the level model (with
+! harmonics) with the own EWMA (decay L), + the mean EWMA of the other
+! columns, + the shorter and the longer columns' EWMAs separately, and the
+! other columns' EWMA alone, compared by CLIC, with the loadings and their
+! date-clustered standard errors.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -55,6 +69,8 @@ program commodity_level_vol
     integer :: na, i, k, kslope, nharm, nboot, blk, iseed, nmod, imain, nb
     real(dp) :: window, start_years, tau_min, kfix
     logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
+    integer :: ncal
+    logical :: cross
     real(dp), allocatable :: hv(:), lobs(:)
     real(dp) :: lam_ew
     real(dp), allocatable :: w(:, :), bpar(:, :)
@@ -65,7 +81,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -83,6 +99,8 @@ program commodity_level_vol
     use_sym = .false.
     fit_lam = .false.
     controls = .false.
+    ncal = -1
+    cross = .false.
     lam_ew = 0.94_dp
     comp = .false.
     nboot = 100
@@ -118,6 +136,13 @@ program commodity_level_vol
             controls = .true.
             i = i + 1
             cycle
+        case ('--cross')
+            cross = .true.
+            i = i + 1
+            cycle
+        case ('--calendar')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) ncal
         case ('--ewma-lambda')
             call get_command_argument(i + 1, arg)
             read(arg, *) lam_ew
@@ -184,6 +209,10 @@ program commodity_level_vol
         call compare_controls()
         stop
     end if
+    if (cross) then
+        call cross_study()
+        stop
+    end if
 
     ! bootstrap weights, shared by the bins and the refits
     nb = max(nboot, 0)
@@ -191,6 +220,10 @@ program commodity_level_vol
     do k = 1, nb
         call lv_block_weights(dat%ndates, blk, w(:, k))
     end do
+    if (ncal >= 0) then
+        call calendar_study()
+        stop
+    end if
     call bins(.false.)
     call bins(.true.)
 
@@ -484,6 +517,168 @@ contains
             end do
         end do
     end subroutine compare_controls
+
+    ! other contract months' EWMA variance against the own EWMA
+    subroutine cross_study()
+        character(len=26), parameter :: cname(4) = [character(len=26) :: 'own EWMA', 'own + others', &
+            'own + shorter, longer', 'others only']
+        type(lv_spec) :: s1, sc(4)
+        type(lv_fit) :: fc(4)
+        real(dp) :: clic(4), lc(dat%n, 4)
+        integer :: c1, kk
+
+        write(output_unit, '(a,3f7.3)') 'corr(own, other) log EWMA; corr(own, shorter); corr(own, longer):', &
+            corr_where(dat%lew, dat%lew_o, dat%lew_o /= 0), corr_where(dat%lew, dat%lew_s, dat%lew_s /= 0), &
+            corr_where(dat%lew, dat%lew_l, dat%lew_l /= 0)
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%nharm = nharm
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        sc = s1
+        sc(1:3)%ewma = .true.
+        sc(2)%other = 1
+        sc(3)%other = 2
+        sc(4)%other = 1
+        do c1 = 1, 4
+            call lv_fit_model(sc(c1), dat, lv_start(sc(c1), dat), fc(c1), se=.true.)
+            call lv_obs_loglik(sc(c1), fc(c1)%theta, dat, lc(:, c1))
+            clic(c1) = -2*fc(c1)%loglik + 2*fc(c1)%p_eff
+        end do
+        write(output_unit, '(a,f5.3,a)') 'level model with EWMA terms (decay ', dat%lam_ew, '); dCLIC against the best:'
+        write(output_unit, '(a)') '  EWMA terms                      loglik  params   p_eff          CLIC     dCLIC  ' &
+            //'loadings (se date-clustered)'
+        do c1 = 1, 4
+            write(output_unit, '(2x,a26,f14.2,i6,f9.2,f14.2,f10.2,2x)', advance='no') cname(c1), fc(c1)%loglik, &
+                size(fc(c1)%theta), fc(c1)%p_eff, clic(c1), clic(c1) - minval(clic)
+            do kk = 1, size(fc(c1)%theta)
+                if (fc(c1)%names(kk)(1:4) == 'phi_' .or. fc(c1)%names(kk)(1:4) == 'psi_') write(output_unit, &
+                    '(a,f7.3,a,f6.3,a)', advance='no') trim(fc(c1)%names(kk))//' ', fc(c1)%theta(kk), ' (', &
+                    fc(c1)%se_cluster(kk), ')  '
+            end do
+            write(output_unit, '(a)') merge('    ', '  NC', fc(c1)%converged)
+        end do
+        write(output_unit, '(a,f7.2)') '  Vuong z, others only against own only (CLIC-penalized):', &
+            lv_vuong(dat, lc(:, 4), lc(:, 1), fc(4)%p_eff - fc(1)%p_eff)
+    end subroutine cross_study
+
+    pure real(dp) function corr_where(x, y, mask) result(c)
+        real(dp), intent(in) :: x(:), y(:)
+        logical, intent(in) :: mask(:)
+        real(dp) :: mx, my, n
+
+        n = count(mask)
+        c = 0
+        if (n < 2) return
+        mx = sum(x, mask=mask)/n
+        my = sum(y, mask=mask)/n
+        c = sum((x - mx)*(y - my), mask=mask)/sqrt(sum((x - mx)**2, mask=mask)*sum((y - my)**2, mask=mask))
+    end function corr_where
+
+    ! weekend and weekday effects: binned ratios, then the level model with
+    ! calendar terms compared by CLIC
+    subroutine calendar_study()
+        integer, parameter :: ns = 5, nr = 7
+        character(len=4), parameter :: sname(ns) = ['all ', 'DJF ', 'MAM ', 'JJA ', 'SON ']
+        character(len=12), parameter :: rname(nr) = [character(len=12) :: 'Tue (1 day)', 'Wed (1 day)', 'Thu (1 day)', &
+            'Fri (1 day)', '2 days', '3 days (wknd)', '4+ days']
+        integer, parameter :: clo(nr) = [2, 3, 4, 5, 6, 7, 8], chi(nr) = [2, 3, 4, 5, 6, 7, 8]
+        character(len=22), parameter :: cname(4) = [character(len=22) :: 'no calendar terms', '+ weekend', &
+            '+ weekend, weekdays', '+ weekend seasonal']
+        logical :: mon(12, ns), mm(12)
+        real(dp) :: rat(ns), rb(max(nb, 1)), clic(4), dl, se
+        integer :: ir, is, nobs, ndum, kk, c1, m, kw
+        type(lv_spec) :: s1, sc(4)
+        type(lv_fit) :: fc(4)
+
+        mon = .false.
+        mon(:, 1) = .true.
+        mon([12, 1, 2], 2) = .true.
+        mon([3, 4, 5], 3) = .true.
+        mon([6, 7, 8], 4) = .true.
+        mon([9, 10, 11], 5) = .true.
+        write(output_unit, '(a)') 'mean squared return relative to all one-day returns, by season (count over all ' &
+            //'months); 1 = variance in trading time, 3 = a weekend in calendar time:'
+        write(output_unit, '(a16,5a9,a10)') 'return', sname, 'returns'
+        do ir = 1, nr
+            do is = 1, ns
+                call lv_cal_ratio(dat, clo(ir), chi(ir), mon(:, is), rat(is), nobs)
+                if (is == 1) kk = nobs
+            end do
+            write(output_unit, '(2x,a14,5f9.3,i10)') rname(ir), rat, kk
+        end do
+        if (nb > 0) then
+            write(output_unit, '(a,i0,a)') 'multi-day returns (2+ days) relative to one-day, with block-bootstrap 90% ' &
+                //'interval (', nb, ' replications):'
+            do is = 1, ns
+                call lv_cal_ratio(dat, 6, 8, mon(:, is), rat(is), nobs)
+                do kk = 1, nb
+                    call lv_cal_ratio(dat, 6, 8, mon(:, is), rb(kk), ndum, w(:, kk))
+                end do
+                write(output_unit, '(2x,a4,3f9.3,i10)') sname(is), rat(is), quantile(rb(1:nb), 0.05_dp), &
+                    quantile(rb(1:nb), 0.95_dp), nobs
+            end do
+            write(output_unit, '(a)') 'by calendar month (multi-day / one-day, 90% interval):'
+            do m = 1, 12
+                mm = .false.
+                mm(m) = .true.
+                call lv_cal_ratio(dat, 6, 8, mm, dl, nobs)
+                do kk = 1, nb
+                    call lv_cal_ratio(dat, 6, 8, mm, rb(kk), ndum, w(:, kk))
+                end do
+                write(output_unit, '(2x,i4,3f9.3,i10)') m, dl, quantile(rb(1:nb), 0.05_dp), quantile(rb(1:nb), &
+                    0.95_dp), nobs
+            end do
+        end if
+
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%nharm = nharm
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        s1%ewma = use_ewma
+        s1%ewma_fit = fit_lam
+        s1%garch = use_garch
+        s1%sym = use_sym
+        sc = s1
+        sc(2)%weekend = .true.
+        sc(3)%weekend = .true.
+        sc(3)%weekday = .true.
+        sc(4)%weekend = .true.
+        sc(4)%weekday = .true.
+        sc(4)%nwk = max(ncal, 1)
+        do c1 = 1, 4
+            call lv_fit_model(sc(c1), dat, lv_start(sc(c1), dat), fc(c1), se=.true.)
+            clic(c1) = -2*fc(c1)%loglik + 2*fc(c1)%p_eff
+        end do
+        write(output_unit, '(3a)') 'level model', trim(merge(', EWMA control   ', '                 ', use_ewma)), &
+            trim(merge(merge(', GARCH control  ', ', NAGARCH control', use_sym), '                 ', use_garch))
+        write(output_unit, '(a)') '  calendar terms              loglik  params   p_eff          CLIC     dCLIC'
+        do c1 = 1, 4
+            write(output_unit, '(2x,a22,f14.2,i6,f9.2,f14.2,f10.2,a)') cname(c1), fc(c1)%loglik, size(fc(c1)%theta), &
+                fc(c1)%p_eff, clic(c1), clic(c1) - minval(clic), merge('    ', '  NC', fc(c1)%converged)
+        end do
+        do c1 = 2, 4
+            write(output_unit, '(a,a)') '  calendar estimates, ', trim(cname(c1))//' (name, estimate, se date-clustered):'
+            kw = 0
+            do kk = 1, size(fc(c1)%theta)
+                if (fc(c1)%names(kk)(1:3) == 'wd_' .or. fc(c1)%names(kk)(1:2) == 'wk') then
+                    write(output_unit, '(4x,a8,2f11.4)') fc(c1)%names(kk), fc(c1)%theta(kk), fc(c1)%se_cluster(kk)
+                    if (fc(c1)%names(kk) == 'wkend') kw = kk
+                end if
+            end do
+            se = fc(c1)%se_cluster(kw)
+            write(output_unit, '(4x,a,f7.3,a,2f7.3,a)') 'weekend variance ratio exp(delta_0)', exp(fc(c1)%theta(kw)), &
+                '  (', exp(fc(c1)%theta(kw) - 1.645_dp*se), exp(fc(c1)%theta(kw) + 1.645_dp*se), ')'
+        end do
+        write(output_unit, '(a)') '  fitted weekend variance ratio exp(delta(t)) by month (mid-month), '//trim(cname(4))//':'
+        write(output_unit, '(4x,12i6)') [(m, m = 1, 12)]
+        write(output_unit, '(4x,12f6.2)') [(exp(lv_weekend_log(sc(4), fc(4)%theta, (m - 0.5_dp)/12)), m = 1, 12)]
+    end subroutine calendar_study
 
     ! main level model: bootstrap and fitted volatility by d
     subroutine report_main()

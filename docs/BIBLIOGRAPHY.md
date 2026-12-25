@@ -326,6 +326,13 @@ Each entry is followed by the modules and guides that use it.
   model selection, *Biometrika* 92(3), 519–528. The CLIC with effective
   parameters tr(J H⁻¹), printed by `commodity_level_vol`
   ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- K. R. French and R. Roll (1986), Stock return variances: the arrival of
+  information and the reaction of traders, *Journal of Financial Economics*
+  17(1), 5–26. The weekend-variance benchmark for the calendar study of
+  `commodity_level_vol --calendar` ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+- R. Roll (1984), Orange juice and weather, *American Economic Review* 74(5),
+  861–880. Weather as public information priced by futures; motivates the
+  weekend study ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
 - J.-C. Duan (1995), The GARCH option pricing model, *Mathematical Finance*
   5(1), 13–32. Risk-neutral NAGARCH in `qf_garch_options`
   ([GARCH_OPTIONS](GARCH_OPTIONS.md)).

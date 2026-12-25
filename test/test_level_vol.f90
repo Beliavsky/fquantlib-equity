@@ -10,6 +10,7 @@ program test_level_vol
     call check_build()
     call check_recovery()
     call check_recovery_garch()
+    call check_recovery_calendar()
     if (.not. pass) then
         print '(a)', 'test_level_vol: FAILED'
         error stop 1
@@ -53,16 +54,38 @@ contains
         type(s97_panel) :: pn
         type(lv_data) :: dat
         real(dp) :: dref, sref, err, nanv, v, s0, r, eerr
-        integer :: i, j, nexp, cnt, i0
         integer, parameter :: n = 200
+        integer :: i, j, nexp, cnt, i0, doy(n), ecode(n), k, mo, ncal_bad, gap
+        integer, parameter :: mlen(12) = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
         nanv = ieee_value(0.0_dp, ieee_quiet_nan)
         pn%n = n
         pn%m = 2
         allocate(pn%date(n), pn%t(n), pn%r(n), pn%tau(n, 2), pn%tdel(n, 2), pn%y(n, 2))
         pn%r = 0
+        ! business days of 2001 (1 January was a Monday), with 1 June (a Friday) a holiday
+        k = 0
+        j = 0
+        do while (k < n)
+            j = j + 1
+            if (modulo(j - 1, 7) >= 5) cycle
+            if (j == 152) cycle                      ! 1 June 2001, a Friday
+            k = k + 1
+            doy(k) = j
+        end do
         do i = 1, n
-            write(pn%date(i), '(a,i2.2)') '2000-01-', min(i, 28)
+            k = doy(i)
+            mo = 1
+            do while (k > mlen(mo))
+                k = k - mlen(mo)
+                mo = mo + 1
+            end do
+            write(pn%date(i), '(a,i2.2,a,i2.2)') '2001-', mo, '-', k
+            ecode(i) = 0
+            if (i > 1) then
+                gap = doy(i) - doy(i - 1)
+                ecode(i) = merge(modulo(doy(i) - 1, 7) + 1, min(gap, 4) + 4, gap == 1)
+            end if
             pn%t(i) = 2000 + (i - 1)*0.02_dp
             do j = 1, 2
                 pn%tdel(i, j) = 2005.5_dp + j + merge(1.0_dp, 0.0_dp, i >= 120)     ! roll at date 120
@@ -113,11 +136,99 @@ contains
             if (abs(dat%t(i) - pn%t(130)) < 1.0e-9_dp .and. dat%tenor(i) == 2) &
                 eerr = abs(dat%lew(i) + dat%lew_mean - log(v))
         end do
-        print '(a,2i5,a,es10.2,a,es10.2)', 'build: returns kept, expected', dat%n, nexp, '; d and slope error', err, &
-            '; EWMA error', eerr
-        call expect(dat%n == nexp .and. err < 1.0e-12_dp .and. eerr < 1.0e-12_dp, 'panel to returns')
+        ncal_bad = 0
+        do k = 1, dat%n
+            do i = 1, n
+                if (abs(dat%t(k) - pn%t(i)) < 1.0e-9_dp .and. dat%cal(k) /= ecode(i)) ncal_bad = ncal_bad + 1
+            end do
+        end do
+        print '(a,2i5,a,es10.2,a,es10.2,a,i0,a,i0,a,i0)', 'build: returns kept, expected', dat%n, nexp, &
+            '; d and slope error', err, '; EWMA error', eerr, '; calendar codes wrong ', ncal_bad, ' (weekends ', &
+            count(dat%cal == 7), ', holiday weekend ', count(dat%cal == 8), ')'
+        call expect(dat%n == nexp .and. err < 1.0e-12_dp .and. eerr < 1.0e-12_dp .and. ncal_bad == 0 .and. &
+            count(dat%cal == 8) > 0 .and. count(dat%cal == 7) > 0, 'panel to returns')
         call check_variants(dat)
+        call check_other(dat)
     end subroutine check_build
+
+    ! with two columns the other-month EWMA of column 1 is column 2's own
+    ! (up to centering), there is no shorter column for column 1 and no
+    ! longer one for column 2
+    subroutine check_other(dat)
+        type(lv_data), intent(in) :: dat
+        real(dp) :: lo, hi, x
+        integer :: i, k, np
+
+        lo = huge(1.0_dp)
+        hi = -huge(1.0_dp)
+        np = 0
+        do i = 1, dat%n
+            if (dat%tenor(i) /= 1) cycle
+            do k = 1, dat%n
+                if (dat%date(k) == dat%date(i) .and. dat%tenor(k) == 2) then
+                    x = dat%lew_o(i) - dat%lew(k)
+                    lo = min(lo, x)
+                    hi = max(hi, x)
+                    np = np + 1
+                end if
+            end do
+        end do
+        print '(a,i0,a,es10.2)', 'other months: pairs ', np, ', spread of other(1) - own(2) ', hi - lo
+        call expect(np > 50 .and. hi - lo < 1.0e-12_dp .and. all(dat%lew_s(:) == 0 .or. dat%tenor /= 1) .and. &
+            all(dat%lew_l(:) == 0 .or. dat%tenor /= 2), 'other-month EWMA')
+    end subroutine check_other
+
+    ! weekday effects, a weekend effect and its seasonal from simulated returns
+    ! (Samuelson and calendar terms, Gaussian)
+    subroutine check_recovery_calendar()
+        type(lv_data) :: dat
+        type(lv_spec) :: sp
+        type(lv_fit) :: res
+        integer, parameter :: nd = 8000, nt = 3
+        real(dp) :: truth(9), zmax, z, u
+        real(dp), parameter :: taus(3) = [0.05_dp, 0.4_dp, 1.0_dp]
+        integer :: i, j, m, wd
+
+        call random_seed(put=[(53*i + 7, i = 1, 64)])
+        sp%weekday = .true.
+        sp%weekend = .true.
+        sp%nwk = 1
+        sp%student = .false.
+        truth = [log(0.0003_dp), 0.8_dp, log(2.5_dp), 0.05_dp, -0.08_dp, 0.10_dp, log(1.6_dp), 0.25_dp, -0.10_dp]
+        dat%n = nd*nt
+        dat%ndates = nd
+        allocate(dat%r(dat%n), dat%tau(dat%n), dat%d(dat%n), dat%slope(dat%n), dat%t(dat%n), dat%date(dat%n), &
+            dat%tenor(dat%n), dat%date_str(nd), dat%lew(dat%n), dat%cal(dat%n))
+        dat%date_str = '2000-01-01'
+        dat%d = 0
+        dat%slope = 0
+        dat%lew = 0
+        m = 0
+        do i = 1, nd
+            wd = modulo(i - 1, 5) + 1                   ! Monday ... Friday
+            do j = 1, nt
+                m = m + 1
+                call random_number(u)
+                dat%tau(m) = taus(j) + 0.1_dp*u
+                dat%t(m) = 2000 + i/252.0_dp
+                dat%date(m) = i
+                dat%tenor(m) = j
+                dat%cal(m) = merge(7, wd, wd == 1)      ! Monday returns span the weekend
+                if (modulo(i, 97) == 0) dat%cal(m) = 6  ! occasional midweek holiday
+                dat%r(m) = sqrt(exp(lv_logh(sp, truth, dat%tau(m), 0.0_dp, 0.0_dp, dat%t(m), cal=dat%cal(m))))*normal()
+            end do
+        end do
+        call lv_prepare(dat)
+        call lv_fit_model(sp, dat, lv_start(sp, dat), res, se=.true.)
+        zmax = 0
+        print '(a,l2)', 'calendar recovery from 8000 simulated dates x 3 tenors, converged', res%converged
+        do i = 1, size(truth)
+            z = (res%theta(i) - truth(i))/res%se_cluster(i)
+            zmax = max(zmax, abs(z))
+            print '(4x,a8,3f11.5,f7.2)', res%names(i), truth(i), res%theta(i), res%se_cluster(i), z
+        end do
+        call expect(zmax < 4 .and. res%converged, 'calendar recovery')
+    end subroutine check_recovery_calendar
 
     ! the estimated-decay EWMA at the build's decay, and NAGARCH at theta = 0,
     ! give the same likelihood as the fixed EWMA and the symmetric GARCH;
