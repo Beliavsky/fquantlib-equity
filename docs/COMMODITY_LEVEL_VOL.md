@@ -789,6 +789,101 @@ model.
 - **θ inflates in energy when γ takes the shock** (CL 0.55 → 3.7, HO
   0.41 → 1.19), as it did for the ETFs. For the grains it stays near 0.
 
+## Calendar seasonality under NAGARCH and NAGARCH-range
+
+```
+commodity_level_vol c_daily.txt --seasonal-scan
+commodity_level_vol c_daily.txt --ohlc c_ohlc.txt --range-est 1 --seasonal-scan
+```
+
+In this model the seasonal enters log variance as an annual Fourier series,
+
+    s(t) = Σ_{k≤H} (u_k cos 2πkt + w_k sin 2πkt).
+
+The NAGARCH factor multiplies that seasonal variance and reverts to it, as in
+spline-GARCH. The earlier sections fixed H = 2 as a control. Here H runs from
+0 to 3 in three level models:
+- with no volatility control;
+- with NAGARCH;
+- with NAGARCH-range (given `--ohlc`).
+
+Each H is fitted from a cold start and from the H − 1 estimates, and the
+better fit is kept. A run takes 4–8 minutes per commodity.
+
+**Results.** In the table:
+- **ΔCLIC** is H = 0 against the best H, i.e. what the seasonal is worth;
+- **z** is the Vuong statistic of the best H against H = 0;
+- **pk/tr** is the peak/trough ratio of the volatility multiplier
+  exp(s/2) at mid-month for the best H;
+- for gold, NAGARCH-range is NAGARCH (γ = 0, see above);
+- a dash means H = 0 is best.
+
+| | no control: ΔCLIC (H) | z | NAGARCH: ΔCLIC (H) | z | NAGARCH-range: ΔCLIC (H) | z | pk/tr (NAGARCH-range) | peak, trough |
+|---|---|---|---|---|---|---|---|---|
+| C | 2,159 (3) | 7.2 | 407 (2) | 4.7 | 280 (2) | 3.8 | 1.82 | Jul, Feb |
+| S | 1,265 (3) | 5.7 | 270 (3) | 3.6 | 163 (3) | 2.7 | 1.53 | Jul, Jan–Apr |
+| W | 572 (3) | 4.0 | 153 (1) | 2.9 | 110 (1) | 2.5 | 1.34 | Jun, Dec |
+| NG | 655 (2) | 4.1 | 175 (2) | 2.9 | 163 (2) | 2.9 | 1.44 | Jan, Sep–Oct |
+| CL | 117 (1) | 1.5 | 3 (1) | 0.1 | 1 (1) | 0.1 | 1.16 | Dec–Jan, Jul |
+| HO | 96 (1) | 1.4 | — | | — | | | |
+| GC | 28 (2) | 0.5 | 8 (1) | 0.3 | | | | |
+| HG | — | | — | | — | | | |
+
+Volatility multiplier by month under NAGARCH-range, at the best H:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| C | 0.79 | 0.78 | 0.81 | 0.92 | 1.12 | 1.32 | 1.41 | 1.31 | 1.13 | 0.98 | 0.88 | 0.83 |
+| S | 0.89 | 0.90 | 0.90 | 0.90 | 1.00 | 1.22 | 1.37 | 1.23 | 1.01 | 0.91 | 0.90 | 0.90 |
+| W | 0.88 | 0.93 | 1.00 | 1.08 | 1.14 | 1.16 | 1.14 | 1.08 | 1.00 | 0.93 | 0.88 | 0.86 |
+| NG | 1.24 | 1.13 | 0.97 | 0.90 | 0.94 | 1.03 | 1.05 | 0.96 | 0.86 | 0.86 | 0.99 | 1.17 |
+
+**Findings.**
+- **Grains and natural gas keep their seasonal under GARCH.**
+  - It is worth 110–407 CLIC points (z 2.5–4.7) under NAGARCH and
+    NAGARCH-range.
+  - The fitted amplitude hardly changes from the model without a control:
+    corn 1.79 → 1.75 → 1.82, soybeans 1.60 → 1.56 → 1.53, NG 1.42 → 1.41 →
+    1.44.
+  - The reason is persistence. At 0.99–0.996, the factor's half-life is
+    70–170 trading days, too slow to follow an annual cycle, so the
+    deterministic seasonal still does the work.
+- **The likelihood gain still falls by 75–85%.** For corn it goes from
+  2,159 to 407, and for soybeans from 1,265 to 270.
+  - Without a control, the seasonal is one of the few ways the model can
+    move its variance at all. Under GARCH the conditional variance is close
+    to the truth with or without the seasonal, so the seasonal only corrects
+    the factor's lag.
+  - The range factor reacts faster than the close factor and takes away a
+    little more (corn 407 → 280).
+  - With the seasonal, NAGARCH's α falls (corn 0.081 → 0.056) and β rises:
+    without it, the factor had to react faster to catch the seasonal swings.
+- **The shapes follow the weather.**
+  - Corn and soybeans peak in July, during pollination and pod setting.
+    Corn's volatility is then 1.8 times its February level.
+  - Wheat peaks in June, before the winter-wheat harvest, and one harmonic
+    is enough.
+  - NG peaks in January, during the heating season. The second harmonic
+    (z 6) adds a June–July cooling-season bump and makes September–October,
+    the end of injection, the trough.
+  - Soybeans need two or three harmonics for the sharp July peak.
+  - These match the seasonal weekend effect above and the weekly fits in
+    [COMMODITY_NFACTOR](COMMODITY_NFACTOR.md).
+- **Energy (except NG) and the metals have no seasonal once volatility
+  clusters.** CL's and HO's winter peak (1.15 without a control, z 1.4–1.5)
+  is not significant even there. Under GARCH it is worth 0–3 CLIC points,
+  and HO and copper choose H = 0.
+- **H = 2, the setting of the earlier sections, is fine for the grains and
+  NG.** It is within 22 CLIC points of the best H everywhere. For CL, HO and
+  the metals it costs 13–30 points of penalty for no gain.
+- **Caveats.**
+  - The NAGARCH and NAGARCH-range fits for corn at H = 0 stopped without
+    converging, even after a restart, so their ΔCLIC may be overstated
+    somewhat.
+  - CLIC differences larger than the Vuong z suggests are typical here: the
+    Vuong statistic is date-clustered with Newey–West weights, and seasonal
+    misfit is serially correlated within a year.
+
 ## Tests
 
 `test_level_vol` checks the following.

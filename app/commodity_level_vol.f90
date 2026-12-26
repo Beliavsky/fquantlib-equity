@@ -6,6 +6,7 @@
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
 !            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
 !            [--controls] [--calendar H] [--cross] [--ohlc FILE [--range-est K] [--range-lambda L] [--range-garch]]
+!            [--seasonal-scan]
 !            [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
@@ -55,6 +56,12 @@
 ! instead compares NAGARCH, NAGARCH-range (the day's range proxy in the
 ! GARCH factor), NAGARCH with the range EWMA in log variance and the close +
 ! range EWMA model, all with the level terms.
+! --seasonal-scan instead fits the level model with H = 0, 1, 2, 3 calendar
+! harmonics in log variance, with no volatility control and under the
+! NAGARCH factor (under the NAGARCH-range factor instead when --ohlc is
+! given), each H warm-started from H - 1; it prints CLIC, Vuong z against
+! H = 0 and H - 1, the GARCH parameters, and the seasonal volatility
+! multiplier exp(s(t)/2) at mid-month with its peak/trough ratio.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -82,7 +89,7 @@ program commodity_level_vol
     real(dp) :: window, start_years, tau_min, kfix
     logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
     integer :: ncal
-    logical :: cross, range_garch
+    logical :: cross, range_garch, seas_scan
     character(len=512) :: ohlc_path
     integer :: rest
     real(dp) :: lam_r
@@ -92,12 +99,13 @@ program commodity_level_vol
     real(dp), allocatable :: w(:, :), bpar(:, :)
     real(dp), parameter :: edges(9) = [-huge(1.0_dp), -0.6_dp, -0.4_dp, -0.2_dp, 0.0_dp, 0.2_dp, 0.4_dp, 0.6_dp, &
         huge(1.0_dp)]
+    real(dp), parameter :: twopi_ = 6.283185307179586_dp
 
     na = command_argument_count()
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--range-garch] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--range-garch] [--seasonal-scan] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -118,6 +126,7 @@ program commodity_level_vol
     ncal = -1
     cross = .false.
     range_garch = .false.
+    seas_scan = .false.
     ohlc_path = ''
     rest = 2
     lam_r = -1
@@ -170,6 +179,10 @@ program commodity_level_vol
             cycle
         case ('--range-garch')
             range_garch = .true.
+            i = i + 1
+            cycle
+        case ('--seasonal-scan')
+            seas_scan = .true.
             i = i + 1
             cycle
         case ('--calendar')
@@ -250,6 +263,10 @@ program commodity_level_vol
     end if
     if (cross) then
         call cross_study()
+        stop
+    end if
+    if (seas_scan) then
+        call seasonal_scan()
         stop
     end if
     if (len_trim(ohlc_path) > 0) then
@@ -693,6 +710,121 @@ contains
             write(output_unit, '(a)') ''
         end do
     end subroutine range_garch_study
+
+    ! calendar harmonics H = 0..3 with no control and under a NAGARCH factor
+    subroutine seasonal_scan()
+        integer, parameter :: hmax = 3
+        character(len=13), parameter :: fname(2) = [character(len=13) :: 'no control', 'NAGARCH']
+        type(lv_spec) :: s1, sh
+        type(lv_fit) :: fh(0:hmax), fw
+        real(dp) :: clic(0:hmax), lc(dat%n, 0:hmax), gom, gal, gbe, gth, gpe, gga, sm(12), tm
+        real(dp), allocatable :: th0(:)
+        character(len=8), allocatable :: nm0(:)
+        integer :: ifam, h, jj, kk, mo
+        character(len=16) :: fam
+
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        if (len_trim(ohlc_path) > 0) write(output_unit, '(a,f7.3,a,f7.3)') 'range proxy: overnight^2 + estimator; ' &
+            //'fallback share', dat%range_fallback, ';  mean proxy / mean r^2', dat%range_ratio
+        do ifam = 1, 2
+            fam = fname(ifam)
+            if (ifam == 2 .and. len_trim(ohlc_path) > 0) fam = 'NAGARCH-range'
+            do h = 0, hmax
+                sh = s1
+                sh%nharm = h
+                if (ifam == 2) then
+                    sh%garch = .true.
+                    sh%garch_range = len_trim(ohlc_path) > 0
+                end if
+                call fit_restart(sh, lv_start(sh, dat), fh(h))
+                if (h > 0) then             ! also a warm start from H - 1, new harmonics at 0; keep the better
+                    th0 = lv_start(sh, dat)
+                    nm0 = lv_names(sh)
+                    do jj = 1, size(nm0)
+                        do kk = 1, size(fh(h - 1)%names)
+                            if (fh(h - 1)%names(kk) == nm0(jj)) th0(jj) = fh(h - 1)%theta(kk)
+                        end do
+                    end do
+                    th0(size(th0) - merge(1, 0, sh%student) - 1:size(th0) - merge(1, 0, sh%student)) = 0
+                    call fit_restart(sh, th0, fw)
+                    if (fw%loglik > fh(h)%loglik) fh(h) = fw
+                end if
+                call lv_obs_loglik(sh, fh(h)%theta, dat, lc(:, h))
+                clic(h) = -2*fh(h)%loglik + 2*fh(h)%p_eff
+            end do
+            write(output_unit, '(3a)') 'level model, ', trim(fam), ': calendar harmonics H in log variance; dCLIC against the best H'
+            write(output_unit, '(a)', advance='no') '  H        loglik  params   p_eff          CLIC     dCLIC  z vs H=0  z vs H-1'
+            if (ifam == 2) write(output_unit, '(a)', advance='no') '  a(1+t^2)   gamma    beta   theta  persist'
+            write(output_unit, '(a)') ''
+            do h = 0, hmax
+                write(output_unit, '(2x,i1,f14.2,i8,f8.2,f14.2,f10.2)', advance='no') h, fh(h)%loglik, &
+                    size(fh(h)%theta), fh(h)%p_eff, clic(h), clic(h) - minval(clic)
+                if (h > 0) then
+                    write(output_unit, '(2f10.2)', advance='no') lv_vuong(dat, lc(:, h), lc(:, 0), &
+                        fh(h)%p_eff - fh(0)%p_eff), lv_vuong(dat, lc(:, h), lc(:, h - 1), fh(h)%p_eff - fh(h - 1)%p_eff)
+                else
+                    write(output_unit, '(20x)', advance='no')
+                end if
+                if (ifam == 2) then
+                    call lv_garch_params(fh(h)%spec, fh(h)%theta, gom, gal, gbe, gth, gpe, gga)
+                    write(output_unit, '(2x,3f8.4,f8.3,f9.4)', advance='no') gal*(1 + gth**2), gga, gbe, gth, gpe
+                end if
+                write(output_unit, '(a)') merge('    ', '  NC', fh(h)%converged)
+            end do
+            write(output_unit, '(a)') '  seasonal volatility multiplier exp(s/2) at mid-month (geometric year mean 1), ' &
+                //'peak/trough; then harmonic z (date-clustered)'
+            write(output_unit, '(5x,12a6,a8)') 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', &
+                'Nov', 'Dec', 'pk/tr'
+            do h = 1, hmax
+                do mo = 1, 12
+                    tm = (mo - 0.5_dp)/12
+                    sm(mo) = 0
+                    do jj = 1, h
+                        sm(mo) = sm(mo) + lv_param(fh(h)%spec, fh(h)%theta, cos_name(jj))*cos(twopi_*jj*tm) &
+                            + lv_param(fh(h)%spec, fh(h)%theta, sin_name(jj))*sin(twopi_*jj*tm)
+                    end do
+                end do
+                sm = exp(sm/2)
+                write(output_unit, '(2x,a,i1,12f6.3,f8.3)', advance='no') 'H', h, sm, maxval(sm)/minval(sm)
+                do kk = 1, size(fh(h)%theta)
+                    if (fh(h)%names(kk)(1:3) == 'cos' .or. fh(h)%names(kk)(1:3) == 'sin') write(output_unit, '(f6.1)', &
+                        advance='no') fh(h)%theta(kk)/fh(h)%se_cluster(kk)
+                end do
+                write(output_unit, '(a)') ''
+            end do
+        end do
+    end subroutine seasonal_scan
+
+    ! fit, restarting once from the end point if BFGS did not converge
+    subroutine fit_restart(sh, th0, f)
+        type(lv_spec), intent(in) :: sh
+        real(dp), intent(in) :: th0(:)
+        type(lv_fit), intent(out) :: f
+        type(lv_fit) :: f2
+
+        call lv_fit_model(sh, dat, th0, f, se=.true.)
+        if (.not. f%converged) then
+            call lv_fit_model(sh, dat, f%theta, f2, se=.true.)
+            if (f2%loglik >= f%loglik) f = f2
+        end if
+    end subroutine fit_restart
+
+    pure function cos_name(j) result(s)
+        integer, intent(in) :: j
+        character(len=8) :: s
+        write(s, '(a,i0)') 'cos', j
+    end function cos_name
+
+    pure function sin_name(j) result(s)
+        integer, intent(in) :: j
+        character(len=8) :: s
+        write(s, '(a,i0)') 'sin', j
+    end function sin_name
 
     ! other contract months' EWMA variance against the own EWMA
     subroutine cross_study()
