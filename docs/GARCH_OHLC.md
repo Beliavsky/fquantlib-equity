@@ -43,9 +43,10 @@ overnight return ln(O/C_prev)² is added.
 
 ## Data and design (`app/garch_ohlc_fit.f90`)
 
-**Data.** The input is the Yahoo-style file `prices_ohlc.csv` of
-garch-bfgs: SPY, EFA, EEM, EMB and HYG, daily from 2007-12-19 to 2026-05-08,
-4,624 returns each.
+**Data.** The input is `prices_ohlc.csv` from the garch-bfgs repository:
+daily Yahoo Finance prices of SPY, EFA, EEM, EMB and HYG, from 2007-12-19 to
+2026-05-08, 4,624 returns each. The layout has three header rows (symbol,
+field, Date) and Open, High, Low, Close and Adj Close for each symbol.
 - Open, high and low are scaled by the day's Adj Close / Close. The
   overnight return and the close-to-close return ln(A_t/A_{t−1}) are then on
   the same dividend basis.
@@ -120,11 +121,12 @@ The table is for overnight² + Parkinson, against NAGARCH.
 ## SPY from 1993
 
 ```
-fpm run garch_ohlc_fit -- c:\data\spy_ohlc\spy_ohlc_1993.csv --split 2008-01-01 --rv spy_rv.csv
+fpm run garch_ohlc_fit -- spy_ohlc.csv --split 2008-01-01 --rv spy_rv.csv
 ```
 
-The same Yahoo layout for SPY alone, 1993-01-29 to 2026-12-24, gives 8,534
-returns.
+**Data.** `spy_ohlc.csv`, in the repository root, holds daily SPY Open,
+High, Low, Close and Adj Close from Yahoo Finance, 1993-01-29 to 2026-12-24,
+in the same layout. It gives 8,534 returns.
 
 **Data quality.** The early bars are noisier because SPY traded thinly then:
 - In 1993–1995, the open is at the day's high or low on 22–40% of days, and
