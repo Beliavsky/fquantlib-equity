@@ -50,6 +50,14 @@
 ! q_h sin 2 pi h t) (nwk harmonics) to the log variance of multi-day returns,
 ! so exp(delta) is their variance relative to the average one-day return:
 ! 1 if variance accrues in trading time, 3 for a weekend in calendar time.
+! Delivery-month seasonal (ndel > 0): with T the contract's delivery time
+! (middle of its delivery month), log variance gains the torus Fourier terms
+!   sum_{j<=ndel} [ (p_j + sum_{h<=nxh} (pc_jh cos 2 pi h t + ps_jh sin 2 pi h t)) cos 2 pi j T
+!                 + (q_j + sum_{h<=nxh} (qc_jh cos 2 pi h t + qs_jh sin 2 pi h t)) sin 2 pi j T ],
+! so contracts of different delivery months may differ in level (p, q) and in
+! their calendar seasonal (the interactions). With D listed delivery months,
+! ndel <= (D - 1)/2 keeps the terms identified; at the maximum the delivery
+! terms span all delivery-month dummies.
 ! Other contract months: other = 1 adds psi times the centered log of the
 ! mean EWMA variance of the other used columns (same date, through the
 ! previous day) to log variance; other = 2 instead adds psi_s times that of
@@ -98,6 +106,8 @@ module qf_level_vol
         real(dp) :: lew_mean = 0, lam_ew = 0.94_dp
         integer, allocatable :: date(:), tenor(:)     ! date index (1..ndates) and panel column
         real(dp), allocatable :: hc(:, :), hs(:, :)    ! cos, sin 2 pi h t (h = 1..3) by observation (lv_prepare)
+        real(dp), allocatable :: tdel(:)               ! the contract's delivery time (middle of the delivery month)
+        real(dp), allocatable :: dc(:, :), ds(:, :)    ! cos, sin 2 pi j tdel (j = 1..5) by observation (lv_prepare)
         character(len=10), allocatable :: date_str(:)  ! by date index
         ! EWMA stream (ewma_fit): each used column's valid returns after the
         ! 60-return start-up, column by column; ews_obs is the observation
@@ -133,6 +143,9 @@ module qf_level_vol
         integer :: nwk = 0                             ! harmonics of the weekend effect
         logical :: student = .true., fix_kappa = .false.
         integer :: nharm = 0
+        ! delivery-month seasonal: ndel harmonics in the delivery time, each
+        ! alone and times the first nxh calendar harmonics (nxh <= nharm)
+        integer :: ndel = 0, nxh = 0
         real(dp) :: kappa = 2                          ! used when fix_kappa
     end type lv_spec
 
@@ -177,7 +190,8 @@ contains
         real(dp) :: rr(size(cols)*panel%n), tt(size(cols)*panel%n), dv(size(cols)*panel%n), &
             sv(size(cols)*panel%n), ti(size(cols)*panel%n), ev(size(cols)*panel%n)
         integer :: di(size(cols)*panel%n), tj(size(cols)*panel%n), cv(size(cols)*panel%n)
-        real(dp) :: eo(size(cols)*panel%n), es(size(cols)*panel%n), el(size(cols)*panel%n)
+        real(dp) :: eo(size(cols)*panel%n), es(size(cols)*panel%n), el(size(cols)*panel%n), &
+            tdv(size(cols)*panel%n)
         logical :: ho(size(cols)*panel%n), hs_(size(cols)*panel%n), hl(size(cols)*panel%n)
         integer, allocatable :: oix(:, :)
 
@@ -231,6 +245,7 @@ contains
                 m = m + 1
                 rr(m) = panel%y(i, j) - panel%y(i - 1, j)
                 tt(m) = panel%tau(i, j)
+                tdv(m) = panel%tdel(i, j)
                 dv(m) = dd(i - 1)
                 sv(m) = sl(i - 1)
                 ti(m) = panel%t(i)
@@ -250,6 +265,7 @@ contains
         dat%ndates = nd
         dat%r = rr(1:m)
         dat%tau = tt(1:m)
+        dat%tdel = tdv(1:m)
         dat%d = dv(1:m)
         dat%slope = sv(1:m)
         dat%t = ti(1:m)
@@ -657,6 +673,13 @@ contains
             dat%hc(h, :) = cos(twopi*h*dat%t)
             dat%hs(h, :) = sin(twopi*h*dat%t)
         end do
+        if (.not. allocated(dat%tdel)) dat%tdel = dat%t
+        if (allocated(dat%dc)) deallocate(dat%dc, dat%ds)
+        allocate(dat%dc(5, dat%n), dat%ds(5, dat%n))
+        do h = 1, 5
+            dat%dc(h, :) = cos(twopi*h*dat%tdel)
+            dat%ds(h, :) = sin(twopi*h*dat%tdel)
+        end do
     end subroutine lv_prepare
 
     pure integer function lv_size(sp) result(k)
@@ -665,13 +688,49 @@ contains
         k = 2 + merge(0, 1, sp%fix_kappa) + merge(2, 0, sp%level) + merge(1, 0, sp%inter .and. sp%level .and. &
             .not. sp%components) + merge(1, 0, sp%slope) + merge(1, 0, sp%ewma) + merge(1, 0, sp%ewma .and. sp%ewma_fit) &
             + sp%other + n_range(sp) + n_garch(sp) + 2*sp%nharm + merge(3, 0, sp%weekday) &
-            + merge(1 + 2*sp%nwk, 0, sp%weekend) + merge(1, 0, sp%student)
+            + merge(1 + 2*sp%nwk, 0, sp%weekend) + n_del(sp) + merge(1, 0, sp%student)
     end function lv_size
+
+    ! number of delivery-month seasonal parameters
+    pure integer function n_del(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = sp%ndel*(2 + 4*sp%nxh)
+    end function n_del
+
+    ! position of the first delivery-month seasonal parameter
+    pure integer function del_index(sp) result(k)
+        type(lv_spec), intent(in) :: sp
+
+        k = cal_index(sp) + merge(3, 0, sp%weekday) + merge(1 + 2*sp%nwk, 0, sp%weekend)
+    end function del_index
+
+    ! delivery-month seasonal term of log variance
+    pure real(dp) function delivery_effect(sp, th, hc, hs, dc, ds) result(v)
+        type(lv_spec), intent(in) :: sp
+        real(dp), intent(in) :: th(:), hc(3), hs(3), dc(5), ds(5)
+        real(dp) :: a, b
+        integer :: k, j, h
+
+        v = 0
+        k = del_index(sp)
+        do j = 1, sp%ndel
+            a = th(k)
+            b = th(k + 1)
+            k = k + 2
+            do h = 1, sp%nxh
+                a = a + th(k)*hc(h) + th(k + 1)*hs(h)
+                b = b + th(k + 2)*hc(h) + th(k + 3)*hs(h)
+                k = k + 4
+            end do
+            v = v + a*dc(j) + b*ds(j)
+        end do
+    end function delivery_effect
 
     pure function lv_names(sp) result(nm)
         type(lv_spec), intent(in) :: sp
         character(len=8) :: nm(lv_size(sp))
-        integer :: k, h
+        integer :: k, h, j
 
         nm(1) = 'c'
         nm(2) = merge('c_S     ', 's       ', sp%components)
@@ -748,6 +807,18 @@ contains
                 k = k + 2
             end do
         end if
+        do j = 1, sp%ndel
+            write(nm(k + 1), '(a,i0)') 'dc', j
+            write(nm(k + 2), '(a,i0)') 'ds', j
+            k = k + 2
+            do h = 1, sp%nxh
+                write(nm(k + 1), '(a,i0,a,i0)') 'dc', j, 'c', h
+                write(nm(k + 2), '(a,i0,a,i0)') 'dc', j, 's', h
+                write(nm(k + 3), '(a,i0,a,i0)') 'ds', j, 'c', h
+                write(nm(k + 4), '(a,i0,a,i0)') 'ds', j, 's', h
+                k = k + 4
+            end do
+        end do
         if (sp%student) nm(k + 1) = 'lognu_2'
     end function lv_names
 
@@ -853,25 +924,32 @@ contains
     end subroutine lv_garch_params
 
     ! log h of observation (tau, d, slope, t), with centered log EWMA
-    ! variance lew (default 0, its sample average) and calendar code cal
-    ! (default 0: the average one-day return)
-    pure real(dp) function lv_logh(sp, th, tau, d, slope, t, lew, cal) result(lh)
+    ! variance lew (default 0, its sample average), calendar code cal
+    ! (default 0: the average one-day return) and delivery time tdel
+    ! (default t; used only with the delivery-month seasonal)
+    pure real(dp) function lv_logh(sp, th, tau, d, slope, t, lew, cal, tdel) result(lh)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, t
-        real(dp), intent(in), optional :: lew
+        real(dp), intent(in), optional :: lew, tdel
         integer, intent(in), optional :: cal
-        real(dp) :: hc(3), hs(3), le
+        real(dp) :: hc(3), hs(3), dc(5), ds(5), le, td
         integer :: h, c
 
         do h = 1, 3
             hc(h) = cos(twopi*h*t)
             hs(h) = sin(twopi*h*t)
         end do
+        td = t
+        if (present(tdel)) td = tdel
+        do h = 1, 5
+            dc(h) = cos(twopi*h*td)
+            ds(h) = sin(twopi*h*td)
+        end do
         le = 0
         if (present(lew)) le = lew
         c = 0
         if (present(cal)) c = cal
-        lh = logh_core(sp, th, tau, d, slope, le, hc, hs, c, [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp])
+        lh = logh_core(sp, th, tau, d, slope, le, hc, hs, c, [0.0_dp, 0.0_dp, 0.0_dp, 0.0_dp], dc, ds)
     end function lv_logh
 
     ! the weekend log variance effect delta(t) (0 without the weekend term)
@@ -920,11 +998,12 @@ contains
     end function calendar_effect
 
     ! log h given cos, sin 2 pi h t
-    pure real(dp) function logh_core(sp, th, tau, d, slope, lew, hc, hs, cal, oth) result(lh)
+    pure real(dp) function logh_core(sp, th, tau, d, slope, lew, hc, hs, cal, oth, dc, ds) result(lh)
         type(lv_spec), intent(in) :: sp
         real(dp), intent(in) :: th(:), tau, d, slope, lew, hc(3), hs(3)
         integer, intent(in) :: cal
         real(dp), intent(in) :: oth(4)          ! lew_o, lew_s, lew_l, lew_r
+        real(dp), intent(in) :: dc(5), ds(5)    ! cos, sin 2 pi j tdel
         real(dp) :: kap, e, lev, seas
         integer :: k, h
 
@@ -973,6 +1052,7 @@ contains
             k = k + 2
         end do
         if (sp%weekday .or. sp%weekend) seas = seas + calendar_effect(sp, th, cal, hc, hs)
+        if (sp%ndel > 0) seas = seas + delivery_effect(sp, th, hc, hs, dc, ds)
         if (sp%components) then
             lh = seas + log(exp(th(1)) + exp(th(2) + lev)*e*e)
         else
@@ -1015,7 +1095,7 @@ contains
         end if
         do i = 1, dat%n
             lh = logh_core(sp, th, dat%tau(i), dat%d(i), dat%slope(i), lw(i), dat%hc(:, i), dat%hs(:, i), dat%cal(i), &
-                [dat%lew_o(i), dat%lew_s(i), dat%lew_l(i), lwr(i)])
+                [dat%lew_o(i), dat%lew_s(i), dat%lew_l(i), lwr(i)], dat%dc(:, i), dat%ds(:, i))
             if (sp%garch) then
                 j = dat%tenor(i)
                 lh = lh + log(g(j))

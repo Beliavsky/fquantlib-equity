@@ -6,7 +6,7 @@
 !            [--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian]
 !            [--components] [--ewma] [--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch]
 !            [--controls] [--calendar H] [--cross] [--ohlc FILE [--range-est K] [--range-lambda L] [--range-garch]]
-!            [--seasonal-scan]
+!            [--seasonal-scan] [--delivery J]
 !            [--boot B] [--block L] [--seed S]
 !
 ! panel.txt is a daily panel from tools/futures_panel.py --daily. --cols
@@ -62,6 +62,16 @@
 ! given), each H warm-started from H - 1; it prints CLIC, Vuong z against
 ! H = 0 and H - 1, the GARCH parameters, and the seasonal volatility
 ! multiplier exp(s(t)/2) at mid-month with its peak/trough ratio.
+! --delivery J instead asks whether the calendar seasonal differs by the
+! contract's delivery month, under the NAGARCH factor (NAGARCH-range with
+! --ohlc), with the level terms and H = --seasonal calendar harmonics
+! (default 2): the calendar seasonal alone, + J delivery-month harmonics
+! (level shifts by delivery month), + their interactions with the H
+! calendar harmonics (a seasonal for each delivery month), compared by CLIC
+! and Vuong z; it prints the delivery-month level multipliers, the
+! volatility multiplier by delivery month and calendar month, the
+! observation counts and the raw annualized volatility of near contracts by
+! cell. J <= (D - 1)/2 for D listed delivery months.
 !
 ! Prints: the binned annualized volatility by d for all, short (tau < 0.25)
 ! and long (0.4 <= tau < 1.5) maturities with block-bootstrap 90% intervals
@@ -90,6 +100,7 @@ program commodity_level_vol
     logical :: gaussian, comp, have(5), ok, use_ewma, use_garch, use_sym, fit_lam, controls
     integer :: ncal
     logical :: cross, range_garch, seas_scan
+    integer :: ndel_opt
     character(len=512) :: ohlc_path
     integer :: rest
     real(dp) :: lam_r
@@ -105,7 +116,7 @@ program commodity_level_vol
     if (na < 1) then
         write(error_unit, '(a)') 'usage: commodity_level_vol panel.txt [--cols 1,2,3] [--window W] [--start-years Y] ' &
             //'[--tau-min T] [--slope-col K] [--seasonal H] [--kappa K] [--gaussian] [--components] [--ewma] ' &
-            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--range-garch] [--seasonal-scan] [--boot B] ' &
+            //'[--ewma-lambda L] [--ewma-fit-lambda] [--nagarch] [--garch] [--controls] [--calendar H] [--cross] [--ohlc FILE] [--range-est K] [--range-lambda L] [--range-garch] [--seasonal-scan] [--delivery J] [--boot B] ' &
             //'[--block L] [--seed S]'
         error stop 1
     end if
@@ -127,6 +138,7 @@ program commodity_level_vol
     cross = .false.
     range_garch = .false.
     seas_scan = .false.
+    ndel_opt = 0
     ohlc_path = ''
     rest = 2
     lam_r = -1
@@ -185,6 +197,9 @@ program commodity_level_vol
             seas_scan = .true.
             i = i + 1
             cycle
+        case ('--delivery')
+            call get_command_argument(i + 1, arg)
+            read(arg, *) ndel_opt
         case ('--calendar')
             call get_command_argument(i + 1, arg)
             read(arg, *) ncal
@@ -267,6 +282,10 @@ program commodity_level_vol
     end if
     if (seas_scan) then
         call seasonal_scan()
+        stop
+    end if
+    if (ndel_opt > 0) then
+        call delivery_study()
         stop
     end if
     if (len_trim(ohlc_path) > 0) then
@@ -799,6 +818,246 @@ contains
             end do
         end do
     end subroutine seasonal_scan
+
+    ! does the calendar seasonal differ by delivery month? (--delivery J)
+    subroutine delivery_study()
+        character(len=3), parameter :: mname(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', &
+            'Oct', 'Nov', 'Dec']
+        character(len=32), parameter :: lab(3) = [character(len=32) :: 'calendar seasonal', &
+            '+ delivery-month level', '+ delivery x calendar']
+        type(lv_spec) :: s1, sm(3)
+        type(lv_fit) :: fm(3), fw
+        real(dp) :: wsum
+        integer, parameter :: nmin = 200
+        real(dp) :: clic(3), lc(dat%n, 3), gom, gal, gbe, gth, gpe, gga, v(12, 12), tm, tdm, gm, s2(12, 12)
+        real(dp), allocatable :: th0(:)
+        character(len=8), allocatable :: nm0(:)
+        integer :: cnt(12, 12), cntn(12, 12), dm(dat%n), cm(dat%n), i, m, jj, kk, h, nd, c, im
+        logical :: listed(12)
+        character(len=16) :: fam
+
+        h = nharm
+        if (h <= 0) h = 2
+        if (h > 3) error stop '--seasonal must be 1 to 3 with --delivery'
+        do i = 1, dat%n
+            dm(i) = min(12, max(1, int(modulo(dat%tdel(i), 1.0_dp)*12) + 1))
+            cm(i) = min(12, max(1, int(modulo(dat%t(i), 1.0_dp)*12) + 1))
+        end do
+        cnt = 0
+        cntn = 0
+        s2 = 0
+        do i = 1, dat%n
+            cnt(dm(i), cm(i)) = cnt(dm(i), cm(i)) + 1
+            if (dat%tau(i) < 0.6_dp) then
+                cntn(dm(i), cm(i)) = cntn(dm(i), cm(i)) + 1
+                s2(dm(i), cm(i)) = s2(dm(i), cm(i)) + dat%r(i)**2
+            end if
+        end do
+        listed = sum(cnt, dim=2) > 0.01_dp*dat%n
+        nd = count(listed)
+        write(output_unit, '(a,i0,a)', advance='no') 'delivery months listed (', nd, '):'
+        do m = 1, 12
+            if (listed(m)) write(output_unit, '(1x,a)', advance='no') mname(m)
+        end do
+        write(output_unit, '(a)') ''
+        if (2*ndel_opt > nd - 1) error stop '--delivery J needs J <= (listed delivery months - 1)/2'
+
+        s1 = lv_spec()
+        s1%student = .not. gaussian
+        s1%components = comp
+        s1%fix_kappa = kfix > 0
+        if (kfix > 0) s1%kappa = kfix
+        s1%level = .true.
+        s1%garch = .true.
+        s1%garch_range = len_trim(ohlc_path) > 0
+        s1%nharm = h
+        fam = merge('NAGARCH-range', 'NAGARCH      ', s1%garch_range)
+        sm = s1
+        sm(2)%ndel = ndel_opt
+        sm(3)%ndel = ndel_opt
+        sm(3)%nxh = h
+        do im = 1, 3
+            call fit_restart(sm(im), lv_start(sm(im), dat), fm(im))
+            if (im > 1) then            ! also a warm start from the previous model, new terms at 0; keep the better
+                th0 = lv_start(sm(im), dat)
+                nm0 = lv_names(sm(im))
+                do jj = 1, size(nm0)
+                    if (nm0(jj)(1:1) == 'd') th0(jj) = 0
+                    do kk = 1, size(fm(im - 1)%names)
+                        if (fm(im - 1)%names(kk) == nm0(jj)) th0(jj) = fm(im - 1)%theta(kk)
+                    end do
+                end do
+                call fit_restart(sm(im), th0, fw)
+                if (fw%loglik > fm(im)%loglik) fm(im) = fw
+            end if
+            write(output_unit, '(2x,a,a28,f14.2,a)') 'fitted ', lab(im), fm(im)%loglik, &
+                merge('               ', '  (unconverged)', fm(im)%converged)
+            flush(output_unit)
+            call lv_obs_loglik(sm(im), fm(im)%theta, dat, lc(:, im))
+            clic(im) = -2*fm(im)%loglik + 2*fm(im)%p_eff
+        end do
+        write(output_unit, '(3a,i0,a,i0)') 'level model, ', trim(fam), ', calendar harmonics H = ', h, &
+            ', delivery harmonics J = ', ndel_opt
+        write(output_unit, '(a)') '  model                             loglik  params   p_eff          CLIC     dCLIC' &
+            //'  z vs prev  z vs 1  a(1+t^2)   gamma    beta   theta  persist'
+        do im = 1, 3
+            write(output_unit, '(2x,a28,f14.2,i8,f8.2,f14.2,f10.2)', advance='no') lab(im), fm(im)%loglik, &
+                size(fm(im)%theta), fm(im)%p_eff, clic(im), clic(im) - minval(clic)
+            if (im > 1) then
+                write(output_unit, '(f11.2,f8.2)', advance='no') lv_vuong(dat, lc(:, im), lc(:, im - 1), &
+                    fm(im)%p_eff - fm(im - 1)%p_eff), lv_vuong(dat, lc(:, im), lc(:, 1), fm(im)%p_eff - fm(1)%p_eff)
+            else
+                write(output_unit, '(19x)', advance='no')
+            end if
+            call lv_garch_params(fm(im)%spec, fm(im)%theta, gom, gal, gbe, gth, gpe, gga)
+            write(output_unit, '(2x,3f8.4,f8.3,f9.4)', advance='no') gal*(1 + gth**2), gga, gbe, gth, gpe
+            write(output_unit, '(a)') merge('    ', '  NC', fm(im)%converged)
+        end do
+        write(output_unit, '(a)') '  delivery-term z (date-clustered), model 3:'
+        do kk = 1, size(fm(3)%theta)
+            if (fm(3)%names(kk)(1:1) == 'd') write(output_unit, '(4x,a8,f9.4,f7.2)') fm(3)%names(kk), &
+                fm(3)%theta(kk), fm(3)%theta(kk)/fm(3)%se_cluster(kk)
+        end do
+
+        ! delivery-month level multiplier of model 2 (geometric mean 1 over listed months)
+        write(output_unit, '(a)') '  model 2: delivery-month volatility multiplier exp(delta/2), geometric mean 1 ' &
+            //'over listed months'
+        gm = 0
+        do m = 1, 12
+            if (.not. listed(m)) cycle
+            tdm = (m - 0.5_dp)/12
+            v(m, 1) = del_term(fm(2), 0.0_dp, tdm)
+            gm = gm + v(m, 1)/nd
+        end do
+        write(output_unit, '(4x)', advance='no')
+        do m = 1, 12
+            if (listed(m)) write(output_unit, '(a7)', advance='no') mname(m)
+        end do
+        write(output_unit, '(/,4x)', advance='no')
+        do m = 1, 12
+            if (listed(m)) write(output_unit, '(f7.3)', advance='no') exp((v(m, 1) - gm)/2)
+        end do
+        write(output_unit, '(a)') ''
+
+        ! model 3: multiplier by delivery month (rows) and calendar month
+        ! (columns), centered by observation weights; cells with fewer than
+        ! nmin returns are blank. Model 1 is centered with the same weights.
+        gm = 0
+        wsum = 0
+        do m = 1, 12
+            if (.not. listed(m)) cycle
+            tdm = (m - 0.5_dp)/12
+            do c = 1, 12
+                tm = (c - 0.5_dp)/12
+                v(m, c) = cal_term(fm(3), tm) + del_term(fm(3), tm, tdm)
+                gm = gm + cnt(m, c)*v(m, c)
+                wsum = wsum + cnt(m, c)
+            end do
+        end do
+        gm = gm/wsum
+        write(output_unit, '(a,i0,a)') '  model 3: volatility multiplier exp((s(t) + delivery terms)/2) at mid-month, by ' &
+            //'delivery month (rows) and calendar month (columns), observation-weighted geometric mean 1 (blank: < ', &
+            nmin, ' returns); then pk/tr over the shown cells'
+        call month_header()
+        do m = 1, 12
+            if (.not. listed(m)) cycle
+            write(output_unit, '(2x,a3)', advance='no') mname(m)
+            do c = 1, 12
+                if (cnt(m, c) >= nmin) then
+                    write(output_unit, '(f6.2)', advance='no') exp((v(m, c) - gm)/2)
+                else
+                    write(output_unit, '(6x)', advance='no')
+                end if
+            end do
+            write(output_unit, '(f8.2)') exp((maxval(v(m, :), mask=cnt(m, :) >= nmin) &
+                - minval(v(m, :), mask=cnt(m, :) >= nmin))/2)
+        end do
+        write(output_unit, '(a)') '  model 1 (one seasonal for all delivery months), same weights:'
+        write(output_unit, '(2x,a3)', advance='no') 'all'
+        gm = 0
+        do c = 1, 12
+            v(1, c) = cal_term(fm(1), (c - 0.5_dp)/12)
+            gm = gm + sum(cnt(:, c))*v(1, c)
+        end do
+        gm = gm/sum(cnt)
+        do c = 1, 12
+            write(output_unit, '(f6.2)', advance='no') exp((v(1, c) - gm)/2)
+        end do
+        write(output_unit, '(f8.2)') exp((maxval(v(1, :)) - minval(v(1, :)))/2)
+        write(output_unit, '(a)') '  observations by delivery month and calendar month (all tenors), hundreds'
+        call month_header()
+        do m = 1, 12
+            if (.not. listed(m)) cycle
+            write(output_unit, '(2x,a3)', advance='no') mname(m)
+            do c = 1, 12
+                write(output_unit, '(i6)', advance='no') nint(cnt(m, c)/100.0_dp)
+            end do
+            write(output_unit, '(a)') ''
+        end do
+        write(output_unit, '(a)') '  raw annualized volatility (%) of returns with tau < 0.6 by cell (blank: < 200 returns)'
+        call month_header()
+        do m = 1, 12
+            if (.not. listed(m)) cycle
+            write(output_unit, '(2x,a3)', advance='no') mname(m)
+            do c = 1, 12
+                if (cntn(m, c) >= 200) then
+                    write(output_unit, '(f6.1)', advance='no') 100*sqrt(252*s2(m, c)/cntn(m, c))
+                else
+                    write(output_unit, '(6x)', advance='no')
+                end if
+            end do
+            write(output_unit, '(a)') ''
+        end do
+    end subroutine delivery_study
+
+    subroutine month_header()
+        character(len=3), parameter :: mn(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', &
+            'Sep', 'Oct', 'Nov', 'Dec']
+        integer :: q
+        write(output_unit, '(5x)', advance='no')
+        do q = 1, 12
+            write(output_unit, '(a6)', advance='no') mn(q)
+        end do
+        write(output_unit, '(a8)') 'pk/tr'
+    end subroutine month_header
+
+    real(dp) function cal_term(f, t) result(sv)
+        type(lv_fit), intent(in) :: f
+        real(dp), intent(in) :: t
+        integer :: q
+        sv = 0
+        do q = 1, f%spec%nharm
+            sv = sv + lv_param(f%spec, f%theta, cos_name(q))*cos(twopi_*q*t) &
+                + lv_param(f%spec, f%theta, sin_name(q))*sin(twopi_*q*t)
+        end do
+    end function cal_term
+
+    ! the delivery terms at calendar time t and delivery time td
+    real(dp) function del_term(f, t, td) result(sv)
+        type(lv_fit), intent(in) :: f
+        real(dp), intent(in) :: t, td
+        real(dp) :: a, b
+        character(len=8) :: nm
+        integer :: j, q
+        sv = 0
+        do j = 1, f%spec%ndel
+            write(nm, '(a,i0)') 'dc', j
+            a = lv_param(f%spec, f%theta, nm)
+            write(nm, '(a,i0)') 'ds', j
+            b = lv_param(f%spec, f%theta, nm)
+            do q = 1, f%spec%nxh
+                write(nm, '(a,i0,a,i0)') 'dc', j, 'c', q
+                a = a + lv_param(f%spec, f%theta, nm)*cos(twopi_*q*t)
+                write(nm, '(a,i0,a,i0)') 'dc', j, 's', q
+                a = a + lv_param(f%spec, f%theta, nm)*sin(twopi_*q*t)
+                write(nm, '(a,i0,a,i0)') 'ds', j, 'c', q
+                b = b + lv_param(f%spec, f%theta, nm)*cos(twopi_*q*t)
+                write(nm, '(a,i0,a,i0)') 'ds', j, 's', q
+                b = b + lv_param(f%spec, f%theta, nm)*sin(twopi_*q*t)
+            end do
+            sv = sv + a*cos(twopi_*j*td) + b*sin(twopi_*j*td)
+        end do
+    end function del_term
 
     ! fit, restarting once from the end point if BFGS did not converge
     subroutine fit_restart(sh, th0, f)

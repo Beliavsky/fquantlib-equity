@@ -11,6 +11,7 @@ program test_level_vol
     call check_recovery()
     call check_recovery_garch()
     call check_recovery_calendar()
+    call check_recovery_delivery()
     if (.not. pass) then
         print '(a)', 'test_level_vol: FAILED'
         error stop 1
@@ -276,6 +277,70 @@ contains
         end do
         call expect(zmax < 4 .and. res%converged, 'calendar recovery')
     end subroutine check_recovery_calendar
+
+    ! a seasonal that differs by delivery month (calendar harmonic, one
+    ! delivery harmonic and its interaction with the calendar harmonic) is
+    ! recovered from contracts of four delivery months; the names follow the
+    ! documented order
+    subroutine check_recovery_delivery()
+        type(lv_data) :: dat
+        type(lv_spec) :: sp
+        type(lv_fit) :: res
+        integer, parameter :: nd = 6000, nt = 3
+        real(dp) :: truth(10), zmax, z, td, tnow
+        character(len=8) :: nm(10)
+        real(dp), parameter :: dmon(4) = [2.5_dp, 5.5_dp, 8.5_dp, 11.5_dp]/12
+        integer :: i, j, m, k
+
+        call random_seed(put=[(61*i + 3, i = 1, 64)])
+        sp%student = .false.
+        sp%fix_kappa = .true.
+        sp%nharm = 1
+        sp%ndel = 1
+        sp%nxh = 1
+        call expect(lv_size(sp) == 10, 'delivery size')
+        nm = lv_names(sp)
+        call expect(all(nm == [character(len=8) :: 'c', 's', 'cos1', 'sin1', 'dc1', 'ds1', 'dc1c1', 'dc1s1', &
+            'ds1c1', 'ds1s1']), 'delivery names')
+        truth(1:10) = [log(0.0003_dp), 0.8_dp, 0.3_dp, -0.2_dp, 0.25_dp, -0.15_dp, 0.3_dp, 0.0_dp, -0.2_dp, 0.1_dp]
+        dat%n = nd*nt
+        dat%ndates = nd
+        allocate(dat%r(dat%n), dat%tau(dat%n), dat%d(dat%n), dat%slope(dat%n), dat%t(dat%n), dat%date(dat%n), &
+            dat%tenor(dat%n), dat%date_str(nd), dat%lew(dat%n), dat%tdel(dat%n))
+        dat%date_str = '2000-01-01'
+        dat%d = 0
+        dat%slope = 0
+        dat%lew = 0
+        m = 0
+        do i = 1, nd
+            tnow = 2000 + i/252.0_dp
+            do j = 1, nt                                ! the j-th next of four quarterly delivery months
+                m = m + 1
+                k = 0
+                td = floor(tnow) + dmon(1)
+                do while (k < j)
+                    td = td + 0.25_dp
+                    if (td - tnow > 0.03_dp) k = k + 1
+                end do
+                dat%tdel(m) = td
+                dat%tau(m) = td - tnow
+                dat%t(m) = tnow
+                dat%date(m) = i
+                dat%tenor(m) = j
+                dat%r(m) = sqrt(exp(lv_logh(sp, truth(1:10), dat%tau(m), 0.0_dp, 0.0_dp, tnow, tdel=td)))*normal()
+            end do
+        end do
+        call lv_prepare(dat)
+        call lv_fit_model(sp, dat, lv_start(sp, dat), res, se=.true.)
+        zmax = 0
+        print '(a,l2)', 'delivery-seasonal recovery from 6000 simulated dates x 3 contracts, converged', res%converged
+        do i = 1, 10
+            z = (res%theta(i) - truth(i))/res%se_cluster(i)
+            zmax = max(zmax, abs(z))
+            print '(4x,a8,3f11.5,f7.2)', res%names(i), truth(i), res%theta(i), res%se_cluster(i), z
+        end do
+        call expect(zmax < 4 .and. res%converged, 'delivery-seasonal recovery')
+    end subroutine check_recovery_delivery
 
     ! the estimated-decay EWMA at the build's decay, and NAGARCH at theta = 0,
     ! give the same likelihood as the fixed EWMA and the symmetric GARCH;

@@ -123,6 +123,9 @@ Options:
 - `--ohlc FILE` runs only the comparison of range-based and close-based
   volatility (below), with `--range-est K` and `--range-lambda L`; with
   `--range-garch` it compares NAGARCH-range instead (below).
+- `--seasonal-scan` runs only the calendar harmonic scan (below);
+- `--delivery J` runs only the delivery-month seasonal study (below), with
+  H = `--seasonal` calendar harmonics (default 2).
 
 The program prints:
 - the binned tables, of volatility and of realized volatility relative to
@@ -884,6 +887,154 @@ Volatility multiplier by month under NAGARCH-range, at the best H:
     Vuong statistic is date-clustered with Newey–West weights, and seasonal
     misfit is serially correlated within a year.
 
+## Does the seasonal differ by delivery month?
+
+```
+commodity_level_vol c_daily.txt --ohlc c_ohlc.txt --range-est 1 --seasonal 2 --delivery 2
+```
+
+A contract's volatility comes from news about supply and demand for its own
+delivery, and the same news matters differently to different deliveries.
+- **Grains: old crop and new crop.** US summer weather sets the size of the
+  new crop. December corn and November soybeans (new crop) carry the full
+  shock. July contracts (old crop) are priced off stocks already harvested,
+  and they expire before pollination ends.
+- **Natural gas and heating oil: winter and summer.** In autumn, winter
+  weather forecasts move the January and February contracts more than the
+  July contract trading on the same day.
+
+The calendar seasonal above is fitted to all tenors with one shape. The
+front contract at a date is fixed by the roll schedule, so that shape mixes
+calendar news, delivery month and maturity. Because the panel has five
+tenors, each date shows contracts of several delivery months, and the two
+can be separated.
+
+**The model.** With T the contract's delivery time (the middle of its
+delivery month), log variance gains torus Fourier terms in (t, T):
+
+    Σ_{j≤J} [ (p_j + Σ_{h≤H} (pc_jh cos 2πht + ps_jh sin 2πht)) cos 2πjT
+            + (q_j + Σ_{h≤H} (qc_jh cos 2πht + qs_jh sin 2πht)) sin 2πjT ]
+
+- **p_j, q_j** shift the level by delivery month (for example, winter
+  contracts more volatile all year).
+- **The interactions** give each delivery month its own calendar seasonal.
+- **J is limited by the delivery months.** With D listed delivery months,
+  J ≤ (D − 1)/2 keeps the terms identified. For the grains, copper and gold
+  (D = 5), J = 2 spans all delivery-month dummies.
+
+**The comparison.** Three level models with H = 2 calendar harmonics are
+fitted under NAGARCH-range:
+1. the calendar seasonal alone;
+2. plus J = 2 delivery-month level terms (4 parameters);
+3. plus their interactions with the calendar harmonics (16 more).
+
+Models 2 and 3 are fitted from a cold start and warm-started from the
+previous model, and the better fit is kept. A run takes 10–35 minutes.
+
+**Results.** ΔCLIC is the gain against model 1 (positive is better). z is
+the date-clustered Vuong statistic against model 1.
+
+| | listed months | + delivery level: ΔCLIC | z | + interactions: ΔCLIC | z |
+|---|---|---|---|---|---|
+| NG | all 12 | 58 | 5.3 | 84 | 4.6 |
+| C | Mar May Jul Sep Dec | 1 | 0.3 | 60 | 2.2 |
+| W | Mar May Jul Sep Dec | 8 | 1.5 | 38 | 1.5 |
+| S | Jan Mar May Jul Nov | 9 | 1.4 | 20 | 1.0 |
+| HO | all 12 | 0 | 0.0 | 9 | 0.7 |
+| CL | all 12 | −1 | −0.7 | 7 | 0.6 |
+| GC | Feb Apr Jun Aug Dec | 7 | 3.8 | −5 | −0.3 |
+| HG | Mar May Jul Sep Dec | −2 | −0.7 | −25 | −2.3 |
+
+NG volatility multiplier by delivery month under model 2:
+
+| Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1.03 | 1.04 | 1.02 | 0.96 | 0.89 | 0.87 | 0.92 | 1.01 | 1.09 | 1.11 | 1.07 | 1.03 |
+
+Model 3 multiplier exp((s(t) + delivery terms)/2) by delivery month (rows)
+and calendar month (columns). The centering is observation-weighted.
+Blanks have fewer than 200 returns: a contract is not seen near or after
+its own expiry.
+
+Corn:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | pk/tr |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mar | 0.79 | 0.71 | | | | 1.65 | 1.68 | 1.39 | 1.09 | 0.94 | 0.89 | 0.86 | 2.35 |
+| May | 0.78 | 0.77 | 0.81 | 0.92 | | | | 1.45 | 1.25 | 1.05 | 0.90 | 0.82 | 1.88 |
+| Jul | 0.79 | 0.79 | 0.83 | 0.92 | 1.06 | 1.20 | | 1.28 | 1.17 | 1.03 | 0.91 | 0.83 | 1.62 |
+| Sep | | 0.69 | 0.93 | 0.90 | 0.97 | 1.31 | 1.46 | 0.86 | | | | | 2.13 |
+| Dec | | | | 1.00 | 1.23 | 1.39 | 1.39 | 1.25 | 1.09 | 0.98 | 0.90 | | 1.55 |
+| one seasonal | 0.80 | 0.78 | 0.81 | 0.92 | 1.12 | 1.33 | 1.41 | 1.32 | 1.13 | 0.98 | 0.89 | 0.84 | 1.81 |
+
+Natural gas:
+
+| | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec | pk/tr |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Jan | | | | | | 0.91 | | | 0.73 | 0.80 | 1.07 | 1.44 | 1.96 |
+| Feb | 1.55 | 1.37 | | | | | 0.93 | | | 0.78 | 0.99 | 1.34 | 1.98 |
+| Mar | 1.37 | 1.33 | | | | | | 0.83 | | | 0.92 | 1.18 | 1.65 |
+| Apr | 1.16 | 1.17 | 1.09 | | | | | | 0.67 | | | 1.03 | 1.74 |
+| May | 1.04 | 1.02 | 0.98 | 0.99 | | | | | | 0.59 | | | 1.78 |
+| Jun | | 0.98 | 0.89 | 0.90 | 1.01 | | | | | | 0.66 | | 1.52 |
+| Jul | | | 0.89 | 0.86 | 0.96 | 1.09 | | | | | | 0.88 | 1.27 |
+| Aug | 1.04 | 1.04 | | 0.89 | 0.94 | 1.08 | 1.15 | | | | | | 1.30 |
+| Sep | | 1.02 | | | 0.97 | 1.05 | 1.14 | 1.18 | | | | | 1.21 |
+| Oct | | | 0.97 | | | 1.01 | 1.04 | 1.09 | 1.14 | | | | 1.18 |
+| Nov | | | | 0.91 | | | 0.94 | 0.91 | 0.96 | 1.09 | | | 1.20 |
+| Dec | | | | | 0.88 | | | 0.81 | 0.79 | 0.91 | 1.18 | | 1.50 |
+| one seasonal | 1.24 | 1.13 | 0.97 | 0.90 | 0.94 | 1.03 | 1.05 | 0.96 | 0.86 | 0.86 | 0.99 | 1.17 | 1.44 |
+
+(The NG cells come from tenors 1, 2, 3, 6 and 12 only, hence the gaps.)
+
+**Findings.**
+- **Natural gas: yes, strongly.**
+  - Winter-delivery contracts (September–March) are 10–28% more volatile
+    than May–July contracts all year (October 1.11 against June 0.87;
+    z 5.3).
+  - Their seasonal is also sharper. The February contract's volatility in
+    January is twice its October level, while summer contracts swing
+    1.2–1.3 times.
+  - So the single seasonal (peak/trough 1.44) understates winter contracts
+    (1.65–1.98) and overstates summer ones.
+  - The interactions add 25 CLIC points over the level shift (z 1.7). That
+    fit stopped unconverged, so the gain may be understated.
+- **Corn: yes, as old and new crop predicts.**
+  - The level shift is worth nothing. The interactions are worth 60 CLIC
+    points (z 2.2).
+  - In June and July, the new-crop contracts are the volatile ones:
+    December 1.39, and next year's March 1.65–1.68.
+  - The old-crop July contract reaches only 1.20 in June. Its peak/trough is
+    1.62, against 2.35 for March, and its winter level is the same as the
+    others'.
+  - The raw volatilities agree. In June, July corn (old crop, a few weeks
+    from expiry) moves 22% a year and December corn 30%, despite the
+    Samuelson effect favoring July.
+- **Wheat and soybeans: the same direction, not significant.**
+  - In soybeans, the new-crop contracts (November, January, March) peak at
+    1.28–1.49 in July. The old-crop July contract peaks at 1.22.
+  - In wheat, each contract peaks one to two months before its delivery
+    (July contracts in May, September in July).
+  - They gain 20–38 CLIC points with z 1.0–1.5.
+- **Crude oil, heating oil and the metals: no.**
+  - CL and HO gain 7–9 CLIC points (z 0.6–0.7), within the penalty's noise.
+  - Copper loses 25 points.
+  - Gold has a small delivery-level difference (7 points, z 3.8, at most 3%
+    in volatility) and no seasonal.
+  - This matches the calendar scan, where these markets had no seasonal
+    under GARCH.
+- **Caveats.**
+  - The delivery terms are partly confounded with maturity. For contracts
+    less than a year out, (t, T) fix τ up to whole years, so a maturity
+    effect not captured by s e^{−κτ} can leak into the interactions. Only
+    contracts a year or more apart (tenors 6 and 12) separate the two.
+    This could make the CL and HO patterns look like seasonals, though
+    there they are not significant anyway.
+  - The level shifts are not exposed to this confounding.
+  - Each cell's multiplier comes from the contracts observed in it. The
+    tables blank cells with fewer than 200 returns, but cells with a few
+    hundred (corn's March contract in June) rest on far tenors.
+
 ## Tests
 
 `test_level_vol` checks the following.
@@ -912,6 +1063,11 @@ Volatility multiplier by month under NAGARCH-range, at the best H:
 - **Calendar codes.** On real 2001 business dates with a Friday holiday,
   the code of every return is exact, including weekends and the 4-day
   holiday weekend.
+- **Delivery-month seasonal recovery.** From 6,000 simulated dates × 3
+  contracts of four quarterly delivery months, it recovers the calendar
+  harmonic, the delivery harmonic and its four interactions with the
+  calendar harmonic, all within 1.5 date-clustered standard errors, and it
+  checks the parameter names and count.
 - **Calendar recovery.** Weekday effects, the weekend effect and its annual
   harmonic, from 8,000 simulated dates × 3 tenors: all within 1.2
   date-clustered standard errors.
