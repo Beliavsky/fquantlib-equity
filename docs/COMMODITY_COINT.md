@@ -93,8 +93,13 @@ stay outside the repository.
 - **The energy legs are clearly I(1)** in 1986–2006. From 2005, RBOB is
   borderline.
 - **Soybeans and meal reject a unit root at 5%**, even within 15-year
-  eras. This is the long-run mean reversion of grain prices, through the
-  supply response.
+  eras. The full-sample rejection is fragile: it depends on starting in
+  1972, below the 1973 spike, and from February 1973 the p-values are
+  0.09 (soybeans) and 0.07 (meal). The rejection is also partly
+  mechanical: the series is a rolled nearby price, and the roll pulls it
+  back toward its mean in scarce and ample years. The returns a futures
+  holder earns show no mean reversion
+  ([COMMODITY_MEANREV](COMMODITY_MEANREV.md)).
 - So for the crush, Johansen's rank is inflated: in 1975–1989, all three
   log prices test as stationary. The known-ratio margin is the cleaner
   test.
