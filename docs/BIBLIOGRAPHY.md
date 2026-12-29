@@ -126,7 +126,14 @@ Each entry is followed by the modules and guides that use it.
 - L. Kogan, D. Livdan and A. Yaron (2009), Oil futures prices in a
   production economy with investment constraints, *Journal of Finance*
   64(3), 1345–1375. A V-shaped relation between futures volatility and the
-  curve's slope; `qf_level_vol` (unverified: page range).
+  curve's slope; `qf_level_vol` (unverified: page range), and the V-shaped
+  convenience-yield variance of crude oil since 2006 in
+  [COMMODITY_CY_HET](COMMODITY_CY_HET.md).
+- P. Liu and K. Tang (2011), The stochastic behavior of commodity prices
+  with heteroskedasticity in the convenience yield, *Journal of Empirical
+  Finance* 18(2), 211–224, SSRN 1108594. The Section 2 tests in
+  `commodity_cy_het` ([COMMODITY_CY_HET](COMMODITY_CY_HET.md))
+  (unverified: venue, volume and pages).
 - K. Demeterfi, E. Derman, M. Kamal and J. Zou (1999), More than you ever
   wanted to know about volatility swaps, Goldman Sachs Quantitative Strategies
   Research Notes. Log-contract replication in `qf_variance_swap`
@@ -446,6 +453,12 @@ Each entry is followed by the modules and guides that use it.
   statistics, *Oxford Bulletin of Economics and Statistics* 54(3), 461–472.
   The published 5% points that `test_coint` checks the simulated ones
   against.
+- T. S. Breusch and A. R. Pagan (1979), A simple test for
+  heteroscedasticity and random coefficient variation, *Econometrica*
+  47(5), 1287–1294; and H. Glejser (1969), A new test for
+  heteroskedasticity, *Journal of the American Statistical Association*
+  64(325), 316–323. The variance-on-level regressions of `commodity_cy_het`
+  ([COMMODITY_CY_HET](COMMODITY_CY_HET.md)).
 - A. W. Lo and A. C. MacKinlay (1988), Stock market prices do not follow
   random walks: evidence from a simple specification test, *Review of
   Financial Studies* 1(1), 41–66. The bias-corrected overlapping variance
