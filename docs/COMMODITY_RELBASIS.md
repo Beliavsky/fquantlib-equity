@@ -168,15 +168,52 @@ relative basis a significant next-month spread or Fama–MacBeth
 coefficient. After 2019 none of the bases forecasts, though six years is
 short.
 
+### A larger cross-section
+
+The five-contract panels built for
+[basis-momentum](COMMODITY_BASIS_MOMENTUM.md) (`*_adj5.txt`) add more
+markets:
+- KC wheat, silver, platinum, palladium, live and feeder cattle and lean
+  hogs. With the earlier markets except Brent these make 19 CME-group
+  commodities, the paper's exchanges (with unleaded and RBOB counted
+  once).
+- Brent, gasoil, cotton, coffee, cocoa and sugar, making 25 in all.
+
+P3−P1 spreads in % a month (t), 1979–2019:
+
+| | 19 CME-group markets | 25 markets |
+|---|---|---|
+| relative basis, next month | 0.24 (1.1) | 0.30 (1.5) |
+| relative basis, next quarter | 1.53 (3.0) | 2.01 (4.5) |
+| relative basis, months 2 and 3 | 0.59 (2.9), 0.67 (3.1) | 0.77 (4.2), 0.91 (4.6) |
+| traditional basis, next month | 0.66 (3.1) | 0.73 (3.4) |
+| residual basis, next month | 0.68 (3.0) | 0.65 (2.8) |
+| relative basis, Fama–MacBeth with controls | 0.010 (1.4) | 0.003 (0.4) |
+| relative-basis alpha, % a month | 0.13 (0.6) | 0.13 (0.6) |
+
+**The larger samples don't change the conclusion.** The next-month spread
+of relative basis stays at a third of the paper's 81 bp and
+insignificant. Traditional and residual basis still forecast the next
+month.
+
+Relative basis forecasts months 2 and 3, and the livestock contracts make
+this stronger: calendar months explain 69% of the relative-basis variance
+for lean hogs and 41% for live cattle. With `--deseason`, the 19-market
+next-month spread is 0.12 (t 0.6) and month 3 is borderline (0.56, t 2.0).
+
+After the paper's sample, 2020–2025, the 19-market next-month spread is
+−0.08 (t −0.1).
+
 ## Caveats
 
-- **Thin cross-section.** 6 to 13 markets against the paper's 24, so a
-  tercile holds 2 to 4 commodities. Standard errors are wide, and an 81 bp
+- **Thin cross-section.** The main run has 6 to 13 markets against the
+  paper's 24, so a tercile holds 2 to 4 commodities. The 19- and 25-market
+  runs above narrow the gap. Standard errors are wide, and an 81 bp
   effect would show as t ≈ 2.8 here. Our point estimate is a third of
   that.
-- **Different markets.** Most of ours are grains and energy, the
-  commodities with the most seasonal curves. The paper's extra markets
-  (livestock, softs, silver, platinum, palladium) are absent.
+- **Different markets.** The main run is mostly grains and energy, the
+  commodities with the most seasonal curves. The larger runs add
+  livestock, softs and the other metals.
 - **Contract choice.** The paper's data are CSI month-end prices; ours
   roll before delivery. For the monthly energy contracts the paper also
   checks contracts two months apart (their Table A4). We use adjacent

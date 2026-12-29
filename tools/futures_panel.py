@@ -21,6 +21,14 @@ holidays, so they can be a day or two off):
   HO, HU, XB  last business day of the prior month;
   GC, SI, HG, PL, PA  third-to-last business day of the delivery month;
   C, S, W, KW, BO, SM  business day before the 15th of the delivery month;
+  CC  11 business days before the last business day of the delivery month;
+  KC  8 business days before the last business day of the delivery month;
+  CT  17 business days before the end of the delivery month;
+  SB  last business day of the prior month;
+  QS  2 business days before the 14th of the delivery month;
+  LC  last business day of the delivery month;
+  LH  10th business day of the delivery month;
+  FC  last Thursday of the delivery month;
   other roots  the 20th of the prior month (approximate; a warning is printed).
 Non-positive prices (CL in April 2020) and contracts at or past their last
 trading day are written as nan.
@@ -106,6 +114,31 @@ def last_trade(root, year, month):
         return back_bd(last_bd(year, month) + dt.timedelta(days=1), 3)
     if root in ("C", "S", "W", "KW", "BO", "SM"):
         return back_bd(dt.date(year, month, 15), 1)
+    if root == "CC":
+        return back_bd(last_bd(year, month), 11)
+    if root == "KC":
+        return back_bd(last_bd(year, month), 8)
+    if root == "CT":
+        return back_bd(last_bd(year, month) + dt.timedelta(days=1), 17)
+    if root == "SB":
+        return last_bd(*prior(year, month))
+    if root == "QS":
+        return back_bd(dt.date(year, month, 14), 2)
+    if root == "LC":
+        return last_bd(year, month)
+    if root == "LH":
+        d = dt.date(year, month, 1) - dt.timedelta(days=1)
+        n = 10
+        while n > 0:
+            d += dt.timedelta(days=1)
+            if is_bd(d):
+                n -= 1
+        return d
+    if root == "FC":
+        d = dt.date(year + month // 12, month % 12 + 1, 1) - dt.timedelta(days=1)
+        while d.weekday() != 3:
+            d -= dt.timedelta(days=1)
+        return d
     y, m = prior(year, month)
     return dt.date(y, m, 20)
 
@@ -156,7 +189,8 @@ def main():
         df = df[df.Date <= pd.Timestamp(a.end)]
     pcols = [c for c in df.columns if re.fullmatch(r"[A-Z]+\d+", c) and not c.startswith("sym")]
     root = re.match(r"[A-Z]+", pcols[0]).group(0)
-    if root not in ("CL", "NG", "CO", "HO", "HU", "XB", "GC", "SI", "HG", "PL", "PA", "C", "S", "W", "KW", "BO", "SM"):
+    if root not in ("CL", "NG", "CO", "HO", "HU", "XB", "GC", "SI", "HG", "PL", "PA", "C", "S", "W", "KW", "BO", "SM",
+                    "CC", "KC", "CT", "SB", "QS", "LC", "LH", "FC"):
         print(f"warning: no last-trading-day rule for {root}; using the 20th of the prior month", file=sys.stderr)
 
     if not a.daily:
