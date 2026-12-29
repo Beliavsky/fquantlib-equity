@@ -9,7 +9,7 @@ things:
    model (Deaton and Laroque 1992).
 2. **The futures curve prices the reversion.** A scarce commodity trades
    in backwardation, so each contract expects no fall even though the spot
-   price does (Bessembinder, Coughenour, Seguin and Smith 1995).
+   price does (Bessembinder, Coughenour, Seguin and Smoller 1995).
 3. **The returns a futures holder earns are predictable.** This would be a
    trading opportunity.
 
@@ -131,7 +131,7 @@ Since 2000 the pattern is the same:
 
 ## References
 
-- Bessembinder, H., J. F. Coughenour, P. J. Seguin and M. M. Smith (1995).
+- Bessembinder, H., J. F. Coughenour, P. J. Seguin and M. M. Smoller (1995).
   Mean reversion in equilibrium asset prices: evidence from the futures
   term structure. *Journal of Finance* 50, 361–375.
 - Deaton, A. and G. Laroque (1992). On the behaviour of commodity prices.

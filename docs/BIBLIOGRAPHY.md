@@ -81,7 +81,9 @@ Each entry is followed by the modules and guides that use it.
   ([SCHWARTZ_SMITH_FUTURES](SCHWARTZ_SMITH_FUTURES.md)).
 - E. S. Schwartz (1997), The stochastic behavior of commodity prices:
   implications for valuation and hedging, *Journal of Finance* 52(3),
-  923–973. `qf_schwartz97`, `qf_kalman` ([SCHWARTZ_1997](SCHWARTZ_1997.md)).
+  923–973. `qf_schwartz97`, `qf_kalman` ([SCHWARTZ_1997](SCHWARTZ_1997.md));
+  the curve-implied reversion speed in `commodity_meanrev`
+  ([COMMODITY_MEANREV](COMMODITY_MEANREV.md)).
 - R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
   pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
   Model 2 of `qf_schwartz97`.
@@ -115,7 +117,8 @@ Each entry is followed by the modules and guides that use it.
 - A. Deaton and G. Laroque (1992), On the behaviour of commodity prices,
   *Review of Economic Studies* 59(1), 1–23. Storage with a stock-out
   constraint makes volatility rise with the price level; motivates
-  `qf_level_vol`.
+  `qf_level_vol`, and slow reversion of the price itself in
+  [COMMODITY_MEANREV](COMMODITY_MEANREV.md).
 - V. K. Ng and S. C. Pirrong (1994), Fundamentals and volatility: storage,
   spreads, and the dynamics of metals prices, *Journal of Business* 67(2),
   203–230. Volatility rising with the spread (backwardation); the slope
@@ -128,6 +131,46 @@ Each entry is followed by the modules and guides that use it.
   wanted to know about volatility swaps, Goldman Sachs Quantitative Strategies
   Research Notes. Log-contract replication in `qf_variance_swap`
   ([VARIANCE_SWAP](VARIANCE_SWAP.md)).
+
+## Commodity returns: mean reversion, spreads and the cross-section
+
+- H. Bessembinder, J. F. Coughenour, P. J. Seguin and M. M. Smoller (1995),
+  Mean reversion in equilibrium asset prices: evidence from the futures
+  term structure, *Journal of Finance* 50(1), 361–375. The curve slope on
+  the price's deviation from its long-run mean in `commodity_meanrev`
+  ([COMMODITY_MEANREV](COMMODITY_MEANREV.md)).
+- T. J. Moskowitz, Y. H. Ooi and L. H. Pedersen (2012), Time series
+  momentum, *Journal of Financial Economics* 104(2), 228–250. Compared with
+  the 3–12 month trending of energy and copper excess returns in
+  [COMMODITY_MEANREV](COMMODITY_MEANREV.md).
+- D. P. Simon (1999), The soybean crush spread: empirical evidence and
+  trading strategies, *Journal of Futures Markets* 19(3), 271–289. The board
+  crush in `commodity_coint` ([COMMODITY_COINT](COMMODITY_COINT.md)).
+- P. B. Girma and A. S. Paulson (1999), Risk arbitrage opportunities in
+  petroleum futures spreads, *Journal of Futures Markets* 19(8), 931–955.
+  The 3-2-1 crack spread in `commodity_coint`
+  ([COMMODITY_COINT](COMMODITY_COINT.md)).
+- M. Boons and M. Prado (2019), Basis-momentum, *Journal of Finance* 74(1),
+  239–279. Replicated by `commodity_basis_momentum`
+  ([COMMODITY_BASIS_MOMENTUM](COMMODITY_BASIS_MOMENTUM.md)); basis momentum
+  is a control in `commodity_relbasis`.
+- M. Szymanowska, F. de Roon, T. Nijman and R. van den Goorbergh (2014), An
+  anatomy of commodity futures risk premia, *Journal of Finance* 69(1),
+  453–482. The basis and spreading factors of the spanning tests in
+  `commodity_basis_momentum`.
+- G. Bakshi, X. Gao and A. G. Rossi (2019), Understanding the sources of
+  risk underlying the cross section of commodity returns, *Management
+  Science* 65(2), 619–641. The average, carry and momentum factors of the
+  spanning tests in `commodity_basis_momentum`.
+- M. Gu, W. Kang, D. Lou and K. Tang (2024), Relative basis and the expected
+  returns of commodity futures, SSRN 3404561. Applied by
+  `commodity_relbasis` ([COMMODITY_RELBASIS](COMMODITY_RELBASIS.md)).
+- E. F. Fama and J. D. MacBeth (1973), Risk, return, and equilibrium:
+  empirical tests, *Journal of Political Economy* 81(3), 607–636. The
+  cross-sectional regressions of `commodity_relbasis`.
+- M. R. Gibbons, S. A. Ross and J. Shanken (1989), A test of the efficiency
+  of a given portfolio, *Econometrica* 57(5), 1121–1152. The GRS test in
+  `commodity_basis_momentum`.
 
 ## Stochastic volatility and Fourier pricing
 
@@ -324,8 +367,24 @@ Each entry is followed by the modules and guides that use it.
   ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)) (unverified: page range).
 - C. Varin and P. Vidoni (2005), A note on composite likelihood inference and
   model selection, *Biometrika* 92(3), 519–528. The CLIC with effective
-  parameters tr(J H⁻¹), printed by `commodity_level_vol`
-  ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md)).
+  parameters tr(J H⁻¹), printed by `commodity_level_vol` and
+  `commodity_corr` ([COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md),
+  [COMMODITY_CORR](COMMODITY_CORR.md)).
+- R. A. Fisher (1915), Frequency distribution of the values of the
+  correlation coefficient in samples from an indefinitely large population,
+  *Biometrika* 10(4), 507–521. The z transform used to compare correlations
+  of adjacent contracts in `commodity_corr`
+  ([COMMODITY_CORR](COMMODITY_CORR.md)).
+- J.P. Morgan/Reuters (1996), *RiskMetrics — Technical Document*, 4th ed.
+  The EWMA variance (λ = 0.94) of `related_vol`
+  ([RELATED_COMMODITY_VOL](RELATED_COMMODITY_VOL.md)) and the pooled EWMA
+  correlation of `commodity_corr`.
+- R. F. Engle and A. J. Patton (2001), What good is a volatility model?,
+  *Quantitative Finance* 1(2), 237–245. `etf_iv_vol`
+  ([ETF_IMPLIED_VOL](ETF_IMPLIED_VOL.md)).
+- H. Han and D. Kristensen (2014), Asymptotic theory for the QMLE in GARCH-X
+  models with stationary and nonstationary covariates, *Journal of Business
+  & Economic Statistics* 32(3), 416–429. The GARCH-X fits of `etf_iv_vol`.
 - K. R. French and R. Roll (1986), Stock return variances: the arrival of
   information and the reaction of traders, *Journal of Financial Economics*
   17(1), 5–26. The weekend-variance benchmark for the calendar study of
@@ -353,7 +412,8 @@ Each entry is followed by the modules and guides that use it.
   *Econometric Reviews* 11(2), 143–172. Robust standard errors in
   `qf_garch_fit`, `qf_vx_garch` and `qf_dcc`.
 - Q. H. Vuong (1989), Likelihood ratio tests for model selection and
-  non-nested hypotheses, *Econometrica* 57(2), 307–333. `vxx_vol_fit`.
+  non-nested hypotheses, *Econometrica* 57(2), 307–333. `vxx_vol_fit`;
+  date-clustered in `commodity_corr` ([COMMODITY_CORR](COMMODITY_CORR.md)).
 - F. X. Diebold and C. Li (2006), Forecasting the term structure of
   government bond yields, *Journal of Econometrics* 130(2), 337–364. The
   dynamic Nelson–Siegel model of `qf_commodity_dns`
@@ -365,7 +425,35 @@ Each entry is followed by the modules and guides that use it.
   *Journal of Business & Economic Statistics* 13(3), 253–263; with
   W. K. Newey and K. D. West (1987), A simple, positive semi-definite,
   heteroskedasticity and autocorrelation consistent covariance matrix,
-  *Econometrica* 55(3), 703–708. The hedge test in `spy_vxx_dcc`.
+  *Econometrica* 55(3), 703–708. The hedge test in `spy_vxx_dcc`; Newey–West
+  standard errors also in `commodity_meanrev`, `commodity_relbasis` and
+  the spanning regressions of `commodity_basis_momentum`.
+- D. A. Dickey and W. A. Fuller (1979), Distribution of the estimators for
+  autoregressive time series with a unit root, *Journal of the American
+  Statistical Association* 74(366), 427–431. The ADF test in `qf_coint`,
+  with p-values simulated at the sample size; used by `commodity_coint` and
+  `commodity_meanrev` ([COMMODITY_COINT](COMMODITY_COINT.md),
+  [COMMODITY_MEANREV](COMMODITY_MEANREV.md)).
+- R. F. Engle and C. W. J. Granger (1987), Co-integration and error
+  correction: representation, estimation, and testing, *Econometrica* 55(2),
+  251–276. The Engle–Granger test in `qf_coint`.
+- S. Johansen (1991), Estimation and hypothesis testing of cointegration
+  vectors in Gaussian vector autoregressive models, *Econometrica* 59(6),
+  1551–1580. Trace and maximum-eigenvalue tests with a restricted constant,
+  and the LR test of a known vector, in `qf_coint`.
+- M. Osterwald-Lenum (1992), A note with quantiles of the asymptotic
+  distribution of the maximum likelihood cointegration rank test
+  statistics, *Oxford Bulletin of Economics and Statistics* 54(3), 461–472.
+  The published 5% points that `test_coint` checks the simulated ones
+  against.
+- A. W. Lo and A. C. MacKinlay (1988), Stock market prices do not follow
+  random walks: evidence from a simple specification test, *Review of
+  Financial Studies* 1(1), 41–66. The bias-corrected overlapping variance
+  ratio of `commodity_meanrev`.
+- J. H. Kim (2006), Wild bootstrapping variance ratio tests, *Economics
+  Letters* 92(1), 38–43. The random-sign wild bootstrap for the variance
+  ratio p-values of `commodity_meanrev` (cited here for the method; the
+  guide does not cite it).
 - P. R. Hansen, Z. Huang and H. H. Shek (2012), Realized GARCH: a joint model
   for returns and realized measures of volatility, *Journal of Applied
   Econometrics* 27(6), 877–906. `qf_realized_garch`
@@ -400,6 +488,28 @@ Each entry is followed by the modules and guides that use it.
   Econometrics* 25(2), 197–231. Realized measures driving short-run and
   returns long-run volatility; compare the combined close and range EWMA
   of [COMMODITY_LEVEL_VOL](COMMODITY_LEVEL_VOL.md).
+- T. G. Andersen, T. Bollerslev, F. X. Diebold and P. Labys (2003), Modeling
+  and forecasting realized volatility, *Econometrica* 71(2), 579–625.
+  Realized variance from 15-minute bars in `tools/kibot_rv.py` and
+  `intraday_rv` ([INTRADAY_RV](INTRADAY_RV.md)).
+- F. Corsi (2009), A simple approximate long-memory model of realized
+  volatility, *Journal of Financial Econometrics* 7(2), 174–196. The HAR
+  models of `intraday_rv`.
+- T. G. Andersen, T. Bollerslev and F. X. Diebold (2007), Roughing it up:
+  including jump components in the measurement, modeling and forecasting of
+  return volatility, *Review of Economics and Statistics* 89(4), 701–720.
+  The continuous and jump components in `intraday_rv`.
+- O. E. Barndorff-Nielsen and N. Shephard (2004), Power and bipower
+  variation with stochastic volatility and jumps, *Journal of Financial
+  Econometrics* 2(1), 1–37. Bipower variation in `tools/kibot_rv.py` (cited
+  here for the method; the guide does not cite it).
+- A. J. Patton and K. Sheppard (2015), Good volatility, bad volatility:
+  signed jumps and the persistence of volatility, *Review of Economics and
+  Statistics* 97(3), 683–697. The semivariance models of `intraday_rv`.
+- T. Bollerslev, A. J. Patton and R. Quaedvlieg (2016), Exploiting the
+  errors: a simple approach for improved volatility forecasting, *Journal
+  of Econometrics* 192(1), 1–18. The quarticity-adjusted HARQ of
+  `intraday_rv`.
 
 ## Smiles, surfaces and densities
 
