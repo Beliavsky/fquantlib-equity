@@ -20,6 +20,11 @@ closed form, and for the Casassus–Collin-Dufresne model of
 reproduces the paper's Tables 1–3, and `commodity_ms_options` applies the
 formula to our fitted models.
 
+The same module adds the companion paper of
+[Hilliard and Reis (1998)](#jumps-and-american-options-hilliard-and-reis):
+jumps in the spot price, the two-factor futures price, and American options
+on futures.
+
 ## Formulas
 
 A call with strike K is worth (their eq. 16)
@@ -113,9 +118,62 @@ futures:
   futures-implied volatility falls from 0.194 to 0.162 for copper as the
   contract moves from 1/8 to 1 year beyond the option.
 
+## Jumps and American options (Hilliard and Reis)
+
+Hilliard and Reis (1998), in the same issue, use the same Gaussian model of
+the spot price, convenience yield and interest rate. Without jumps their
+option formula (eqs. 39–40) is eq. 16 above: their Z(t, T₁, T) is e^α. They
+add three things.
+
+- **Jumps in the spot price** (eqs. 32–40, after Bates 1991). Under the
+  pricing measure jumps arrive at rate λ. The mean percentage jump is κ̄,
+  and the log jump is normal with mean ln(1 + κ̄) − ω²/2 and variance ω².
+  - Futures and forward prices are unchanged (eq. 33).
+  - The option is a Poisson(λt) mixture of eq. 16 prices. With n jumps, the
+    forward is G e^α e^{−λκ̄t} (1 + κ̄)ⁿ and the variance is σ² + nω²
+    (`hr_jump_futures_option`).
+- **The two-factor futures price** with deterministic rates (eq. 10):
+  Gibson–Schwartz, with convenience-yield drift κ(a − δ) − λ_c σ_c
+  (`hr_futures`).
+- **American options on futures** whose volatility depends on time to
+  maturity (their Table 2; `hr_american_futures_option`).
+  - The binomial tree is built in ln G with steps of equal variance, so the
+    steps are uneven in calendar time.
+  - The European tree price is used as a control variate.
+  - Rates are constant, and only the spot and convenience-yield parts of
+    the volatility are used.
+
+**Tests** (in `test_ms_options`):
+
+- **Table 1:** all 84 one- and two-factor futures prices match to the cent.
+- **Table 3:** all 30 present values of a barrel delivered in 1–10 years
+  match to the cent. These use Gibson and Schwartz's (1990) oil parameters,
+  with λ_c multiplying σ_c.
+- **Table 2:** the futures maturity is not stated, but T = t (no lag)
+  reproduces all four stated variances v².
+  - The European prices and the one-factor American prices match to 0.001.
+  - Our two-factor American prices are 0.000–0.039 *above* the paper's.
+    The gap is largest for deep in-the-money calls (25.972 against 25.947,
+    24.708 against 24.669).
+  - Our tree gives the same prices with 1,000 and 4,000 steps. An
+    independent explicit finite-difference solver in calendar time agrees
+    with it to 0.001 at every point.
+  - The paper's 500-step tree, built in a transformed variable with a drift
+    term, therefore seems to understate the early-exercise premium. Our
+    two-factor premium over the one-factor American price is up to twice
+    theirs.
+- **Jump formula:**
+  - It matches Monte Carlo (2 million draws) within 0.4 standard errors at
+    strikes 80, 100 and 120.
+  - With λ = 0 it equals eq. 16.
+  - Put–call parity holds to 5e-15.
+
 ## Caveats
 
-- These are European prices; traded options on futures are American.
+- These are European prices, apart from the Hilliard–Reis American options.
+  Traded options on futures are American.
+- The jump parameters cannot be estimated from futures prices, which they
+  do not affect. They would need option quotes.
 - No commodity option quotes are used, so there is no market test. The
   comparison is between models, as in the paper.
 - The gold and silver CCD fits are at degenerate corners
@@ -127,6 +185,14 @@ futures:
   commodity futures with stochastic term structures of convenience yields
   and interest rates, *Journal of Financial and Quantitative Analysis*
   33(1), 33–59.
+- J. E. Hilliard and J. Reis (1998), Valuation of commodity futures and
+  options under stochastic convenience yields, interest rates, and jump
+  diffusions in the spot, *Journal of Financial and Quantitative Analysis*
+  33(1), 61–86.
+- D. S. Bates (1991), The crash of '87: was it expected? The evidence from
+  options markets, *Journal of Finance* 46(3), 1009–1044.
+- R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
+  pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
 - E. S. Schwartz (1997), The stochastic behavior of commodity prices:
   implications for valuation and hedging, *Journal of Finance* 52(3),
   923–973.

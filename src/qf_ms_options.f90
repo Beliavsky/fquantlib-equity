@@ -26,6 +26,23 @@
 ! Casassus and Collin-Dufresne model (qf_ccd), whose futures loadings z(tau)
 ! on (r, delta^, X) give sigma_G = z(T - u) and whose Vasicek bonds give
 ! sigma_P,x = (-B_kr(x - u), 0, 0), with the state covariance between them.
+!
+! Hilliard and Reis (1998), "Valuation of commodity futures and options
+! under stochastic convenience yields, interest rates, and jump diffusions in
+! the spot", JFQA 33(1), 61-86, add to the same model:
+! - lognormal jumps in the spot price (their eqs. 32-40, after Bates 1991):
+!   risk-neutral intensity lambda, mean percentage jump kbar, log jump
+!   size ~ N(ln(1 + kbar) - omega^2/2, omega^2). Futures and forward prices
+!   are unchanged; the call is a Poisson(lambda t) mixture of eq. 16 calls
+!   with forward G e^alpha e^{-lambda kbar t} (1 + kbar)^n and variance
+!   var + n omega^2 (hr_jump_futures_option);
+! - the two-factor (Gibson-Schwartz) futures price with deterministic
+!   rates, eq. 10 (hr_futures), with convenience-yield drift
+!   kc (a - delta) - lambda_c sigma_c;
+! - American options on futures whose volatility depends on time to
+!   maturity (their Table 2; hr_american_futures_option): a binomial tree in
+!   ln G with steps of equal variance, so non-uniform in time, and the
+!   European tree price as a control variate.
 module qf_ms_options
     use qf_equity, only: dp, black_price
     use qf_schwartz97, only: s97_params
@@ -41,6 +58,7 @@ module qf_ms_options
 
     public :: ms_s97_from_params, ms_s97_moments, ms_s97_moments_quad, ms_ccd_moments
     public :: ms_futures_option, ms_forward_option, ms_s97_inst_vol
+    public :: hr_jump_futures_option, hr_futures, hr_american_futures_option
 
 contains
 
@@ -219,6 +237,112 @@ contains
         real(dp), intent(in) :: f, k, p0t, var, beta
         c = black_price(side, f*exp(beta), k, p0t, sqrt(max(var, 0.0_dp)))
     end function ms_forward_option
+
+    ! Hilliard-Reis eq. 39: the call (or put) with jumps in the spot; t is
+    ! the option's expiry, lambda the risk-neutral jump intensity, kbar the
+    ! mean percentage jump, omega the s.d. of the log jump
+    pure elemental real(dp) function hr_jump_futures_option(side, g, k, p0t, var, alpha, t, lambda, kbar, omega) &
+            result(c)
+        integer, intent(in) :: side
+        real(dp), intent(in) :: g, k, p0t, var, alpha, t, lambda, kbar, omega
+        real(dp) :: w, lt, tot, gn
+        integer :: n
+
+        lt = lambda*t
+        c = 0
+        tot = 0
+        w = exp(-lt)
+        do n = 0, 400
+            if (n > 0) w = w*lt/n
+            gn = g*exp(alpha - lt*kbar + n*log1p_(kbar))
+            c = c + w*black_price(side, gn, k, p0t, sqrt(max(var + n*omega**2, 0.0_dp)))
+            tot = tot + w
+            if (n > lt .and. 1 - tot < 1.0e-16_dp) exit
+        end do
+    end function hr_jump_futures_option
+
+    pure real(dp) function log1p_(x)
+        real(dp), intent(in) :: x
+        if (abs(x) < 1.0e-4_dp) then
+            log1p_ = x - x*x/2 + x*x*x/3
+        else
+            log1p_ = log(1 + x)
+        end if
+    end function log1p_
+
+    ! Hilliard-Reis eq. 10 (Gibson-Schwartz): futures price for spot s,
+    ! convenience yield delta, maturity tau, rate r; delta drift
+    ! kc (a - delta) - lc sigma_c, spot volatility ss, correlation rho
+    pure elemental real(dp) function hr_futures(s, delta, tau, r, kc, a, sc, ss, rho, lc) result(f)
+        real(dp), intent(in) :: s, delta, tau, r, kc, a, sc, ss, rho, lc
+        real(dp) :: h, ah, la
+
+        h = bk(kc, tau)
+        ah = a - lc*sc/kc
+        la = (r - ah + sc**2/(2*kc**2) - ss*sc*rho/kc)*tau + sc**2*(1 - exp(-2*kc*tau))/(4*kc**3) &
+            + (ah*kc + ss*sc*rho - sc**2/kc)*h/kc
+        f = s*exp(la - delta*h)
+    end function hr_futures
+
+    ! American option expiring at t on the futures maturing at tm >= t under
+    ! the Gaussian volatility of m (only its spot and convenience-yield
+    ! parts: rates are the constant r), by a binomial tree of nstep steps of
+    ! equal variance, with the European tree price as a control variate.
+    ! european returns the exact (eq. 16 with alpha = 0) price.
+    pure subroutine hr_american_futures_option(m, side, g, k, r, t, tm, nstep, american, european)
+        type(ms_s97), intent(in) :: m
+        integer, intent(in) :: side, nstep
+        real(dp), intent(in) :: g, k, r, t, tm
+        real(dp), intent(out) :: american, european
+        type(ms_s97) :: m0
+        real(dp) :: vt, h, up, dn, p, a, b, va, al, be, lh, ut(0:nstep), disc(nstep), va_(nstep + 1), ve(nstep + 1), &
+            x, lo, hi, mid
+        integer :: i, j, it
+
+        m0 = m
+        m0%sf = 0
+        call ms_s97_moments(m0, t, tm, vt, al, be, lh)
+        european = black_price(side, g, k, exp(-r*t), sqrt(vt))
+        ! times at which the cumulative variance reaches i vt / nstep
+        ut(0) = 0
+        ut(nstep) = t
+        do i = 1, nstep - 1
+            x = vt*i/nstep
+            lo = ut(i - 1)
+            hi = t
+            do it = 1, 80
+                mid = (lo + hi)/2
+                call ms_s97_moments(m0, mid, tm, va, al, be, lh)
+                if (va < x) then
+                    lo = mid
+                else
+                    hi = mid
+                end if
+                if (hi - lo < 1.0e-14_dp) exit
+            end do
+            ut(i) = (lo + hi)/2
+        end do
+        disc = exp(-r*(ut(1:nstep) - ut(0:nstep - 1)))
+        h = sqrt(vt/nstep)
+        up = exp(h)
+        dn = exp(-h)
+        p = (1 - dn)/(up - dn)
+        do j = 0, nstep
+            x = g*exp(h*(2*j - nstep))
+            va_(j + 1) = max(side*(x - k), 0.0_dp)
+        end do
+        ve = va_
+        do i = nstep - 1, 0, -1
+            do j = 0, i
+                a = disc(i + 1)*(p*va_(j + 2) + (1 - p)*va_(j + 1))
+                b = disc(i + 1)*(p*ve(j + 2) + (1 - p)*ve(j + 1))
+                x = g*exp(h*(2*j - i))
+                va_(j + 1) = max(a, side*(x - k))
+                ve(j + 1) = b
+            end do
+        end do
+        american = va_(1) - ve(1) + european
+    end subroutine hr_american_futures_option
 
     pure subroutine gauss_legendre(x, w)
         real(dp), intent(out) :: x(:), w(:)

@@ -87,6 +87,12 @@ Each entry is followed by the modules and guides that use it.
 - R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
   pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
   Model 2 of `qf_schwartz97`.
+- J. E. Hilliard and J. Reis (1998), Valuation of commodity futures and options
+  under stochastic convenience yields, interest rates, and jump diffusions in
+  the spot, *Journal of Financial and Quantitative Analysis* 33(1), 61–86.
+  `qf_ms_options` (jump-diffusion futures options, two-factor futures,
+  American options with maturity-dependent volatility;
+  [MILTERSEN_SCHWARTZ](MILTERSEN_SCHWARTZ.md)).
 - K. R. Miltersen and E. S. Schwartz (1998), Pricing of options on commodity
   futures with stochastic term structures of convenience yields and interest
   rates, *Journal of Financial and Quantitative Analysis* 33(1), 33–59.
@@ -223,6 +229,9 @@ Each entry is followed by the modules and guides that use it.
   Andersen and Lake's work on Fourier pricing with angled contours and
   asymptotic control variates. The papers behind them are not identified here
   (unverified).
+- D. S. Bates (1991), The crash of '87: was it expected? The evidence from
+  options markets, *Journal of Finance* 46(3), 1009–1044. The jump-diffusion
+  futures option, extended in `qf_ms_options` (Hilliard and Reis 1998).
 - D. S. Bates (1996), Jumps and stochastic volatility: exchange rate processes
   implicit in Deutsche mark options, *Review of Financial Studies* 9(1),
   69–107. `qf_bates` and its engines ([BATES](BATES.md)).
