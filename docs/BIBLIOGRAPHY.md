@@ -107,6 +107,12 @@ Each entry is followed by the modules and guides that use it.
   `qf_ms_options` (jump-diffusion futures options, two-factor futures,
   American options with maturity-dependent volatility;
   [MILTERSEN_SCHWARTZ](MILTERSEN_SCHWARTZ.md)).
+- X. Yan (2002), Valuation of commodity derivatives in a new multi-factor
+  model, *Review of Derivatives Research* 5, 251–271. `qf_yan`
+  ([YAN](YAN.md)).
+- G. Bakshi and D. Madan (2000), Spanning and derivative-security valuation,
+  *Journal of Financial Economics* 55, 205–238. The futures option of
+  `qf_yan` from the discounted characteristic function.
 - K. R. Miltersen and E. S. Schwartz (1998), Pricing of options on commodity
   futures with stochastic term structures of convenience yields and interest
   rates, *Journal of Financial and Quantitative Analysis* 33(1), 33–59.
