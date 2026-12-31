@@ -130,10 +130,49 @@ program commodity_ccd
         flush(output_unit)
         deallocate(free)
     end do
+    call repair_nesting(dat, res, mnames, max_iter)
 
     call report(dat, res, mnames)
 
 contains
+
+    ! A model nested in another (its free set a subset of the other's) cannot
+    ! have a higher maximum. When one does, the larger fit stopped at a local
+    ! optimum: refit it from the nested estimate, until no such pair is left.
+    subroutine repair_nesting(dat, res, mnames, max_iter)
+        type(ccd_data), intent(in) :: dat
+        type(ccd_result), intent(inout) :: res(:)
+        character(len=8), intent(in) :: mnames(:)
+        integer, intent(in) :: max_iter
+        type(ccd_result) :: trial
+        real(dp), allocatable :: st(:, :)
+        integer :: pass, a, b
+        logical :: changed
+
+        do pass = 1, 4
+            changed = .false.
+            do b = 1, size(res)
+                do a = 1, size(res)
+                    if (a == b) cycle
+                    if (any(res(a)%free .and. .not. res(b)%free)) cycle
+                    if (res(a)%loglik <= res(b)%loglik + 0.01_dp) cycle
+                    allocate(st(size(res(b)%p), 1))
+                    st(:, 1) = res(a)%p
+                    call ccd_fit(dat, st, res(b)%free, trial, max_iter)
+                    deallocate(st)
+                    write(output_unit, '(a,a8,a,a8,a,f14.2,a,f14.2,a,i0,a,l1)') 'refit   ', mnames(b), ' from ', &
+                        mnames(a), ' loglik ', res(b)%loglik, ' ->', trial%loglik, '  iterations ', trial%iterations, &
+                        '  converged ', trial%converged
+                    flush(output_unit)
+                    if (trial%loglik > res(b)%loglik) then
+                        res(b) = trial
+                        changed = .true.
+                    end if
+                end do
+            end do
+            if (.not. changed) exit
+        end do
+    end subroutine repair_nesting
 
     subroutine build_data(pn, months, rates_path, ymat, dat)
         type(s97_panel), intent(in) :: pn
