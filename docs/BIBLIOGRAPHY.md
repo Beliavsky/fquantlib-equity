@@ -100,7 +100,8 @@ Each entry is followed by the modules and guides that use it.
   ([COMMODITY_MEANREV](COMMODITY_MEANREV.md)).
 - R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
   pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
-  Model 2 of `qf_schwartz97`.
+  Model 2 of `qf_schwartz97`; their Tables VI and VII are checked in
+  `test_schwartz97` ([SCHWARTZ_1997](SCHWARTZ_1997.md)).
 - J. E. Hilliard and J. Reis (1998), Valuation of commodity futures and options
   under stochastic convenience yields, interest rates, and jump diffusions in
   the spot, *Journal of Financial and Quantitative Analysis* 33(1), 61–86.

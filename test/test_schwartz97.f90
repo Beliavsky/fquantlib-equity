@@ -8,6 +8,7 @@ program test_schwartz97
     pass = .true.
     call check_integrals()
     call check_schwartz_a()
+    call check_gibson_schwartz()
     call check_model3_limit()
     call check_futures_mc()
     call check_transition_mc()
@@ -143,6 +144,111 @@ contains
         print '(a,es10.2)', 'model 2 ln F against Schwartz A(T): largest error', worst
         call expect(worst < 1.0e-13_dp, 'model 2 against Schwartz A(T)')
     end subroutine check_schwartz_a
+
+    ! Gibson and Schwartz (1990), Tables VI and VII: present value
+    ! B = e^{-rT} F of a barrel delivered in 1-10 years and its hedge ratios
+    ! dB/dS = B/S and dB/d delta = -B (1 - e^{-kappa T})/kappa, for their
+    ! oil estimates (kappa 16.0747, alpha 0.1861, sigma2 1.1211, rho 0.32,
+    ! sigma1 0.3534). Their drift of delta under Q is kappa (alpha - delta)
+    ! - lambda sigma2 with lambda = -1.796, i.e. lambda_s97 = lambda sigma2 and
+    ! alpha^ = 0.311. That gives Hilliard and Reis's (1998) Table 3, not
+    ! theirs: their numerical PDE solutions match the closed form only with
+    ! alpha^ near 0.127, found here by fitting.
+    subroutine check_gibson_schwartz()
+        real(dp), parameter :: s(3) = [29.65_dp, 13.94_dp, 19.05_dp], d(3) = [0.033_dp, -0.1371_dp, 0.655_dp], &
+            r(3) = [0.116_dp, 0.069_dp, 0.088_dp]
+        real(dp), parameter :: tab6(10, 3) = reshape([ &
+            26.12_dp, 22.87_dp, 20.02_dp, 17.54_dp, 15.36_dp, 13.45_dp, 11.78_dp, 10.33_dp, 9.04_dp, 7.92_dp, &
+            12.39_dp, 10.84_dp, 9.48_dp, 8.29_dp, 7.26_dp, 6.35_dp, 5.55_dp, 4.86_dp, 4.25_dp, 3.71_dp, &
+            16.14_dp, 14.13_dp, 12.38_dp, 10.85_dp, 9.50_dp, 8.32_dp, 7.29_dp, 6.39_dp, 5.60_dp, 4.90_dp], [10, 3])
+        real(dp), parameter :: ds7(10, 3) = reshape([ &
+            0.881_dp, 0.772_dp, 0.676_dp, 0.592_dp, 0.518_dp, 0.453_dp, 0.396_dp, 0.347_dp, 0.304_dp, 0.266_dp, &
+            0.887_dp, 0.776_dp, 0.678_dp, 0.594_dp, 0.520_dp, 0.454_dp, 0.398_dp, 0.348_dp, 0.304_dp, 0.266_dp, &
+            0.847_dp, 0.740_dp, 0.647_dp, 0.567_dp, 0.497_dp, 0.435_dp, 0.382_dp, 0.334_dp, 0.293_dp, 0.256_dp], [10, 3])
+        real(dp), parameter :: dd7(10, 3) = reshape([ &
+            -1.626_dp, -1.423_dp, -1.247_dp, -1.092_dp, -0.953_dp, -0.834_dp, -0.730_dp, -0.638_dp, -0.560_dp, -0.490_dp, &
+            -0.766_dp, -0.668_dp, -0.586_dp, -0.513_dp, -0.447_dp, -0.391_dp, -0.343_dp, -0.300_dp, -0.264_dp, -0.231_dp, &
+            -1.003_dp, -0.877_dp, -0.767_dp, -0.672_dp, -0.588_dp, -0.516_dp, -0.452_dp, -0.396_dp, -0.347_dp, -0.304_dp], &
+            [10, 3])
+        type(s97_params) :: p
+        real(dp) :: lo, hi, m1, m2, ah, err6, errs, errd, b, bstated(3)
+        integer :: it, i, j
+
+        p%model = 2
+        p%kappa = 16.0747_dp
+        p%alpha = 0.1861_dp
+        p%sigma1 = 0.3534_dp
+        p%sigma2 = 1.1211_dp
+        p%rho = 0.32_dp
+        ! the stated lambda: alpha^ = alpha - lambda sigma2/kappa
+        p%lambda = -1.796_dp*p%sigma2
+        do j = 1, 3
+            bstated(j) = gs_pv(p, s(j), d(j), r(j), 1)
+        end do
+        print '(a,f7.4,a,3f7.2,a)', 'Gibson-Schwartz Table VI with the stated lambda (alpha^', &
+            p%alpha - p%lambda/p%kappa, '): one year', bstated, ' (paper 26.12 12.39 16.14)'
+        call expect(abs(bstated(1) - 21.98_dp) < 0.005_dp, 'stated lambda gives Hilliard-Reis Table 3')
+        ! golden-section fit of alpha^ to the 30 entries of Table VI
+        lo = 0.05_dp
+        hi = 0.25_dp
+        do it = 1, 80
+            m1 = hi - 0.618034_dp*(hi - lo)
+            m2 = lo + 0.618034_dp*(hi - lo)
+            if (gs_sse(p, m1, s, d, r, tab6) < gs_sse(p, m2, s, d, r, tab6)) then
+                hi = m2
+            else
+                lo = m1
+            end if
+        end do
+        ah = (lo + hi)/2
+        p%lambda = (p%alpha - ah)*p%kappa
+        err6 = 0
+        errs = 0
+        errd = 0
+        print '(a,f7.4,a)', 'Table VI with alpha^ fitted (', ah, '): B, paper; Table VII dB/dS, dB/d delta, paper'
+        do i = 1, 10
+            write(*, '(i4)', advance='no') i
+            do j = 1, 3
+                b = gs_pv(p, s(j), d(j), r(j), i)
+                err6 = max(err6, abs(b - tab6(i, j)))
+                errs = max(errs, abs(b/s(j) - ds7(i, j)))
+                errd = max(errd, abs(-b*s97_b(p%kappa, real(i, dp)) - dd7(i, j)))
+                write(*, '(2f7.2,2f7.3,2f8.3)', advance='no') b, tab6(i, j), b/s(j), ds7(i, j), &
+                    -b*s97_b(p%kappa, real(i, dp)), dd7(i, j)
+            end do
+            write(*, *)
+        end do
+        print '(a,f6.3,a,f6.3,a,f6.3)', '  largest differences: B ', err6, ', dB/dS ', errs, ', dB/d delta ', errd
+        call expect(ah > 0.12_dp .and. ah < 0.135_dp, 'Table VI alpha^')
+        call expect(err6 < 0.05_dp, 'Gibson-Schwartz Table VI')
+        call expect(errs < 0.006_dp .and. errd < 0.01_dp, 'Gibson-Schwartz Table VII')
+    end subroutine check_gibson_schwartz
+
+    ! present value of a barrel delivered in t years (Gibson-Schwartz Table VI)
+    real(dp) function gs_pv(q, s, d, r, t) result(pv)
+        type(s97_params), intent(in) :: q
+        real(dp), intent(in) :: s, d, r
+        integer, intent(in) :: t
+        type(s97_params) :: qq
+        qq = q
+        qq%rate = r
+        pv = exp(-r*t + s97_log_futures(qq, [log(s), d], real(t, dp), 0.0_dp, 0.0_dp))
+    end function gs_pv
+
+    real(dp) function gs_sse(p, a, s, d, r, tab) result(sse)
+        type(s97_params), intent(in) :: p
+        real(dp), intent(in) :: a, s(3), d(3), r(3), tab(10, 3)
+        type(s97_params) :: q
+        integer :: i, j
+        q = p
+        q%lambda = (q%alpha - a)*q%kappa
+        sse = 0
+        do j = 1, 3
+            do i = 1, 10
+                sse = sse + (gs_pv(q, s(j), d(j), r(j), i) - tab(i, j))**2
+            end do
+        end do
+    end function gs_sse
 
     ! model 3 with sigma3 = 0 and r = m* = rate is model 2
     subroutine check_model3_limit()

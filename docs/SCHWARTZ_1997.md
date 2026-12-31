@@ -163,6 +163,48 @@ Schwartz's estimates (his Tables IV, VI and IX) against these fits:
   [COMMODITY_NFACTOR](COMMODITY_NFACTOR.md).
 - **Run time:** 3.5–8 minutes per fit.
 
+## Gibson and Schwartz (1990)
+
+Model 2 is the model of R. Gibson and E. S. Schwartz, "Stochastic
+convenience yield and the pricing of oil contingent claims", *Journal of
+Finance* 45(3) (1990), 959–976.
+
+**Their method.** They solved the pricing PDE numerically, by ADI; the
+closed form came later (Jamshidian and Fein 1990, Bjerksund 1991, Schwartz
+1997). Their steps:
+
+- **Proxies:** the spot price is the nearest NYMEX contract, and the
+  convenience yield comes from the spread between the first two contracts.
+- **Process parameters:** fitted to weekly data from January 1984 to
+  November 1988 by seemingly unrelated regression: κ 16.0747, α 0.1861,
+  σ2 1.1211, ρ 0.32, σ1 0.3534.
+- **Market price of risk:** λ was fitted to 2,180 futures prices, giving
+  −1.796. Their Q drift of δ is κ(α − δ) − λσ2 (eq. 4). In this module's
+  convention λ is −1.796 × 1.1211 = −2.0135, so α^ = α − λσ2/κ = 0.311.
+
+**Table VI does not follow from those values.** Table VI gives the present
+value B = e^{−rT}F of a barrel delivered in 1–10 years on three dates.
+
+- **With the stated λ,** the closed form gives 21.98, 10.44 and 13.59 at
+  one year, against their 26.12, 12.39 and 16.14. These are Hilliard and
+  Reis's (1998) Table 3 values, from the same parameters (see
+  [MILTERSEN_SCHWARTZ](MILTERSEN_SCHWARTZ.md)).
+- **With α^ fitted instead,** α^ = 0.1274 reproduces all 30 entries within
+  0.044, and within 0.02 on two of the three dates. The 3/21/86 column runs
+  3–4 cents high throughout.
+- **No reading of the stated λ gives α^ near 0.127.** We tried λσ2/κ with
+  either sign, λ/κ, and σ2 read as a variance. So their numerical solution
+  does not correspond to their stated λ. It implies a risk-neutral long-run
+  convenience yield of 0.127 rather than 0.311: about 13 percent a year of
+  value lost on long-dated oil, as their text says ("roughly 50 percent of
+  its value within 5 years"), against 27 percent under the stated λ.
+- **Table VII then follows exactly.** The hedge ratios are ∂B/∂S = B/S and
+  ∂B/∂δ = −B(1 − e^{−κT})/κ, and they match within 0.005 and 0.008.
+
+`test_schwartz97` checks both readings. Their weekly regressions and the
+fit of λ to 1984–88 futures prices are not reproduced: our oil panels start
+in 1990.
+
 ## Verification
 
 `test/test_schwartz97.f90`:
@@ -175,6 +217,7 @@ Schwartz's estimates (his Tables IV, VI and IX) against these fits:
 | model 1 and model 3 futures against E^Q[S_T] by Euler Monte Carlo (100,000 paths, 500 steps, all correlations nonzero) | z −0.64 and 1.51 |
 | model 2 weekly transition mean and covariance against fine Euler (200,000 paths) | largest \|z\| 1.94 |
 | sequential Kalman update against the matrix form (state, covariance, log-likelihood) | 6e−15 |
+| Gibson and Schwartz (1990) Tables VI and VII (below), with α^ fitted to Table VI | B within 0.044; ∂B/∂S within 0.005; ∂B/∂δ within 0.008 |
 | model 2 with one seasonal harmonic: recovery from 1,500 simulated weeks, 5 tenors, 14 parameters | converged; largest \|estimate − truth\|/se 1.84 |
 
 ## Not done
