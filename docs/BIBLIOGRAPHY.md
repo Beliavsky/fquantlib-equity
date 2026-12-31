@@ -87,6 +87,12 @@ Each entry is followed by the modules and guides that use it.
 - C. A. Ball and W. N. Torous (1983), A simplified jump process for common
   stock returns, *Journal of Financial and Quantitative Analysis* 18(1),
   53–65. At most one jump per interval in `qf_ss_jump`.
+- L. Arismendi, J. Back, M. Prokopczuk, R. Paschke and M. Rudolf, Seasonal
+  stochastic volatility: implications for the pricing of commodity options,
+  SSRN 1879109. `qf_ssv`, `commodity_ssv` ([COMMODITY_SSV](COMMODITY_SSV.md)).
+- H. Albrecher, P. Mayer, W. Schoutens and J. Tistaert (2007), The little
+  Heston trap, *Wilmott Magazine*, January, 83–92. The form of the Heston
+  characteristic function in `qf_ssv`.
 - E. S. Schwartz (1997), The stochastic behavior of commodity prices:
   implications for valuation and hedging, *Journal of Finance* 52(3),
   923–973. `qf_schwartz97`, `qf_kalman` ([SCHWARTZ_1997](SCHWARTZ_1997.md));
@@ -221,7 +227,8 @@ Each entry is followed by the modules and guides that use it.
   Press; and A. L. Lewis (2001), A simple option formula for general
   jump-diffusion and other exponential Lévy processes, working paper. The
   Lewis formula in `qf_lewis`, used by `qf_cf_models`, `qf_three_halves`,
-  `qf_four_two`, `qf_svvj`, `qf_schobel_zhu` and `qf_lifted_heston`.
+  `qf_four_two`, `qf_svvj`, `qf_schobel_zhu`, `qf_lifted_heston` and
+  `qf_ssv`.
 - A. Elices (2008), Models with time-dependent parameters using transform
   methods: application to Heston's model, arXiv 0708.2020 (unverified).
   `qf_heston_ptd` ([HESTON_PTD](HESTON_PTD.md)).
