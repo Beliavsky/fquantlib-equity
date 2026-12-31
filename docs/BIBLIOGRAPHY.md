@@ -79,6 +79,14 @@ Each entry is followed by the modules and guides that use it.
   [doi:10.1287/mnsc.46.7.893.12034](https://doi.org/10.1287/mnsc.46.7.893.12034).
   `qf_schwartz_smith`, `qf_schwartz_smith_fit`
   ([SCHWARTZ_SMITH_FUTURES](SCHWARTZ_SMITH_FUTURES.md)).
+- M. A. H. Dempster, E. Medova and K. Tang, Latent jump diffusion factor
+  estimation for commodity futures, SSRN 2637567. `qf_ss_jump`,
+  `commodity_ss_jump` ([COMMODITY_SS_JUMP](COMMODITY_SS_JUMP.md)).
+- C.-J. Kim (1994), Dynamic linear models with Markov-switching, *Journal of
+  Econometrics* 60, 1–22. The Gaussian-sum filter of `qf_ss_jump`.
+- C. A. Ball and W. N. Torous (1983), A simplified jump process for common
+  stock returns, *Journal of Financial and Quantitative Analysis* 18(1),
+  53–65. At most one jump per interval in `qf_ss_jump`.
 - E. S. Schwartz (1997), The stochastic behavior of commodity prices:
   implications for valuation and hedging, *Journal of Finance* 52(3),
   923–973. `qf_schwartz97`, `qf_kalman` ([SCHWARTZ_1997](SCHWARTZ_1997.md));
