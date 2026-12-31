@@ -87,6 +87,16 @@ Each entry is followed by the modules and guides that use it.
 - R. Gibson and E. S. Schwartz (1990), Stochastic convenience yield and the
   pricing of oil contingent claims, *Journal of Finance* 45(3), 959–976.
   Model 2 of `qf_schwartz97`.
+- K. R. Miltersen and E. S. Schwartz (1998), Pricing of options on commodity
+  futures with stochastic term structures of convenience yields and interest
+  rates, *Journal of Financial and Quantitative Analysis* 33(1), 33–59.
+  `qf_ms_options`, `commodity_ms_options`
+  ([MILTERSEN_SCHWARTZ](MILTERSEN_SCHWARTZ.md)).
+- K. J. Casassus and P. Collin-Dufresne (2005), Stochastic convenience
+  yield implied from commodity futures and interest rates, *Journal of
+  Finance* 60(5), 2283–2331; working paper "Maximal" convenience yield
+  model implied by commodity futures (2001), SSRN 301555. `qf_ccd`,
+  `commodity_ccd` ([COMMODITY_CCD](COMMODITY_CCD.md)).
 - G. Cortazar and L. Naranjo (2006), An N-factor Gaussian model of oil
   futures prices, *Journal of Futures Markets* 26(3), 243–268.
   `qf_commodity_nf` ([COMMODITY_NFACTOR](COMMODITY_NFACTOR.md)).
@@ -555,13 +565,23 @@ Each entry is followed by the modules and guides that use it.
 
 - O. Vasicek (1977), An equilibrium characterization of the term structure,
   *Journal of Financial Economics* 5(2), 177–188. `qf_bsm_vasicek`
-  ([BSM_VASICEK](BSM_VASICEK.md)).
+  ([BSM_VASICEK](BSM_VASICEK.md)); the bond prices in `qf_ccd`.
 - J. Hull and A. White (1990), Pricing interest-rate-derivative securities,
   *Review of Financial Studies* 3(4), 573–592. `qf_bsm_hull_white`,
   `qf_bsm_hw_bermudan`, `qf_hybrid_hw_path`, `qf_heston_hw_fd`.
 - J. C. Cox, J. E. Ingersoll and S. A. Ross (1985), A theory of the term
   structure of interest rates, *Econometrica* 53(2), 385–407.
   `qf_cir_equity` ([CIR_EQUITY](CIR_EQUITY.md)).
+- G. R. Duffee (2002), Term premia and interest rate forecasts in affine
+  models, *Journal of Finance* 57(1), 405–443. The essentially affine risk
+  premia of `qf_ccd` ([COMMODITY_CCD](COMMODITY_CCD.md)).
+- Q. Dai and K. J. Singleton (2000), Specification analysis of affine term
+  structure models, *Journal of Finance* 55(5), 1943–1978. The A0(3)
+  maximal-model classification behind `qf_ccd`.
+- R.-R. Chen and L. Scott (1993), Maximum likelihood estimation for a
+  multifactor equilibrium model of the term structure of interest rates,
+  *Journal of Fixed Income* 3(3), 14–31. The exact-inversion likelihood of
+  the paper `qf_ccd` replicates (not used: we filter all series).
 - L. A. Grzelak and C. W. Oosterlee (2011), On the Heston model with
   stochastic interest rates, *SIAM Journal on Financial Mathematics* 2(1),
   255–286. H1-HW in `qf_heston` ([H1_HW](H1_HW.md)).
@@ -579,6 +599,9 @@ Each entry is followed by the modules and guides that use it.
 
 ## Numerical methods
 
+- C. F. Van Loan (1978), Computing integrals involving the matrix
+  exponential, *IEEE Transactions on Automatic Control* 23(3), 395–404. The
+  exact transition covariance in `qf_ccd` ([COMMODITY_CCD](COMMODITY_CCD.md)).
 - J. Crank and P. Nicolson (1947), with R. Rannacher (1984), Finite element
   solution of diffusion problems with irregular data, *Numerische Mathematik*
   43, 309–327. Time stepping in `qf_fd`.
