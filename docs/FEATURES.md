@@ -124,6 +124,7 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 - [TR-BDF2 time stepping](TRBDF2.md) adds an optional shared-grid scheme for European and American Black–Scholes cash-dividend strips.
 
 - [Merton jump-diffusion](MERTON.md) adds the direct Poisson strip engine and analytic European Greeks.
+- [Bivariate jump-diffusion tree](JUMP_TREE.md) implements Hilliard and Schwartz (2003) (`qf_jump_tree`: a binomial diffusion axis and a 2m + 1 node jump axis whose probabilities match the first 2m moments of the compound-Poisson log jump; European, American and custom backward-induction claims). All but one of the 48 five-node prices of their Tables 1–2 are reproduced to the last digit (the exception is a misprint). Their 7- and 9-node prices cannot be reproduced: with fixed jumps a correct moment match gives the same price for every node count, and their 9-node prices converge worse than ours. Their American tables follow to the cent with one misprint, and the column order of Amin's American puts is settled. In Trigeorgis's real-options project, everything without salvage matches once the abandon option is placed at year 3 (the text says year 2), and one printed value is a misprint (20.25 for 18.23); the salvage option is underspecified. The Merton series and the Bates finite-difference solver check every price.
 
 - [Scrambled Sobol Heston Monte Carlo](HESTON_SOBOL.md) adds a native Burley scramble and Brownian bridge with whole-strip benchmarks.
 

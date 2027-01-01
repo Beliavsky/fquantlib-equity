@@ -58,6 +58,18 @@ Each entry is followed by the modules and guides that use it.
 - R. C. Merton (1976), Option pricing when underlying stock returns are
   discontinuous, *Journal of Financial Economics* 3, 125–144. `qf_merton`
   ([MERTON](MERTON.md)).
+- J. E. Hilliard and A. Schwartz (2005), Pricing European and American
+  derivatives under a jump-diffusion process: a bivariate tree approach,
+  *Journal of Financial and Quantitative Analysis* 40(3), 671–691; working
+  paper SSRN 398480 (2003), whose tables are checked. `qf_jump_tree`
+  ([JUMP_TREE](JUMP_TREE.md)).
+- K. I. Amin (1993), Jump diffusion option valuation in discrete time,
+  *Journal of Finance* 48(5), 1833–1863. His American put example is
+  checked in `test_jump_tree` ([JUMP_TREE](JUMP_TREE.md)).
+- L. Trigeorgis (1993), The nature of option interactions and the
+  valuation of investments with multiple real options, *Journal of
+  Financial and Quantitative Analysis* 28(1), 1–20. The project of
+  `test_jump_tree` ([JUMP_TREE](JUMP_TREE.md)).
 - B. Dupire (1994), Pricing with a smile, *Risk* 7(1), 18–20. `qf_dupire`,
   `qf_local_vol_strip` ([DUPIRE_QUERY](DUPIRE_QUERY.md)).
 
