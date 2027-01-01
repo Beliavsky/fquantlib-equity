@@ -166,6 +166,7 @@ Detailed guides to pricing models, calibration, numerical methods, and benchmark
 
 - [Fixed-point American IV](QDFP_IMPLIED_VOL.md) uses Ju–Zhong to propose an IV, then verifies it with native QdFp prices.
 
+- [Pricing SPY options from the SPX surface](SPX_SPY.md) (`spx_spy`) fits SPX forwards, a smooth discount curve and volatilities from a Yahoo snapshot. It projects SPY's forward as q SPX units plus accrued index dividends less expenses, paid on the quarterly ex-dates, and prices SPY options as Black on that forward with the SPX volatility plus a finite-difference early-exercise premium with cash dividends. On 2026-12-21 the SPY forward fitted to SPY calls agrees with the pure-SPX projection within about 40 cents, and the March dividend matches ($1.251 against $1.258). SPY's European-equivalent volatilities are 0-0.17 points below SPX's, and the model lies inside the SPY quote for 68 percent of 5,716 options. SPY puts carry only 0.74 of the model early-exercise premium at the SPX box rate ($3.93 against $5.00 at one year).
 - [Synchronized SPY chain replay](SPY_CHAIN_QDFP_REPLAY.md) compares FD and QdFp against actual bid–ask quotes and an independent analytic call control.
 
 - [Three-factor Greeks](HESTON_HW_FD_GREEKS.md) compute delta, gamma and initial-volatility vega on the same solved grid.
