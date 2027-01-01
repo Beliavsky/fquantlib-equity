@@ -114,6 +114,13 @@ Each entry is followed by the modules and guides that use it.
 - G. Bakshi and D. Madan (2000), Spanning and derivative-security valuation,
   *Journal of Financial Economics* 55, 205–238. The futures option of
   `qf_yan` from the discounted characteristic function.
+- D. Pilipovic (1997), *Energy Risk: Valuing and Managing Energy
+  Derivatives*, McGraw-Hill. The two-factor model of `qf_pilipovic`,
+  `commodity_pilipovic` ([COMMODITY_PILIPOVIC](COMMODITY_PILIPOVIC.md)).
+- X.-H. Quan and W.-Q. Guan (2023), A Monte Carlo simulation for the
+  two-factor Pilipovic model, *ICEA 2023*, ACM, 96–98,
+  doi:10.1145/3659154.3659177. Its "exact solution" is shown to be biased
+  in `test_pilipovic` ([COMMODITY_PILIPOVIC](COMMODITY_PILIPOVIC.md)).
 - K. R. Miltersen and E. S. Schwartz (1998), Pricing of options on commodity
   futures with stochastic term structures of convenience yields and interest
   rates, *Journal of Financial and Quantitative Analysis* 33(1), 33–59.
