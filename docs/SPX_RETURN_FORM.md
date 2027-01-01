@@ -119,5 +119,5 @@ and the rest still needs correlated stochastic volatility.
 - **For option models:** the natural test is a free elasticity β on the
   index, fitted jointly with correlated stochastic volatility to SPX and VIX
   options. With the leverage left to the correlation, β ≥ 0 is the natural
-  constraint. That test needs the VIX as a function of both the volatility
-  state and the index level, and it is not done yet.
+  constraint. [SPX_VIX_BETA](SPX_VIX_BETA.md) runs it: on 2026-12-18 the
+  fitted β goes to its bound of 0.
