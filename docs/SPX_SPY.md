@@ -157,3 +157,30 @@ forward. 2027-05-21 has no usable SPX chain.
 - **Constant volatility in the premium.** The premium uses one volatility
   per option. A local-volatility premium would differ slightly for deep
   in-the-money puts.
+
+## Next
+
+- **Price IWM options from SPY options and daily OHLC history**
+  (`iwm_from_spy`).
+  - **Model.** Write IWM's log return over each option's life as
+    β log(SPY_T/SPY_0) + ε, with ε independent of SPY.
+  - **SPY part.** Take SPY's risk-neutral density from its smile, after
+    removing the early-exercise premium as `spx_spy` does (or start from
+    SPX).
+  - **β.** Estimate from overlapping returns at the option's horizon, with
+    a separate β for down markets, since correlation rises in selloffs.
+  - **Residual.** Forecast its volatility from range estimators (Yang–Zhang,
+    or Garman–Klass plus the overnight gap) with GARCH or HAR.
+  - **Combine.** Convolve the scaled SPY density with the residual's
+    density, shift the mean to IWM's forward (its own dividend yield), price
+    European payoffs, and add the FD early-exercise premium with IWM's cash
+    dividends.
+  - **Quick check.** For at-the-money vols,
+    σ²_IWM = β² σ²_SPY,implied + λ σ²_ε. λ, the premium on IWM's own
+    volatility, is expected near 1; calibrate it, with the down-market β,
+    against IWM quotes.
+  - **Outputs.** The share of IWM quotes that contain the model, the implied
+    λ, and the hedge: β-weighted SPY options plus IWM delta, leaving the
+    residual vega.
+  - **Data needed.** IWM chains in `tools/yahoo_daily_snapshot.py` (`CHAINS`
+    and `LEVELS`) and a daily IWM OHLC file from Yahoo.
