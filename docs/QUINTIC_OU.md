@@ -57,6 +57,20 @@ its exact Gaussian transitions.
   deterministic) and trapezoidal time integrals. At 250 steps a year, the
   left-point Itô sum put the 5500 call at 1.56 against 0.876 exact; this
   scheme gives 0.857.
+- **Graded steps near t = 0.** The grid takes geometric steps from 1e−7,
+  growing by 1.3, up to the uniform step, then uniform steps. E[p(X_t)²]
+  rises from a0² within about a0²/η² of t = 0, so g0 falls steeply there.
+  - **The old uniform grid was biased.** With a0 = 0.01, a uniform grid of
+    1000 steps a year put a one-month at-the-money put at 126.7 against
+    about 56 converged. It needed 16,000–64,000 steps a year to converge,
+    because the first step's Itô terms were scaled by g0(0) = √ξ0/a0.
+  - **The graded grid converges at a few hundred steps a year.**
+  - Parameters with a larger a0 were barely affected. At a0 = −2 the
+    at-the-money price moved 0.2 percent. The Schöbel–Zhu limit test
+    (a3 = a5 = 0) passes on either grid.
+  - For the example parameters above (a0 = 0.01, T = 0.1, spot 5000, 65536
+    paths), the at-the-money call is 56.90 (standard error 0.12) and the
+    5500 call 1.707 (0.025).
 - **Antithetic pairs.**
 - **Control variates:** a per-strike regression on two controls with known
   means. The conditional forward has mean F, and V has mean equal to the

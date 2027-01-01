@@ -360,7 +360,7 @@ contains
         type(quintic_result), intent(out) :: out(:)
         integer, intent(in), optional :: paths, steps_per_year
         integer(int64), intent(in), optional :: seed
-        real(dp), allocatable :: fwd(:), var(:), g(:)
+        real(dp), allocatable :: fwd(:), var(:), g(:), tg(:), ea(:), sdxa(:), tmp(:)
         real(dp) :: c(0:10), dt, e, sdx, fwd0, df, rho, rho2, s1, s2, f, z(2), kappa, mean, ssq, pay
         real(dp) :: x1, x2, i1, i2, v1, v2, sig1, sig2, sn1, sn2, eta, xn1, xn2, d1, d2, ev, y(3), cxx(2,2), &
             cxy(2), coef(2), det, mx(2), my
@@ -379,22 +379,40 @@ contains
         sd = 20240611_int64
         if (present(seed)) sd = seed
         if (npairs < 1 .or. sps < 1) return
+        ! Time grid: geometric steps from 1e-7 up to the uniform step, then
+        ! uniform. E[p(X_t)^2] rises from a0^2 within about a0^2/eta^2 of t = 0,
+        ! so g0 falls steeply there; with a0 = 0.01 a uniform grid of 1000 steps
+        ! a year doubled at-the-money prices.
         n = max(8, ceiling(maturity*sps))
         dt = maturity/n
+        tg = [0.0_dp]
+        e = 1.0e-7_dp
+        do while (e < dt)
+            tg = [tg, e]
+            e = 1.3_dp*e
+        end do
+        e = tg(size(tg))
+        k = max(1, ceiling((maturity - e)/dt - 1.0e-9_dp))
+        tmp = [(e + (maturity - e)*i/real(k, dp), i = 1, k)]
+        tg = [tg, tmp]
+        n = size(tg) - 1
         kappa = kappa_of(model)
-        e = exp(-kappa*dt)
-        sdx = sqrt(var_x(model, dt))
         c = p2_coefficients(model)
-        allocate(g(0:n), fwd(2*npairs), var(2*npairs))
+        allocate(g(0:n), fwd(2*npairs), var(2*npairs), ea(n), sdxa(n))
         do i = 0, n
-            g(i) = sqrt(g2(model, c, i*dt))
+            g(i) = sqrt(g2(model, c, tg(i+1)))
+        end do
+        do i = 1, n
+            ea(i) = exp(-kappa*(tg(i+1) - tg(i)))
+            sdxa(i) = sqrt(var_x(model, tg(i+1) - tg(i)))
         end do
         rho = model%rho
         rho2 = rho*rho
         eta = model%eps**(model%h - 0.5_dp)
         ev = 0
-        do i = 0, n
-            ev = ev + merge(0.5_dp, 1.0_dp, i == 0 .or. i == n)*quintic_forward_variance(model, i*dt)*dt
+        do i = 1, n
+            ev = ev + 0.5_dp*(quintic_forward_variance(model, tg(i)) + quintic_forward_variance(model, tg(i+1))) &
+                *(tg(i+1) - tg(i))
         end do
         do j = 1, npairs
             x1 = 0
@@ -410,6 +428,9 @@ contains
             base = int(j - 1, int64)*((n + 1)/2)
             do i = 0, n - 1
                 if (mod(i, 2) == 0) call counter_pair(base + i/2, domain, sd, z(1), z(2))
+                e = ea(i+1)
+                sdx = sdxa(i+1)
+                dt = tg(i+2) - tg(i+1)
                 xn1 = e*x1 + sdx*z(mod(i, 2) + 1)
                 xn2 = e*x2 - sdx*z(mod(i, 2) + 1)
                 ! int g0 dP(X), g0 at the midpoint; drift terms by the trapezoid rule.
