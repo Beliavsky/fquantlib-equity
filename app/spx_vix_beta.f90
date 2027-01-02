@@ -4,11 +4,12 @@
 ! normal (absolute) vol, not its log vol, the stochastic factor.
 !
 !   spx_vix_beta FIXTURE [--paths N] [--fit-paths N] [--steps N] [--tol-spx v] [--tol-fut f]
-!                [--tol-vix v] [--check] [--max-iter N] [--beta-lo 0] [--beta-hi 2] [--start 10 values]
+!                [--tol-vix v] [--check] [--max-iter N] [--beta-lo -4] [--beta-hi 2] [--start 10 values]
 !
-! beta is bounded below by 0 by default: the leverage effect is left to the
-! correlated stochastic volatility (rho), and beta only adds a level effect
-! (beta = 0 is the normal model, the strongest level effect allowed).
+! beta is bounded to [-4, 2] by default. beta < 0 makes the index's normal
+! vol fall as the index rises (the daily leverage slope of VIX on SPX
+! returns, -4.3, would imply beta near -3.3 if it were the only spot-vol
+! link). --beta-lo 0 leaves the leverage effect to rho alone.
 !
 ! FIXTURE is a vix_joint_fit input (spx, vix_futures and vix_options blocks;
 ! any start/lower/upper/weights lines are ignored).
@@ -67,8 +68,9 @@ program spx_vix_beta
     integer :: model_id = 1          ! 1 quintic OU, 2 Heston
     real(dp), allocatable :: bx_p(:), dd_p(:), volx_p(:)
     real(dp) :: lo(np) = [-0.99_dp, -0.45_dp, 0.002_dp, -2.0_dp, 0.0_dp, 0.0_dp, 0.001_dp, 0.001_dp, &
-        0.01_dp, 0.0_dp]
+        0.01_dp, -4.0_dp]
     real(dp) :: hi(np) = [0.5_dp, 0.45_dp, 1.0_dp, 2.0_dp, 5.0_dp, 5.0_dp, 1.0_dp, 1.0_dp, 50.0_dp, 2.0_dp]
+    real(dp) :: fb3, check_beta = huge(1.0_dp)
 
     ! data
     integer :: nsl, nopt, nfut, nvs, nvo
@@ -80,7 +82,7 @@ program spx_vix_beta
     integer :: ns, npair, npair_fit, npair_final, sps, max_iter
     real(dp), allocatable :: tg(:), z1(:,:), z2(:,:)
     integer, allocatable :: sl_step(:), fut_step(:)
-    integer :: pde_nx = 81, pde_nl = 81, pde_nt = 60
+    integer :: pde_nx = 81, pde_nl = 121, pde_nt = 60
     ! state shared by vix_pde and its helpers
     integer :: nx, nl
     real(dp) :: dx, dl, kap_p, eta_p, rho_p
@@ -121,6 +123,9 @@ program spx_vix_beta
             call get_command_argument(i + 1, arg)
             i = i + 1
             if (trim(arg) == 'heston') model_id = 2
+        case ('--check-beta')
+            i = i + 1
+            check_beta = real_arg(i)
         case ('--check')
             check = .true.
         case ('--paths')
@@ -200,8 +205,9 @@ program spx_vix_beta
     th(10) = 0
     call fit(th, freem, 'C. beta = 0 (normal-vol index)', fc)
     ! B. beta free in [lo, hi], PDE VIX throughout (also at beta = 1, so the
-    ! objective is smooth in beta), from C with beta = 0.25 and from A with
-    ! beta = 0.75; the better fit is kept
+    ! objective is smooth in beta), from C with beta = 0.25, from A with
+    ! beta = 0.75 and, if the lower bound allows, from C with beta = -2; the
+    ! best fit is kept
     force_pde = .true.
     freem(10) = .true.
     thf = th
@@ -210,7 +216,16 @@ program spx_vix_beta
     thb = th1
     thb(10) = 0.75_dp
     call fit(thb, freem, 'B2. beta free (started from A, beta 0.75)', fb2)
-    if (fb2 < fb) thf = thb
+    if (fb2 < fb) then
+        thf = thb
+        fb = fb2
+    end if
+    if (lo(10) < -0.5_dp) then
+        thb = th
+        thb(10) = max(-2.0_dp, lo(10) + 0.05_dp)
+        call fit(thb, freem, 'B3. beta free (started from C, beta -2)', fb3)
+        if (fb3 < fb) thf = thb
+    end if
     force_pde = .false.
 
     ! final evaluation with more paths
@@ -224,7 +239,7 @@ program spx_vix_beta
     call option_table(th1, thf, th)
 
     if (check .and. model_id == 1) call run_checks(th1, thf, th)
-    if (check .and. model_id == 2) call heston_checks(th1, th)
+    if (check .and. model_id == 2) call heston_checks(th1, thf)
 
 contains
 
@@ -640,7 +655,7 @@ contains
     ! u(T + tau) = 0, sigma = g0(s) p(x) exp((beta - 1) l) with l clamped to
     ! [ln 0.25, ln 4]. Douglas ADI (theta = 1/2 + sqrt(3)/6), the mixed term
     ! explicit; central differences, upwind one-sided drift at the x edges,
-    ! no l-diffusion at the l edges. x spans 6 stationary sd, l [-1, 0.7].
+    ! no l-diffusion at the l edges. x spans 6 stationary sd, l [-1.8, 0.7].
     subroutine vix_pde(t_, tt, xg, lg, vg)
         real(dp), intent(in) :: t_(np), tt
         real(dp), allocatable, intent(out) :: xg(:), lg(:), vg(:,:)
@@ -683,9 +698,9 @@ contains
                 volx_p(i) = eta
             end do
         end if
-        dl = 1.7_dp/(nl - 1)
+        dl = 2.5_dp/(nl - 1)
         do j = 1, nl
-            lg(j) = -1.0_dp + (j - 1)*dl
+            lg(j) = -1.8_dp + (j - 1)*dl
             fl(j) = exp((beta - 1)*min(max(lg(j), log(0.25_dp)), log(4.0_dp)))
         end do
         ds = tau/pde_nt
@@ -1101,8 +1116,9 @@ contains
     end subroutine model_ivs
 
     ! ---------------------------------------------------------------- checks
-    subroutine heston_checks(ta, tc)
-        real(dp), intent(in) :: ta(np), tc(np)
+    subroutine heston_checks(ta, tb)   ! tb: the fit whose PDE VIX is checked
+        real(dp), intent(in) :: ta(np), tb(np)
+        real(dp) :: tc(np)
         type(heston_parameters) :: hm
         type(heston_result) :: hr
         real(dp) :: vs(5), ys(3), v, vn, ly, y, fy, acc, e, m, s2, psi, b2, aa, pp, bq, uu, iv, iw, z(2), dt, &
@@ -1111,6 +1127,8 @@ contains
         integer :: j, l, iv_, iy, ip, k, nin, nst
         integer(int64) :: idx
         write(output_unit, '(/a)') 'Checks'
+        tc = tb
+        if (check_beta < huge(1.0_dp)) tc(10) = check_beta
         hm = heston_parameters(v0=ta(2), kappa=ta(3), theta=ta(4), sigma=ta(5), rho=ta(1))
         call evaluate(ta)
         write(output_unit, '(a)') '1. beta = 1: SPX Monte Carlo against the Heston closed form (qf_heston)'
@@ -1129,7 +1147,7 @@ contains
         dt = tau/nst
         rr = sqrt(1 - tc(1)**2)
         allocate(samp(nin))
-        write(output_unit, '(a,f6.3,a)') '2. VIX from the PDE against nested MC (20000 inner paths, 240 QE steps), fit C'// &
+        write(output_unit, '(a,f6.3,a)') '2. VIX from the PDE against nested MC (20000 inner paths, 240 QE steps), fit B'// &
             ' (beta = ', tc(10), ')'
         write(output_unit, '(a)') '   v/theta   Y_T       PDE    nested    se'
         do iv_ = 1, 5
@@ -1183,7 +1201,15 @@ contains
         type(quintic_result), allocatable :: qo(:)
         integer :: j, l, m
         integer, allocatable :: idx(:)
+        real(dp) :: tq(np)
         write(output_unit, '(/a)') 'Checks'
+        if (check_beta < huge(1.0_dp)) then
+            ! only the nested VIX check, at the --start parameters with beta = --check-beta
+            tq = th0
+            tq(10) = check_beta
+            call nested_check(tq, '--start')
+            return
+        end if
         ! beta = 1 against qf_quintic_ou
         qm = quintic_parameters(rho=ta(1), h=ta(2), eps=ta(3), a0=ta(4), a1=1.0_dp, a3=ta(5), a5=ta(6), &
             xi0=ta(7), xi_inf=ta(8), xi_kappa=ta(9))

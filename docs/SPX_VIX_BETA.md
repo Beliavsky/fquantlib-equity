@@ -26,10 +26,15 @@ With Y_t = S_t/F(0,t), the index over its forward:
 - **Y.** Y^(β−1) is evaluated with Y clamped to [0.25, 4].
 - **σ is signed,** as in the quintic model, so the effective spot–volatility
   correlation flips where p(X) < 0.
-- **The bounds** default to β ∈ [0, 2] (`--beta-lo`, `--beta-hi`). The
-  leverage effect is left to the correlated volatility through ρ. β adds a
-  dependence on the index level, and β = 0 is the strongest level effect
-  allowed.
+- **The bounds** default to β ∈ [−4, 2] (`--beta-lo`, `--beta-hi`).
+  - β < 0 makes the index's normal volatility fall as the index rises.
+  - The daily leverage slope of VIX on SPX returns (−4.3) would imply
+    β ≈ −3.3 if the level effect were the only spot–vol link.
+  - `--beta-lo 0` leaves the leverage effect to ρ alone.
+- **The floor on Y matters for β < 0.** Volatility then explodes as the index
+  falls, so without the clamp the index could reach 0, where the log
+  contract, and so the VIX, is infinite. With the clamp the VIX is finite,
+  but at negative β it is partly set by paths that crash to the floor at 0.25.
 
 **Heston variance** (`--model heston`):
 
@@ -60,8 +65,8 @@ are ρ, v0, κ, θ, σ_v and β.
 
         u_s − κx u_x + ½η² u_xx + ½σ²(u_ll − u_l) + ρησ u_xl + σ² = 0,   u(T + τ) = 0,
 
-    solved by Douglas ADI on an 81 × 81 grid in (x, ln y) with 60 steps over
-    τ. The result is interpolated at each path's state. In the β-free fit
+    solved by Douglas ADI on an 81 × 121 grid in (x, ln y), ln y from −1.8
+    to 0.7 (below the clamp at ln 0.25 = −1.39), with 60 steps over τ. The result is interpolated at each path's state. In the β-free fit
     the solver is used at every β, including β = 1, so the objective is
     smooth in β.
 - **Fit.** Levenberg–Marquardt on residuals scaled by tolerances:
@@ -70,15 +75,17 @@ are ρ, v0, κ, θ, σ_v and β.
   - VIX option price error over the market Black-76 vega, in units of
     1.5 vol points.
 
-  The fits use 32,768 paths, and the reported errors are recomputed with
-  131,072.
+  The Heston fits use 32,768 paths and the reported errors are recomputed
+  with 131,072; the quintic fits use the defaults, 16,384 and 65,536.
 
 ```
 fpm run --profile release spx_vix_beta -- fixtures/vix_joint_20261218.txt --check
 ```
 
-The full run (three fits, the β-free fit from two starts, and the checks)
-takes about 40 minutes. `--start` and `--start-c` give 10 starting values
+The full run (β = 1, β = 0, the β-free fit from three starts: 0.25 from C,
+0.75 from A and −2 from C, and the checks) takes about an hour.
+`--check-beta b` runs only the nested VIX check at the `--start` parameters
+with β = b (quintic) or at fit B with β = b (Heston). `--start` and `--start-c` give 10 starting values
 for the β = 1 and β = 0 fits.
 
 ## Checks
@@ -92,18 +99,28 @@ for the β = 1 and β = 0 fits.
   - **Moderate parameters** (β = 0, a0 = 1, a3 = a5 = 0): within 0.05 VIX
     points at every state.
   - **β = 1 at fitted parameters:** within about 0.5 points.
-  - **β = 0 fit:** within one or two standard errors for abs(X_T) ≤ 1 sd.
-    At ±2 sd the solver is 1–2 points (2–3 standard errors) below the nested
-    value, so the fitted VIX wings may be slightly cheap.
-  - **Grid.** Results are stable under finer grids (161 × 161, or 321 points
-    in ln y, or 240 time steps).
+  - **β = −1.1 (fit B):** within 1–3 standard errors, at most 0.6 VIX
+    points.
+  - **The ln y range.** The first version stopped at ln y = −1 (Y = 0.37).
+    That was fine for β ≥ 0 at moderate vol-of-vol, but at β = −2 it gave
+    less than half the nested VIX: with negative β the expectation is
+    dominated by paths that fall toward the clamp. Extending the grid to
+    −1.8 fixed this. It also moved the β = 0 quintic fit (objective 912 to
+    815, though that run also used fewer fit paths), whose solver had been
+    1–2 points low at ±2 sd.
+  - **Grid.** Results are stable under finer grids (161 × 161 against
+    81 × 81 at β = −2 changes the VIX by under 0.6 percent).
 - **Heston.**
   - **β = 1:** the Monte Carlo SPX prices match the `qf_heston` closed form
     within a few tenths of an index point; the largest gap is 1.5 percent,
     on the deepest out-of-the-money puts at the middle expiry.
-  - **β = 0 fit:** the VIX solver matches nested QE Monte Carlo within one
-    standard error (about 0.1 VIX points) at all 15 states (v_T from 0.25θ
-    to 3θ).
+  - **VIX solver against nested QE Monte Carlo** at 15 states (v_T from
+    0.25θ to 3θ): within one standard error (about 0.1 VIX points) at β = 0,
+    and within one or two at the fitted β = −0.76.
+  - **At β = −2** (with the β = 0 fit's other parameters) the nested
+    standard errors reach 8 VIX points, because a few inner paths crash to
+    the clamp; the solver is within about two standard errors at most
+    states.
 - **Two cheaper VIX methods were tried and dropped.**
   - A first-order expansion in ln Y explodes on paths with large X when the
     vol-of-vol is high.
@@ -116,92 +133,101 @@ for the β = 1 and β = 0 fits.
 ## Results, 2026-12-18
 
 The fixture has 27 SPX options (three expiries, 1–3 months), 4 VIX futures
-and 20 VIX options (two expiries). Errors below are recomputed with 131,072
-paths:
+and 20 VIX options (two expiries). β is free in [−4, 2].
 
-| Fit | β | ρ | Objective (fit) | SPX | VIX futures | VIX options |
-|---|---|---|---|---|---|---|
-| A: log SPX | 1 | −0.93 | 1161 | 0.37 vol pts (3.1 index pts) | 0.16 | 11.9 vol pts |
-| B: β free in [0, 2] | 0.000 | −0.80 | 911 | 0.42 vol pts (3.3) | 0.14 | 9.6 vol pts |
-| C: normal SPX | 0 | −0.81 | 912 | 0.42 vol pts (3.4) | 0.14 | 9.6 vol pts |
+**Quintic OU** (errors recomputed with 65,536 paths):
 
-- **β goes to its lower bound of 0 from both starts** (β = 0.25 from C,
-  0.75 from A). So the constraint binds: the quotes want a level effect at
-  least as strong as the normal model's. The β = 0 fit lowers the objective
-  by 21 percent.
-- **The gain is in the VIX options.** Their error falls from 11.9 to 9.6 vol
-  points. SPX is slightly worse (0.42 against 0.37 vol points), and the VIX
-  futures slightly better.
-- **Neither model fits the VIX smile.**
-  - First expiry: both are 10–15 vol points too high between the 17 and 26
-    strikes.
-  - Second expiry: both are too low on the downside. At the 16 strike the
-    market is 51.8, against 26.3 for β = 1 and 39.7 for β = 0.
-  - β = 0 narrows the second-expiry downside gap most:
+| Fit | β | ρ | H | Objective (fit) | SPX | VIX futures | VIX options |
+|---|---|---|---|---|---|---|---|
+| A: log SPX | 1 | −0.78 | −0.13 | 1138 | 0.44 vol pts (3.5 index pts) | 0.16 | 12.6 vol pts |
+| C: normal SPX | 0 | −0.85 | 0.25 | 815 | 0.50 vol pts (3.7) | 0.13 | 9.4 vol pts |
+| B1: from C, β 0.25 | −0.44 | −0.93 | 0.26 | 733 | 0.65 (fit paths) | 0.12 | 7.3 |
+| B2: from A, β 0.75 | **−1.11** | −0.78 | −0.45 | **429** | 0.76 vol pts (5.2) | 0.10 | 4.2 vol pts |
+| B3: from C, β −2 | −1.34 | −0.99 | −0.45 | 1360 | 1.30 (fit paths) | 0.26 | 3.2 |
 
-| VIX strike (expiry) | market | β = 1 | β = 0 |
-|---|---|---|---|
-| 16 (1 month) | 55.3 | 54.0 | 55.6 |
-| 19 (1 month) | 73.0 | 85.7 | 82.8 |
-| 26 (1 month) | 105.1 | 117.0 | 115.5 |
-| 16 (2 months) | 51.8 | 26.3 | 39.7 |
-| 19 (2 months) | 68.0 | 59.0 | 59.7 |
-| 30 (2 months) | 105.0 | 94.4 | 94.0 |
-| 40 (2 months) | 128.1 | 107.9 | 109.2 |
+- **β goes negative from every start,** and the best fit (β = −1.11)
+  lowers the objective 62 percent against β = 1 and 47 percent against
+  β = 0.
+- **The gain is all in the VIX options:** 12.6 vol points at β = 1, 9.4 at
+  β = 0, 4.2 at β = −1.1, against 1–2 point spreads. SPX gets worse, from
+  0.44 to 0.76 vol points.
+- **β is not well identified.** The three starts end at −0.44, −1.11 and
+  −1.34 with very different objectives, so the surface has several local
+  minima. In the best fit H is at its lower bound of −0.45 and a3 = a5 = 0,
+  so p(x) = −2 + x: an OU volatility (Stein–Stein-like) with the level
+  effect doing the work the quintic terms did at β = 1.
+- **The VIX smile's term structure is now roughly fitted:**
 
-- **Parameters at their bounds.** a0 is at −2 in every fit, and a3 is at 5
-  in the β = 0 fit. The quintic shape is being pushed to its limits, so
-  these are constrained optima.
+| VIX strike (expiry) | market | β = 1 | β = 0 | β = −1.11 |
+|---|---|---|---|---|
+| 16 (1 month) | 55.3 | 54.0 | 55.9 | 52.4 |
+| 19 (1 month) | 73.0 | 85.5 | 82.3 | 76.6 |
+| 26 (1 month) | 105.1 | 114.5 | 112.8 | 108.3 |
+| 40 (1 month) | 152.3 | 144.9 | 145.2 | 144.7 |
+| 16 (2 months) | 51.8 | 21.5 | 40.0 | 52.8 |
+| 19 (2 months) | 68.0 | 57.5 | 59.4 | 69.2 |
+| 30 (2 months) | 105.0 | 92.2 | 93.3 | 100.0 |
+| 40 (2 months) | 128.1 | 107.2 | 109.0 | 119.0 |
+
+  The second-expiry downside, which no β ≥ 0 fit could reach (21.5 and 40.0
+  against 51.8 at the 16 strike), is matched.
+
+**With the bound at 0** (the earlier run, `--beta-lo 0`, 32,768 fit paths
+and the shorter ln y grid), β went to 0 from both starts and lowered the
+objective 21 percent (VIX options 11.9 to 9.6 vol points).
 
 ## Results with a Heston variance, 2026-12-18
+
+Errors recomputed with 131,072 paths:
 
 | Fit | β | ρ | v0 | κ | θ | σ_v | Objective (fit) | SPX | VIX futures | VIX options |
 |---|---|---|---|---|---|---|---|---|---|---|
 | A: Heston | 1 | −0.74 | 0.001 | 20.2 | 0.048 | 2.48 | 2533 | 0.86 vol pts (8.2) | 0.49 | 15.4 vol pts |
-| B: β free in [0, 2] | 0.000 | −0.74 | 0.001 | 25.7 | 0.040 | 2.17 | 1732 | 0.73 vol pts (7.0) | 0.43 | 11.8 vol pts |
-| C: arithmetic Heston | 0 | −0.74 | 0.001 | 25.8 | 0.040 | 2.18 | 1732 | 0.73 vol pts (7.1) | 0.43 | 11.8 vol pts |
+| C: arithmetic Heston | 0 | −0.71 | 0.001 | 27.5 | 0.039 | 2.42 | 1713 | 0.68 vol pts (6.5) | 0.47 | 11.4 vol pts |
+| B: β free in [−4, 2] | **−0.76** | −0.78 | 0.001 | 30.0 | 0.035 | 1.63 | **970** | 0.80 vol pts (6.8) | 0.15 | 8.1 vol pts |
 
-- **β goes to its lower bound of 0 from both starts again,** and the
-  objective falls by 32 percent.
-- **Every block improves,** unlike with the quintic model, where SPX got
-  slightly worse:
-  - SPX: 0.86 to 0.73 vol points;
-  - VIX futures: 0.49 to 0.43;
-  - VIX options: 15.4 to 11.8 vol points.
-- **The usual Heston failure remains.** v0 is at its lower bound of 0.001
-  in every fit, with κ of 20–26 and σ_v above 2. The fit buys VIX-option
-  curvature with a near-zero starting variance and very fast mean
-  reversion.
-- **The VIX smile.** With β = 0 the upside wings rise further, closer to
-  the market, but remain much too flat beyond 30:
+- **All three starts reach the same fit,** β = −0.756, so here β is well
+  identified. The objective falls 62 percent against Heston and 43 percent
+  against arithmetic Heston.
+- **The gain is in the VIX futures and options:** futures 0.47 to 0.15,
+  options 11.4 to 8.1 vol points. SPX is slightly worse than at β = 0
+  (0.80 against 0.68) but better than Heston.
+- **The level effect replaces vol-of-vol.** σ_v falls from 2.4 to 1.6; κ is
+  at its upper bound of 30 and v0 at its lower bound of 0.001, the usual
+  Heston joint-fit failure.
+- **The VIX smile:**
 
-| VIX strike (expiry) | market | Heston | arithmetic Heston |
-|---|---|---|---|
-| 16 (1 month) | 55.3 | 49.4 | 52.2 |
-| 21 (1 month) | 82.5 | 108.6 | 105.8 |
-| 40 (1 month) | 152.3 | 124.4 | 131.6 |
-| 16 (2 months) | 51.8 | 40.9 | 48.0 |
-| 40 (2 months) | 128.1 | 93.7 | 103.6 |
+| VIX strike (expiry) | market | Heston | β = 0 | β = −0.76 |
+|---|---|---|---|---|
+| 16 (1 month) | 55.3 | 49.4 | 48.5 | 60.4 |
+| 21 (1 month) | 82.5 | 108.6 | 106.3 | 98.4 |
+| 40 (1 month) | 152.3 | 124.4 | 135.7 | 136.0 |
+| 16 (2 months) | 51.8 | 40.9 | 46.0 | 56.6 |
+| 40 (2 months) | 128.1 | 93.7 | 105.9 | 116.7 |
 
-- **Compared with the quintic model,** arithmetic Heston is worse on SPX
-  (0.73 against 0.42 vol points) and on the VIX futures, and about the same
-  on VIX options (11.8 against 9.6).
+- **With the bound at 0** (the earlier run, shorter ln y grid), β went to 0
+  from both starts and lowered the objective 32 percent.
 
 ## Assessment
 
-- **Your question: model SPX with normal volatility instead of log.** On
-  this snapshot the option quotes prefer it in both model families. With
-  β ≥ 0 and correlated stochastic volatility, the fitted β is 0, not 1,
-  for the quintic OU model and for Heston, from every start.
-- **It agrees with the daily data.** The leverage slope and the Box–Cox fit
-  both imply β well below 0 if the level effect were the only channel, so a
-  bound at 0 binding is what they predict.
-- **It does not solve the joint calibration problem.** The VIX option error
-  is still about 10 vol points against spreads of 1–2. The term structure of
-  the VIX smile (too steep at one month, too flat at two) is beyond this
-  model at any β.
+- **Your question: model SPX with normal volatility instead of log.** The
+  quotes go further than normal. With correlated stochastic volatility and
+  β free in [−4, 2], the fitted β is negative in both families: −0.76 for
+  Heston (every start) and −0.4 to −1.3 for the quintic model (best −1.11).
+  The normal vol falls as the index rises.
+- **It agrees with the daily data in sign, not size.** The leverage slope
+  implies β ≈ −3.3 if the level effect were the only channel; with ρ
+  carrying most of the leverage, the options want about a third of that.
+- **The VIX options improve most.** The best quintic fit cuts the VIX option
+  error from 12.6 to 4.2 vol points and reaches the second-expiry downside
+  smile; Heston gets to 8.1. SPX errors rise somewhat (quintic 0.44 to 0.76
+  vol points).
+- **Cautions.**
+  - One snapshot.
+  - At negative β the VIX depends on the clamp Y ≥ 0.25 (see Model).
+  - The quintic β is poorly identified (several local minima), and the best
+    fit has H and a0 at their bounds.
 - **Not done:**
-  - β below 0 (`--beta-lo -3`), since the bound binds in both models;
   - other dates, where `tools/yahoo_vix_joint_input.py` builds the input;
-  - a β-elastic version of a model with a better VIX smile, such as
-    two-factor Bergomi or PDV.
+  - sensitivity to the clamp (0.25);
+  - a β-elastic version of two-factor Bergomi or PDV.
